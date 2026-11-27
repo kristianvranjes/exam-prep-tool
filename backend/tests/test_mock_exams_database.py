@@ -90,7 +90,7 @@ def test_a_mock_exam_may_be_larger_than_generated_practice_and_is_scored_by_poin
     assert result["score"]["unanswered_count"] == 12
 
 
-def test_limits_apply_to_the_exam_and_generated_practice_stays_small(clients):
+def test_limits_apply_to_the_exam_and_practice_is_not_capped_at_twenty(clients):
     member, course, scope_id = stocked(clients, 4)
     assert mock_exam(member, course, scope_id, count=61).status_code == 422
     assert mock_exam(member, course, scope_id, count=0).status_code == 422
@@ -102,9 +102,13 @@ def test_limits_apply_to_the_exam_and_generated_practice_stays_small(clients):
     assert short.status_code == 409 and "Only 4 eligible" in short.json()["detail"]
 
     practice = f"/courses/{course}/attempts"
+    # Practice has no fixed length: 21 is a fine request, refused only because 4 questions exist.
     body = {"count": 21, "question_types": TYPES}
-    assert member.post(practice, json=body | {"selection_mode": "ADAPTIVE"}).status_code == 422
-    assert member.post(practice, json=body | {"selection_mode": "STANDARD"}).status_code == 422
+    for mode in ("ADAPTIVE", "STANDARD"):
+        short = member.post(practice, json=body | {"selection_mode": mode})
+        assert short.status_code == 409 and "Only 4 eligible" in short.json()["detail"]
+    # Only an absurd request is refused up front.
+    assert member.post(practice, json={"count": 501, "question_types": TYPES}).status_code == 422
 
 
 def test_without_a_duration_the_exam_has_no_deadline_and_a_late_save_is_refused_with_one(clients):

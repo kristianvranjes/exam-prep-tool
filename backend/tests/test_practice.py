@@ -23,7 +23,7 @@ from app.services.quiz_selection import spread
         {"selection_mode": "UNKNOWN"},
         {"selection_mode": None},
         {"count": 0},
-        {"count": 21},
+        {"count": 501},
         {"count": True},
         {"count": "2"},
         {"question_types": []},
@@ -143,13 +143,12 @@ def test_mock_exam_needs_an_exam_scope():
     for data in [{}, {"unit_ids": [unit]}]:
         with pytest.raises(ValidationError, match="mock exam needs an exam scope"):
             StartQuiz.model_validate({"selection_mode": "MOCK", **data})
-    # Only a mock exam may be larger than generated practice, up to the size of a paper.
     mock = StartQuiz.model_validate({"selection_mode": "MOCK", "exam_scope_id": unit, "count": 60})
     assert mock.count == 60
+    # A session has no fixed length: 20 questions is no limit, only an absurd request is refused.
+    assert StartQuiz.model_validate({"selection_mode": "ADAPTIVE", "count": 500}).count == 500
     with pytest.raises(ValidationError):
-        StartQuiz.model_validate({"selection_mode": "MOCK", "exam_scope_id": unit, "count": 61})
-    with pytest.raises(ValidationError, match="At most 20 questions"):
-        StartQuiz.model_validate({"selection_mode": "ADAPTIVE", "count": 21})
+        StartQuiz.model_validate({"selection_mode": "ADAPTIVE", "count": 501})
 
 
 def test_spread_round_robins_units_in_order():

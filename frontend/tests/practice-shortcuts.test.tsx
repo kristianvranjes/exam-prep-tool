@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ActiveQuiz } from "../src/components/active-quiz";
-import { shortcutAction, shortcutAnswer } from "../src/components/practice-shortcuts";
+import { optionShortcuts, shortcutAction, shortcutAnswer, trueFirst } from "../src/components/practice-shortcuts";
 import type { QuizExperience } from "../src/components/quiz-navigation";
 import type { ActiveQuestion, Attempt, PracticeAnswer } from "../src/lib/practice-api";
 
@@ -216,4 +216,22 @@ it("offers the shortcut list from a discreet hint button", async () => {
   expect(await screen.findByRole("dialog", { name: "Tipkovnički prečaci" })).toHaveAttribute("open");
   fireEvent.click(screen.getByRole("button", { name: "Zatvori" }));
   await waitFor(() => expect(hint).toHaveFocus());
+});
+
+it("shows True and False in an order that varies by question but is the same on every render", () => {
+  const ids = Array.from({ length: 40 }, (_, index) => `question-${index}`);
+  expect(new Set(ids.map(trueFirst))).toEqual(new Set([true, false]));
+  for (const id of ids) expect(trueFirst(id)).toBe(trueFirst(id));
+});
+
+it("keeps the 1 and 2 keys on the True/False answers in the order they are shown", () => {
+  for (const id of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+    const question = { ...tf, id };
+    const first = trueFirst(id);
+    expect(shortcutAnswer(question, "1")).toEqual({ answer: { type: "TRUE_FALSE", value: first }, index: 0 });
+    expect(shortcutAnswer(question, "2")).toEqual({ answer: { type: "TRUE_FALSE", value: !first }, index: 1 });
+    // T and F name the answer itself, wherever it is shown.
+    expect(shortcutAnswer(question, "t")?.answer).toEqual({ type: "TRUE_FALSE", value: true });
+    expect(optionShortcuts(question, 0)).toBe(`${first ? "T" : "F"} 1`);
+  }
 });

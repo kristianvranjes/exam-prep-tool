@@ -123,7 +123,10 @@ def test_rank_due_unseen_future_pending_and_single_clock(bank, monkeypatch):
     monkeypatch.setattr(quizzes, "datetime", Clock)
     attempt = start(member, course, 8, selection_mode="ADAPTIVE")
     assert Clock.calls == 1
-    assert ids(attempt) == [rows[i]["id"] for i in [1, 0, 6, 7, 3, 2, 4, 5]]
+    # Review comes first but is capped at a third of the session (3 of 8), then new questions,
+    # then the rest of the review, then what is seen and not due. Inside each step the questions
+    # are drawn at random; the test source keeps their creation order.
+    assert ids(attempt) == [rows[i]["id"] for i in [0, 1, 6, 7, 2, 3, 4, 5]]
     assert stored_progress() == before
     assert_no_keys(attempt)
 
@@ -209,7 +212,9 @@ def test_stable_ties_with_supplied_time(bank):
         data = StartQuiz(count=8, selection_mode="ADAPTIVE")
         first = [str(q.id) for q in select_questions(db, user_id, UUID(course), data, NOW)]
         again = [str(q.id) for q in select_questions(db, user_id, UUID(course), data, NOW)]
-    assert first == again == sorted(r["id"] for r in rows[:4]) + sorted(r["id"] for r in rows[4:])
+    due, new = sorted(r["id"] for r in rows[:4]), sorted(r["id"] for r in rows[4:])
+    # Ties fall back to the question id: 3 due (a third of 8), the 4 new ones, then the last due.
+    assert first == again == due[:3] + new + due[3:]
 
 
 def test_concurrent_adaptive_starts_do_not_duplicate(bank):
