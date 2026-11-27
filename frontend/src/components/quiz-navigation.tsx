@@ -1,16 +1,18 @@
 import type { ActiveQuestion } from "../lib/practice-api";
 import { Flag } from "lucide-react";
-import { Button } from "./ui";
+import { Button, ChoiceChip } from "./ui";
 
 export type QuizExperience = "STUDY" | "EXAM";
 
 export function ExperiencePicker({ value, onChange, disabled }: {
   value: QuizExperience; onChange: (value: QuizExperience) => void; disabled?: boolean;
 }) {
-  return <fieldset disabled={disabled} className="flex flex-wrap gap-x-6 gap-y-2">
-    <legend className="mb-2 font-semibold">Način vježbe</legend>
-    <label><input type="radio" name="quiz-experience" checked={value === "STUDY"} onChange={() => onChange("STUDY")} /> Vođena vježba</label>
-    <label><input type="radio" name="quiz-experience" checked={value === "EXAM"} onChange={() => onChange("EXAM")} /> Ispitna vježba</label>
+  return <fieldset disabled={disabled} className="flex flex-col gap-2">
+    <legend className="label-caps mb-2">Način vježbe</legend>
+    <div className="flex flex-wrap gap-2">
+      <ChoiceChip kind="radio" name="quiz-experience" label="Vođena vježba" checked={value === "STUDY"} onChange={() => onChange("STUDY")} />
+      <ChoiceChip kind="radio" name="quiz-experience" label="Ispitna vježba" checked={value === "EXAM"} onChange={() => onChange("EXAM")} />
+    </div>
   </fieldset>;
 }
 

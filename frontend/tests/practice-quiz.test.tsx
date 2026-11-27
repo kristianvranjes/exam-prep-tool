@@ -43,7 +43,6 @@ beforeEach(() => {
 
 async function open() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Započni vježbu" })).toBeEnabled());
-  fireEvent.click(screen.getByText("Više mogućnosti"));
 }
 
 it("starts, saves all types, resumes after remount, and reviews a final result", async () => {
@@ -119,7 +118,7 @@ it("supports type filters and refuses an empty selection", async () => {
   await open();
   for (const label of ["Jedan točan odgovor", "Točno / netočno", "Kratki odgovor", "Brojčani odgovor", "Više točnih odgovora", "Povezivanje parova", "Tablica za popunjavanje", "Sklop", "Vremenski dijagram"]) fireEvent.click(screen.getByLabelText(label));
   expect(screen.getByRole("button", { name: "Započni vježbu" })).toBeDisabled();
-  expect(screen.getByText("Odaberite barem jednu vrstu pitanja pod Više mogućnosti.")).toBeVisible();
+  expect(screen.getByText("Odaberite barem jednu vrstu pitanja.")).toBeVisible();
   expect(mock.start).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText("Točno / netočno"));
   fireEvent.click(screen.getByRole("button", { name: "Započni vježbu" }));
@@ -246,8 +245,6 @@ it("returns submitted history to setup with preferences intact, keeping results 
   expect(screen.getByRole("heading", { name: "Vježba" })).toHaveFocus();
   expect(screen.getByLabelText("Vlastiti broj pitanja")).toHaveValue(3);
   expect(screen.getByLabelText("Pitanja kolegija")).toBeChecked();
-  // Course questions is kept under More options, so the setup opens it to show the choice.
-  expect(screen.getByText("Više mogućnosti").closest("details")).toHaveAttribute("open");
   expect(screen.getByLabelText("Ispitna vježba")).toBeChecked();
   expect(screen.getByLabelText("Točno / netočno")).not.toBeChecked();
   expect(screen.getByLabelText("Jedan točan odgovor")).toBeChecked();
@@ -552,21 +549,17 @@ it("defers hidden setup loads and opens with Recommended practice by default", a
   expect(screen.getByLabelText("Pitanja kolegija")).not.toBeChecked();
 });
 
-it("opens a simple Recommended setup with secondary options and history collapsed", async () => {
+it("opens a Recommended setup with every choice in view and history collapsed", async () => {
   render(<PracticeQuiz courseId="course" />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Započni vježbu" })).toBeEnabled());
   expect(screen.getByRole("radio", { name: "Preporučena vježba" })).toBeChecked();
   expect(screen.getByRole("radio", { name: "5 pitanja" })).toBeChecked();
   expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-  expect(screen.getByText("Više mogućnosti").closest("details")).not.toHaveAttribute("open");
   expect(screen.getByText("Povijest vježbi").closest("details")).not.toHaveAttribute("open");
-  expect(screen.getByLabelText("Jedan točan odgovor")).not.toBeVisible();
-  expect(screen.getByLabelText("Vođena vježba")).not.toBeVisible();
-  // Recommended practice and Mistakes are the visible ways; plain Course questions waits under More options.
-  expect(screen.getByLabelText("Pitanja kolegija")).not.toBeVisible();
   expect(screen.getByRole("button", { name: "Započni vježbu" })).toHaveClass("bg-accent");
-  fireEvent.click(screen.getByText("Više mogućnosti"));
+  // Nothing is folded away: the other ways, the question types and the mode of practice are all in view.
   expect(screen.getByLabelText("Pitanja kolegija")).toBeVisible();
+  expect(screen.getByLabelText("Vođena vježba")).toBeVisible();
   expect(screen.getByLabelText("Jedan točan odgovor")).toBeVisible();
   expect(screen.getByText(/Kratki odgovori zahtijevaju samoprocjenu nakon predaje/)).toBeVisible();
 });
@@ -681,7 +674,7 @@ it("asks the server again for the chosen mode and types and counts banks beyond 
   await screen.findByText(/Nema pitanja odabranih vrsta/);
   const calls = mock.availability.mock.calls.length;
   for (const label of ["Povezivanje parova", "Više točnih odgovora", "Tablica za popunjavanje", "Sklop", "Vremenski dijagram"]) fireEvent.click(screen.getByLabelText(label));
-  expect(await screen.findByText("Odaberite barem jednu vrstu pitanja pod Više mogućnosti.")).toBeVisible();
+  expect(await screen.findByText("Odaberite barem jednu vrstu pitanja.")).toBeVisible();
   expect(mock.availability).toHaveBeenCalledTimes(calls);
   expect(mock.start).not.toHaveBeenCalled();
 });

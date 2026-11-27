@@ -55,7 +55,6 @@ for (const width of [1280, 390]) {
       await expect(page).toHaveURL(new RegExp(`${base}/practice$`));
       await page.getByRole("radio", { name: "Prilagođeno", exact: true }).check();
       await page.getByRole("spinbutton", { name: "Vlastiti broj pitanja" }).fill("1");
-      await page.getByText("Više mogućnosti", { exact: true }).click();
       await page.getByRole("radio", { name: "Ispitna vježba", exact: true }).check();
       await page.getByRole("button", { name: "Započni vježbu", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${base}/attempts/[^/]+$`));

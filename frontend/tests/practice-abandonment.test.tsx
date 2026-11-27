@@ -29,7 +29,6 @@ beforeEach(() => {
 async function start(mode = "Vođena vježba") {
   render(<PracticeQuiz courseId="course" />);
   await waitFor(() => expect(screen.getByRole("button", { name: "Započni vježbu" })).toBeEnabled());
-  fireEvent.click(screen.getByText("Više mogućnosti"));
   fireEvent.click(screen.getByLabelText(mode));
   fireEvent.click(screen.getByRole("button", { name: "Započni vježbu" }));
   await screen.findByRole("heading", { name: "Pitanje 2 od 3" });

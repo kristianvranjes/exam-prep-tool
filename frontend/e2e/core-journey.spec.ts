@@ -215,11 +215,8 @@ test("moderator and student complete the core exam-preparation journey", async (
     await student.getByRole("button", { name: "Započni preporučenu vježbu" }).click();
     await expect(student.getByRole("radio", { name: "Preporučena vježba" })).toBeChecked();
     await expect(student.getByRole("heading", { name: "Pitanje 1 od 1" })).toHaveCount(0);
-    // Plain course questions are a setup choice under More options, not an Overview shortcut.
-    await expect(student.getByLabel("Vođena vježba", { exact: true })).toBeHidden();
-    await expect(student.getByRole("radio", { name: "Pitanja kolegija", exact: true })).toBeHidden();
-    const moreOptions = student.getByText("Više mogućnosti", { exact: true });
-    await moreOptions.focus(); await moreOptions.press("Enter");
+    // Plain course questions are a setup choice beside the recommended one, not an Overview shortcut.
+    await expect(student.getByRole("radio", { name: "Pitanja kolegija", exact: true })).toBeVisible();
     await student.getByRole("radio", { name: "Pitanja kolegija", exact: true }).check();
     await expect(student.getByRole("radio", { name: "5 pitanja", exact: true })).toBeChecked();
     await expect(student.getByRole("button", { name: "Započni vježbu", exact: true })).toBeDisabled();
@@ -334,7 +331,6 @@ test("moderator and student complete the core exam-preparation journey", async (
     await student.getByRole("button", { name: "Natrag na bazu pitanja" }).click();
     await expect(selectedQuestion).toContainText("Explain why regular practice helps learning.");
     await openScreen(student, "Vježba");
-    await moreOptions.click();
     await student.getByRole("radio", { name: "Pitanja kolegija", exact: true }).check();
     await student.getByRole("spinbutton", { name: "Vlastiti broj pitanja" }).fill("2");
     await student.getByRole("checkbox", { name: "Kratki odgovor" }).check();
