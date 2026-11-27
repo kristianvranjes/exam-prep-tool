@@ -46,7 +46,12 @@ it("maps keys to actions and only to options the question has", () => {
   expect(shortcutAction("k")).toEqual({ kind: "previous" });
   expect(shortcutAction("x")).toBeNull();
   expect(shortcutAction("0")).toBeNull();
-  expect(shortcutAnswer(mcq, "c")).toEqual({ answer: { type: "MULTIPLE_CHOICE", option_position: 2 }, index: 2 });
+  expect(shortcutAnswer(mcq, "3")).toEqual({ answer: { type: "MULTIPLE_CHOICE", option_position: 2 }, index: 2 });
+  // Letters no longer pick an answer: only the numbers do, in the order shown.
+  expect(shortcutAnswer(mcq, "c")).toBeNull();
+  expect(shortcutAction("c")).toBeNull();
+  expect(shortcutAction("ArrowRight")).toEqual({ kind: "next" });
+  expect(shortcutAction("ArrowLeft")).toEqual({ kind: "previous" });
   expect(shortcutAnswer(mcq, "4")).toBeNull();
   expect(shortcutAnswer(mcq, "t")).toBeNull();
   expect(shortcutAnswer(tf, "2")).toEqual({ answer: { type: "TRUE_FALSE", value: false }, index: 1 });
@@ -59,12 +64,12 @@ it("toggles multiple-select options and ignores numeric questions", async () => 
   const numeric: ActiveQuestion = { ...sa, id: "num", type: "NUMERIC", stem: "Gravity?", unit: "m/s²" };
   expect(shortcutAnswer(multi, "3", { type: "MULTIPLE_SELECT", option_positions: [0] })).toEqual({ answer: { type: "MULTIPLE_SELECT", option_positions: [0, 2] }, index: 2 });
   // Removing the last chosen option leaves the question unanswered.
-  expect(shortcutAnswer(multi, "a", { type: "MULTIPLE_SELECT", option_positions: [0] })).toEqual({ answer: null, index: 0 });
+  expect(shortcutAnswer(multi, "1", { type: "MULTIPLE_SELECT", option_positions: [0] })).toEqual({ answer: null, index: 0 });
   expect(shortcutAnswer(numeric, "1")).toBeNull();
   current = attempt([multi]);
   render(<Quiz initial={current} experience="EXAM" />);
   await question(1);
-  press("1"); press("c");
+  press("1"); press("3");
   expect(screen.getByRole("checkbox", { name: "One" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Three" })).toBeChecked();
   expect(screen.getByRole("checkbox", { name: "Three" })).toHaveFocus();
@@ -74,18 +79,18 @@ it("toggles multiple-select options and ignores numeric questions", async () => 
   await waitFor(() => expect(mock.save).toHaveBeenLastCalledWith("course", "attempt", "multi", { type: "MULTIPLE_SELECT", option_positions: [2] }));
 });
 
-it("chooses multiple-choice options by number or letter and saves with Enter", async () => {
+it("chooses multiple-choice options by number and saves with Enter", async () => {
   current = attempt([mcq, tf]);
   render(<Quiz initial={current} experience="EXAM" />);
   await question(1);
   press("2");
   expect(screen.getByRole("radio", { name: "Two" })).toBeChecked();
   expect(screen.getByRole("radio", { name: "Two" })).toHaveFocus();
-  press("a");
+  press("1");
   expect(screen.getByRole("radio", { name: "One" })).toBeChecked();
   press("4");
   expect(screen.getByRole("radio", { name: "One" })).toBeChecked();
-  expect(screen.getByRole("radio", { name: "Three" })).toHaveAttribute("aria-keyshortcuts", "3 C");
+  expect(screen.getByRole("radio", { name: "Three" })).toHaveAttribute("aria-keyshortcuts", "3");
   press("Enter");
   await question(2);
   expect(mock.save).toHaveBeenCalledExactlyOnceWith("course", "attempt", "mcq", { type: "MULTIPLE_CHOICE", option_position: 0 });

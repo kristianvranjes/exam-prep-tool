@@ -9,26 +9,27 @@ export type ShortcutAction = { kind: "help" } | { kind: "primary" } | { kind: "n
 
 /** The rows of the help dialog. A new shortcut adds a row here and a case in `shortcutAction`. */
 export const PRACTICE_SHORTCUTS: { keys: string[][]; label: string }[] = [
-  { keys: [["1", "9"], ["A", "I"]], label: "Odaberite odgovor ili ga uključite/isključite kod višestrukog odabira" },
+  { keys: [["1", "9"]], label: "Odaberite odgovor ili ga uključite/isključite kod višestrukog odabira" },
   { keys: [["T"], ["F"], ["1"], ["2"]], label: "Odgovorite točno ili netočno" },
   { keys: [["Enter"]], label: "Spremi, provjeri ili idi na sljedeće pitanje" },
-  { keys: [["N"], ["J"]], label: "Sljedeće pitanje" },
-  { keys: [["P"], ["K"]], label: "Prethodno pitanje" },
+  { keys: [["→"], ["N"], ["J"]], label: "Sljedeće pitanje" },
+  { keys: [["←"], ["P"], ["K"]], label: "Prethodno pitanje" },
   { keys: [["S"]], label: "Dodaj pitanje u favorite ili ga makni" },
   { keys: [["?"]], label: "Prikaži ove prečace" },
 ];
 
-const LETTERS = "abcdefghi";
-
 export function shortcutAction(key: string): ShortcutAction | null {
   if (key === "?") return { kind: "help" };
   if (key === "Enter") return { kind: "primary" };
+  // The arrows move between questions; the list of answers is reached with the number keys.
+  if (key === "ArrowRight") return { kind: "next" };
+  if (key === "ArrowLeft") return { kind: "previous" };
   const lower = key.toLowerCase();
   if (lower === "n" || lower === "j") return { kind: "next" };
   if (lower === "p" || lower === "k") return { kind: "previous" };
-  // S for star: F already answers false and picks the sixth option.
   if (lower === "s") return { kind: "favorite" };
-  if (/^[1-9a-ift]$/.test(lower)) return { kind: "choice", key: lower };
+  // Numbers pick the answer in the order shown; T and F answer True/False questions.
+  if (/^[1-9tf]$/.test(lower)) return { kind: "choice", key: lower };
   return null;
 }
 
@@ -50,7 +51,7 @@ export function shortcutAnswer(question: ActiveQuestion, key: string, current: P
     return value === null ? null : { answer: { type: "TRUE_FALSE", value }, index: value === first ? 0 : 1 };
   }
   if ((question.type !== "MULTIPLE_CHOICE" && question.type !== "MULTIPLE_SELECT") || key.length !== 1) return null;
-  const index = /[1-9]/.test(key) ? Number(key) - 1 : LETTERS.indexOf(key);
+  const index = /[1-9]/.test(key) ? Number(key) - 1 : -1;
   const option = index >= 0 ? question.options[index] : undefined;
   if (!option) return null;
   if (question.type === "MULTIPLE_SELECT") {
@@ -73,7 +74,7 @@ export function trueFirst(questionId: string) {
 /** The `aria-keyshortcuts` value for an answer option. */
 export function optionShortcuts(question: ActiveQuestion, index: number) {
   if (question.type === "TRUE_FALSE") return `${(index === 0) === trueFirst(question.id) ? "T" : "F"} ${index + 1}`;
-  return index < LETTERS.length ? `${index + 1} ${LETTERS[index].toUpperCase()}` : undefined;
+  return index < 9 ? String(index + 1) : undefined;
 }
 
 function typing(target: Element) {
@@ -104,7 +105,10 @@ export function usePracticeShortcuts(root: RefObject<HTMLElement | null>, enable
       if (element.closest("[hidden], [inert]") || typing(target) || target.closest("dialog")) return;
       const action = shortcutAction(event.key);
       if (!action || (action.kind === "primary" && target.closest(ACTIVATES_ON_ENTER))) return;
-      if (handle(action, target)) event.preventDefault();
+      const handled = handle(action, target);
+      // Left and right belong to the questions: on a focused answer they must not also move the choice.
+      const sideways = (event.key === "ArrowLeft" || event.key === "ArrowRight") && target instanceof HTMLInputElement;
+      if (handled || sideways) event.preventDefault();
     }
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
