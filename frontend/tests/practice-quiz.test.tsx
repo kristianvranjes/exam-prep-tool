@@ -574,13 +574,22 @@ it.each([5, 10, 20])("uses the %i question preset with the unchanged ADAPTIVE tr
   expect(mock.start).toHaveBeenCalledExactlyOnceWith("course", count, ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "NUMERIC", "MULTIPLE_SELECT", "MATCH", "TABLE", "CIRCUIT", "WAVEFORM"], "ADAPTIVE", undefined, "IMMEDIATE");
 });
 
-it.each(["0", "21", "1.5", ""])("explains invalid Custom length %s and does not start", async value => {
+it.each(["0", "-3", "1.5", ""])("explains invalid Custom length %s and does not start", async value => {
   render(<PracticeQuiz courseId="course" />); await open();
   fireEvent.click(screen.getByRole("radio", { name: "Prilagođeno" }));
   fireEvent.change(screen.getByLabelText("Vlastiti broj pitanja"), { target: { value } });
   const button = screen.getByRole("button", { name: "Započni vježbu" });
-  expect(button).toBeDisabled(); expect(button).toHaveAccessibleDescription("Upišite cijeli broj od 1 do 20.");
+  expect(button).toBeDisabled(); expect(button).toHaveAccessibleDescription("Upišite cijeli broj pitanja, najmanje 1.");
   expect(mock.start).not.toHaveBeenCalled();
+});
+
+it("accepts a Custom length above twenty while enough questions exist", async () => {
+  mock.availability.mockResolvedValue({ course_total: 40, total: 40, by_type: [], by_unit: [] } as never);
+  render(<PracticeQuiz courseId="course" />); await open();
+  fireEvent.click(screen.getByRole("radio", { name: "Prilagođeno" }));
+  fireEvent.change(screen.getByLabelText("Vlastiti broj pitanja"), { target: { value: "25" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Započni vježbu" })).toBeEnabled());
+  expect(screen.queryByText(/Upišite cijeli broj/)).not.toBeInTheDocument();
 });
 
 it("prioritizes Resume over starting another session and explains the actual adaptive constraint", async () => {

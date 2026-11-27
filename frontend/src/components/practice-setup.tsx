@@ -115,7 +115,7 @@ export function PracticeSetup({ courseId, active, ready, busy, hasUnfinishedSess
   else if (focus.kind === "SCOPE" && !scope) help = "Odaberite ispitni rok.";
   else if (focus.kind === "UNITS" && !focus.unitIds.length) help = "Odaberite barem jednu cjelinu.";
   else if (!selectedTypes.length) help = "Odaberite barem jednu vrstu pitanja.";
-  else if (!Number.isInteger(count) || count < 1 || count > 20) help = "Upišite cijeli broj od 1 do 20.";
+  else if (!Number.isInteger(count) || count < 1) help = "Upišite cijeli broj pitanja, najmanje 1.";
   else if (counted && matching === 0 && mode === "MISTAKES") help = "Uz ove postavke nema pogrešaka za ponavljanje. Pitanja na koja odgovorite netočno pojavljuju se ovdje kad završite vježbu.";
   else if (counted && matching === 0 && mode === "DUE") help = "Uz ove postavke ništa ne treba ponoviti. Odaberite Preporučenu vježbu i nastavite učiti.";
   else if (counted && matching === 0 && mode === "FAVORITES") help = "Nijedan favorit ne odgovara ovim postavkama. Pitanje dodajete zvjezdicom tijekom vježbe ili u rezultatima.";
@@ -214,7 +214,7 @@ export function PracticeSetup({ courseId, active, ready, busy, hasUnfinishedSess
         <div className="flex flex-wrap gap-2">{(["5", "10", "20", "custom"] as const).map(value => <ChoiceChip key={value} kind="radio" name="session-length"
           label={value === "custom" ? "Prilagođeno" : plural(Number(value), QUESTIONS)} checked={length === value}
           onChange={() => { setLength(value); if (value !== "custom") setCount(Number(value)); }}>{value === "custom" ? "Prilagođeno" : value}</ChoiceChip>)}</div>
-        {length === "custom" && <label className="mt-4 flex flex-wrap items-center gap-3 text-sm">Vlastiti broj pitanja<Input className="w-24" name="count" type="number" min={1} max={20} step={1} required value={count} onChange={event => setCount(event.target.value === "" ? 0 : Number(event.target.value))} /></label>}
+        {length === "custom" && <label className="mt-4 flex flex-wrap items-center gap-3 text-sm">Vlastiti broj pitanja<Input className="w-24" name="count" type="number" min={1} step={1} required value={count} onChange={event => setCount(event.target.value === "" ? 0 : Number(event.target.value))} /></label>}
       </fieldset>
       <div className="flex flex-col gap-2">
         <ExperiencePicker value={experience} onChange={setExperience} disabled={busy} />
