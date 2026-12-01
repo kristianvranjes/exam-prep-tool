@@ -41,6 +41,10 @@ from studio.verify import fresh_verify
 
 REVIEW_FILE = "review.json"
 Decision = Literal["accept", "edit", "reject"]
+# Types an owner may switch between while editing: a stem with options, a true/false key or a
+# reference answer. The others carry a specification (tables, circuits, waveforms, numbers)
+# that does not turn into one of these.
+CHANGEABLE_TYPES = frozenset({"MULTIPLE_CHOICE", "MULTIPLE_SELECT", "TRUE_FALSE", "SHORT_ANSWER"})
 SAMPLE_SHARE = 0.2
 SAMPLE_MIN = 3
 MAX_BODY = 1 << 20
@@ -248,8 +252,11 @@ def decide(
     if decision == "edit":
         if not isinstance(content, dict):
             raise ReviewError(HTTPStatus.BAD_REQUEST, "an edit needs the edited content")
-        if content.get("type") != question.content["type"]:
-            raise ReviewError(HTTPStatus.BAD_REQUEST, "an edit keeps the question type")
+        old_type, new_type = question.content["type"], content.get("type")
+        if new_type != old_type and not (
+            old_type in CHANGEABLE_TYPES and new_type in CHANGEABLE_TYPES
+        ):
+            raise ReviewError(HTTPStatus.BAD_REQUEST, "this question type cannot be changed")
         if error := content_error(content):
             raise ReviewError(HTTPStatus.BAD_REQUEST, f"not importable: {error}")
     clean_note = (note or "").strip()[:500] or None

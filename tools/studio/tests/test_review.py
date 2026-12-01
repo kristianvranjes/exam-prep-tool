@@ -77,8 +77,9 @@ def test_edits_must_pass_the_application_schema_and_keep_the_type(studio_dir: Pa
     with pytest.raises(ReviewError, match="not importable") as raised:
         decide(studio_dir, "01", qid, "edit", content=edited)
     assert raised.value.status == HTTPStatus.BAD_REQUEST
-    with pytest.raises(ReviewError, match="keeps the question type"):
-        decide(studio_dir, "01", qid, "edit", content={"type": "TRUE_FALSE", "stem": "x"})
+    # A type that is not one of the four basic ones cannot be reached from a choice question.
+    with pytest.raises(ReviewError, match="cannot be changed"):
+        decide(studio_dir, "01", qid, "edit", content={"type": "NUMERIC", "stem": "x"})
 
     fixed = content_of(studio_dir, qid) | {"stem": "Koji kljuc koristi simetricna kriptografija?"}
     entry = decide(studio_dir, "01", qid, "edit", content=fixed)
@@ -231,3 +232,40 @@ def test_decisions_through_the_api(server: tuple[int, str], studio_dir: Path) ->
     item = next(i for i in json.loads(body)["items"] if i["id"] == qid)
     assert item["decision"]["decision"] == "reject"
     assert item["source"]["page"] >= 1 and item["source"]["highlight"] is not None
+
+
+def test_the_owner_can_change_the_type_and_the_number_of_options(studio_dir: Path) -> None:
+    qid = next(q for q in ids(studio_dir) if content_of(studio_dir, q)["type"] == "MULTIPLE_CHOICE")
+    stem = "Koji kljuc koristi simetricna kriptografija?"
+    # Several answers may be right: the same options as a multiple-select question.
+    many = {
+        "type": "MULTIPLE_SELECT",
+        "stem": stem,
+        "options": [
+            {"text": "Tajni kljuc", "is_correct": True},
+            {"text": "Javni kljuc", "is_correct": False},
+            {"text": "Dijeljeni kljuc", "is_correct": True},
+        ],
+    }
+    assert decide(studio_dir, "01", qid, "edit", content=many) is not None
+    # Fewer options than a question needs, or more than the application takes, are refused.
+    one = many | {"options": many["options"][:1]}
+    with pytest.raises(ReviewError, match="not importable"):
+        decide(studio_dir, "01", qid, "edit", content=one)
+    seven = many | {"options": [{"text": f"Opcija {n}", "is_correct": n == 0} for n in range(7)]}
+    with pytest.raises(ReviewError, match="not importable"):
+        decide(studio_dir, "01", qid, "edit", content=seven)
+    # A statement to mark true or false, and a question with a written answer.
+    assert decide(
+        studio_dir,
+        "01",
+        qid,
+        "edit",
+        content={"type": "TRUE_FALSE", "stem": stem, "correct_answer": True},
+    )
+    written = {
+        "type": "SHORT_ANSWER",
+        "stem": stem,
+        "reference_answer": "Isti kljuc za sifriranje i desifriranje.",
+    }
+    assert decide(studio_dir, "01", qid, "edit", content=written)

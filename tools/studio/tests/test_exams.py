@@ -19,6 +19,7 @@ from studio.exams import (
     mark_bold,
     missing_context,
     run_exams,
+    without_number,
 )
 from studio.generate import generate_unit, load_questions
 from studio.ingest import Page, PdfPages
@@ -250,7 +251,10 @@ def test_exam_questions_join_their_units_with_keys_and_origins(tmp_path: Path) -
     by_stem = {q.content["stem"]: q for q in lex_unit.questions}
 
     lex = by_stem[LEX_STEM]
-    assert lex.origin is not None and lex.origin.key == "marked" and lex.origin.flags == []
+    assert lex.origin is not None and lex.origin.key == "marked"
+    # The two slides of this test do not mention every word of the question: the reviewer is told.
+    assert [f.code for f in lex.origin.flags] == ["exam_unknown_terms"]
+    assert lex.origin.flags[0].severity == "info"
     assert [o["is_correct"] for o in lex.content["options"]] == [False, True]
     assert lex.source is not None and (lex.source.pdf, lex.source.page) == ("ppj", 1)
     assert lex.schema_error is None and lex.window == 0
@@ -258,7 +262,7 @@ def test_exam_questions_join_their_units_with_keys_and_origins(tmp_path: Path) -
     disputed = by_stem[KEY_STEM]
     assert [o["is_correct"] for o in disputed.content["options"]] == [True, False]
     assert disputed.origin is not None
-    assert [f.code for f in disputed.origin.flags] == ["exam_key_disputed"]
+    assert [f.code for f in disputed.origin.flags] == ["exam_unknown_terms", "exam_key_disputed"]
 
     heap_unit = load_questions(tmp_path, "02")
     assert heap_unit is not None
@@ -303,7 +307,7 @@ def test_a_question_moves_to_the_unit_of_the_slide_that_supports_it(tmp_path: Pa
     assert heap_unit is not None
     heap = heap_unit.questions[0]
     assert heap.id.startswith("02-x") and heap.origin is not None
-    assert [f.code for f in heap.origin.flags] == ["exam_unit_moved"]
+    assert [f.code for f in heap.origin.flags] == ["exam_unknown_terms", "exam_unit_moved"]
 
 
 def test_explanations_that_cite_the_slides_are_reworded_once(tmp_path: Path) -> None:
@@ -480,3 +484,24 @@ def test_a_stem_that_points_at_missing_code_or_a_figure_is_flagged() -> None:
         "Čemu je jednak skup PRIMIJENI(A → ε)?"
     )
     assert not missing_context("Koji od navedenih postupaka nije dio generatora ciljnog programa?")
+
+
+def test_a_written_out_answer_leaves_the_stem_and_becomes_the_key() -> None:
+    item = XItem(
+        number="3",
+        page=1,
+        kind="true_false",
+        original="3. Parser gradi stablo izvodenja? Tocno",
+        stem="3. Parser gradi stablo izvođenja? Točno",
+        options=[],
+        answer=None,
+        unit="01",
+    )
+    clean = without_number(item)
+    assert clean.stem == "Parser gradi stablo izvođenja?"
+    assert clean.answer == "Točno"
+    # What the paper had stays in `original`, for the review.
+    assert clean.original == "Parser gradi stablo izvodenja? Tocno"
+    # An answer the transcription already found is not overwritten.
+    stated = without_number(item.model_copy(update={"answer": "netočno"}))
+    assert stated.answer == "netočno" and stated.stem == "Parser gradi stablo izvođenja?"
