@@ -172,11 +172,11 @@ existing control's action, so grading, saving and locking stay where they were.
 
 | Keys | Action |
 | --- | --- |
-| `1`–`9` or `A`–`I` | Choose that multiple-choice option (in display order) |
-| `T` / `F`, or `1` / `2` | Answer true or false |
+| `1`–`9` | Choose that multiple-choice option, in the order shown (options are shuffled per session) |
+| `T` / `F`, or `1` / `2` | Answer true or false; `T` and `F` name the answer, `1` and `2` the place on screen |
 | `Enter` | The primary button: save and next, *Check answer* in guided practice, or *Next question* after the check |
-| `N` / `J`, `P` / `K` | Next and previous question |
-| `S` | Favorite or unfavorite the question (see [favorites](#favorites-and-the-quick-quiz-r5)); `F` already answers false |
+| `→` / `N` / `J`, `←` / `P` / `K` | Next and previous question |
+| `S` | Favorite or unfavorite the question (see [favorites](#favorites-and-the-quick-quiz-r5)) |
 | `?` | Open the shortcut list (a modal dialog; Escape or Close returns focus) |
 
 - Keys never fire while focus is in a text field, textarea or editable region (short
@@ -188,7 +188,7 @@ existing control's action, so grading, saving and locking stay where they were.
 - Next follows the visible controls: always with the question navigator (Exam layout)
   and in paper sessions (*Skip for now*); in guided practice only once the answer is
   checked; otherwise once an answer is entered, which it saves first like *Save and next*.
-- Arrow keys are left to the radio group, where they change the chosen option.
+- Left and right belong to the questions: on a focused answer they go to the previous and next question and do not move the chosen option (up and down still move within a radio group). The letters `A`–`I` no longer pick an answer.
 - Options, Previous, the primary button, the **Favorite** star and the hint carry
   `aria-keyshortcuts`. The
   “Press ? for shortcuts” hint shows only with a fine pointer, not on touch screens.
