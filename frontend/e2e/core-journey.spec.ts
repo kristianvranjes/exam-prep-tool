@@ -376,7 +376,8 @@ test("moderator and student complete the core exam-preparation journey", async (
       await expect(results.getByRole("navigation", { name: "Popis pitanja u pregledu" }).getByRole("button")).toHaveCount(2);
     }
     // Self-assessment is saved apart from the grade: the item stays ungraded and the counts say so.
-    await results.getByRole("button", { name: "Skoči na pitanje 2", exact: true }).click();
+    // The session mixes its questions, so the short answer is found through the filter, not by position.
+    await results.getByRole("button", { name: "Samoprocjena", exact: true }).click();
     const hadIt = results.getByRole("article").filter({ hasText: "Referentni odgovor" }).getByRole("button", { name: "Znao sam", exact: true });
     await hadIt.click();
     await expect(hadIt).toHaveAttribute("aria-pressed", "true");

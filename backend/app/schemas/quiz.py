@@ -57,14 +57,15 @@ class PracticeFilters(FocusFilters):
         return self
 
 
-# Generated sessions hold at most 20 questions; only a mock exam may go up to a paper's size.
-MAX_GENERATED_QUESTIONS = 20
+# A session has no fixed length; this only keeps one request from asking for an absurd one.
+# The questions that exist are the real limit: a start asking for more is refused with a 409.
+MAX_SESSION_QUESTIONS = 500
 MAX_MOCK_QUESTIONS = 60
 MAX_MOCK_MINUTES = 600
 
 
 class StartQuiz(PracticeFilters):
-    count: int = Field(default=5, ge=1, le=MAX_MOCK_QUESTIONS)
+    count: int = Field(default=5, ge=1, le=MAX_SESSION_QUESTIONS)
     # Not a selection filter: availability is the same in both modes.
     feedback_mode: FeedbackMode = "END"
     # Marks the quick quiz, an ADAPTIVE preset; only the recorded mode (QUICK) differs.
@@ -83,12 +84,6 @@ class StartQuiz(PracticeFilters):
     def mistakes_first_is_adaptive(self) -> Self:
         if self.include_mistakes and (self.selection_mode != "ADAPTIVE" or self.quick_quiz):
             raise ValueError("Mistakes first is an ADAPTIVE practice option")
-        return self
-
-    @model_validator(mode="after")
-    def count_within_mode_limit(self) -> Self:
-        if self.selection_mode != "MOCK" and self.count > MAX_GENERATED_QUESTIONS:
-            raise ValueError(f"At most {MAX_GENERATED_QUESTIONS} questions outside a mock exam")
         return self
 
 

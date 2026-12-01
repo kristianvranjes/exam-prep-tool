@@ -44,8 +44,10 @@ export function toggleOption(selected: number[], position: number): PracticeAnsw
  */
 export function shortcutAnswer(question: ActiveQuestion, key: string, current: PracticeAnswer | null = null): { answer: PracticeAnswer | null; index: number } | null {
   if (question.type === "TRUE_FALSE") {
-    const value = key === "t" || key === "1" ? true : key === "f" || key === "2" ? false : null;
-    return value === null ? null : { answer: { type: "TRUE_FALSE", value }, index: value ? 0 : 1 };
+    // T and F name the answer; 1 and 2 name the place on screen, which varies from question to question.
+    const first = trueFirst(question.id);
+    const value = key === "t" ? true : key === "f" ? false : key === "1" ? first : key === "2" ? !first : null;
+    return value === null ? null : { answer: { type: "TRUE_FALSE", value }, index: value === first ? 0 : 1 };
   }
   if ((question.type !== "MULTIPLE_CHOICE" && question.type !== "MULTIPLE_SELECT") || key.length !== 1) return null;
   const index = /[1-9]/.test(key) ? Number(key) - 1 : LETTERS.indexOf(key);
@@ -58,9 +60,19 @@ export function shortcutAnswer(question: ActiveQuestion, key: string, current: P
   return { answer: { type: "MULTIPLE_CHOICE", option_position: option.position }, index };
 }
 
+/**
+ * Whether a True/False question shows True first. The order varies from question to question,
+ * but it follows from the question's id, so it stays the same when the page is reloaded.
+ */
+export function trueFirst(questionId: string) {
+  let hash = 0;
+  for (const char of questionId) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return (hash & 1) === 0;
+}
+
 /** The `aria-keyshortcuts` value for an answer option. */
 export function optionShortcuts(question: ActiveQuestion, index: number) {
-  if (question.type === "TRUE_FALSE") return index === 0 ? "T 1" : "F 2";
+  if (question.type === "TRUE_FALSE") return `${(index === 0) === trueFirst(question.id) ? "T" : "F"} ${index + 1}`;
   return index < LETTERS.length ? `${index + 1} ${LETTERS[index].toUpperCase()}` : undefined;
 }
 

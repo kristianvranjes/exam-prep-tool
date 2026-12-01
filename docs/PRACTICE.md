@@ -1,11 +1,13 @@
 # Practice quizzes and grading
 
-Open a course, then **Open practice quizzes**. Choose 1–20 questions and one or
-more types. Selection is deterministic: APPROVED questions plus the caller's own DRAFT/PENDING_REVIEW questions in this course, ordered
-by `created_at ASC, id ASC`, filtered by requested types. There is no randomization,
-adaptation, concept requirement, embedding lookup, or AI call. If the bank has fewer
-eligible questions than requested, creation returns 409 with the available count;
-it creates no partial quiz. Repeated starts select the same oldest eligible questions.
+Open a course, then **Open practice quizzes**. Choose how many questions (at least 1, at most
+500 in one request; the questions that exist are the real limit) and one or more types. The
+candidates are APPROVED questions plus the caller's own DRAFT/PENDING_REVIEW questions in this
+course, filtered by requested types. There is no concept requirement, embedding lookup or AI
+call. If the bank has fewer eligible questions than requested, creation returns 409 with the
+available count; it creates no partial quiz. How the questions are chosen depends on the mode,
+see [Adaptive quiz selection](#adaptive-quiz-selection-phase-9b): `STANDARD` and `ADAPTIVE` draw at
+random, so repeated starts do not return the same questions.
 
 Each start creates a private quiz and one ACTIVE attempt. This v1 has no reusable
 quiz authoring or retake endpoint; start another practice quiz for another attempt.
@@ -392,29 +394,46 @@ and due times stay stable. Another course member must see only their own progres
 ## Adaptive quiz selection (Phase 9B)
 
 The existing start endpoint accepts `selection_mode`: `STANDARD` (default when
-omitted) or `ADAPTIVE`. Standard practice keeps oldest-eligible creation/id order,
-including questions already in active attempts. Count and type filters are unchanged.
+omitted) or `ADAPTIVE`. Both draw at random and shuffle the session; they differ in what they
+prefer. Count and type filters are unchanged.
 
-When the focus resolves to two or more units (chosen units, or an exam scope covering
-several), `STANDARD` and `ADAPTIVE` rank the candidates inside each unit by their own
-order and then take `count` round-robin across the units, so a short session is not
-filled from the unit whose questions rank first (for example the one imported first).
-The result is listed by unit, then by round; a question in several focused units counts
-once, and an exhausted unit drops out while the others keep filling. One unit, or no
-focus (the whole course), keeps the single ranking. `MISTAKES`, `DUE` and `FAVORITES`
-also keep one global ranking, because their order says what is most urgent.
+- `STANDARD` draws from all candidates alike, including questions already in active attempts.
+- `ADAPTIVE` prefers new questions. At most a third of the session (rounded up) may be questions
+  due for review; the rest are questions the student has never been shown. When new ones run
+  out more review fills the session, then questions that are seen and not due. Inside each step
+  the questions are drawn at random.
+- With two or more focused units (chosen units, or an exam scope covering several) each step
+  takes its questions as evenly as possible over the units, so a short session is not filled
+  from the unit whose questions come first, and a question in several units counts once. A unit
+  with nothing left drops out while the others keep filling. The session is then shuffled, so
+  the units are mixed instead of following one another.
+- `MISTAKES`, `DUE` and `FAVORITES` keep one ranking (oldest review, earliest due, order saved),
+  because their order says what is most urgent. A mock exam keeps its even spread by unit.
+
+The source of chance is `quiz_selection.new_rng`; tests replace it so selection stays
+reproducible.
+
+**Order of answers.** When a practice session or a mock exam starts, the options of a
+multiple-choice and a multiple-select question are listed in a random order, fixed in the
+snapshot so a reload shows the same order. Each option keeps its `position`, which answers
+and the answer key use; only the order of the list changes. Matching questions already
+shuffle their right column, and True/False is shown in an order that varies by question
+(chosen by the client from the question's id). A past paper keeps its answers as printed.
+The source of chance is `quizzes.option_rng`.
 
 Adaptive review uses one UTC selection timestamp captured after acquiring the
 user lock, and ranks eligible questions in the requested course/types: shared APPROVED plus the
 caller's own DRAFT/PENDING_REVIEW. REJECTED/ARCHIVED and another creator's
 unapproved questions are excluded in both modes. Private questions use the same
 snapshot, grading and progress flow; later moderation never changes an attempt.
-See [community rules](COMMUNITY.md). Ranking remains:
+See [community rules](COMMUNITY.md). Each candidate stands in one of three places:
 
-1. Resolved progress due at or before selection time, earliest due_at first.
-2. Truly unseen questions, ordered by question created_at then id.
-3. Remaining scheduled questions, earliest future due_at first, followed by seen
-   questions without progress. Creation time then id break all remaining ties.
+1. **Review**: resolved progress due at or before selection time.
+2. **New**: truly unseen questions (not in review).
+3. **Seen**: everything else, scheduled for later or seen without a progress row.
+
+`ADAPTIVE` takes them in the order described above (review up to a third, new, more review,
+seen); `MISTAKES`, `DUE`, `FAVORITES` and mock exams still rank their own way.
 
 Unseen means no source-question occurrence in **any quiz for this user**. A
 PENDING-only short answer has been seen even though it has no progress row.
@@ -502,7 +521,7 @@ once, by the first unit that reaches it. A unit with nothing left drops out whil
 others keep filling, so `count` is spread as evenly as availability allows: 7 questions
 over three well-stocked units are 3 + 2 + 2. The session lists the chosen questions unit
 by unit, each unit's in the order it chose them. Started through `POST .../attempts`, a mock
-exam is practice: it may hold up to 60 questions (every other mode keeps the 1–20 limit), has no
+exam is practice: it may hold up to 60 questions (other modes are limited only by the 500 a request may ask for), has no
 points or time limit, and uses the requested feedback mode; the setup starts it as exam practice.
 Questions outside the scope's units are never selected.
 

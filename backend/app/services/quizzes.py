@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from random import SystemRandom
+from random import Random, SystemRandom
 from typing import Literal, cast
 from uuid import UUID
 
@@ -393,7 +393,8 @@ def start_generated(
         db.flush()
         points = None if mock is None else Decimal(1)
         for position, question in enumerate(questions):
-            db.add(snapshot_row(db, quiz, position, question, points))
+            # A past paper (below) keeps its answers as printed; practice and mock exams mix them.
+            db.add(snapshot_row(db, quiz, position, question, points, shuffle_options=True))
         # The single clock reading of this start; only a timed exam needs it as the attempt's start.
         timing: dict[str, datetime] = {}
         if mock is not None and mock.duration_minutes:
@@ -430,11 +431,26 @@ def shuffled_order(count: int) -> list[int]:
     return order
 
 
-def question_snapshot(db: Session, question: Question) -> dict[str, object]:
+#: Question types whose options are listed in a random order in a session.
+SHUFFLED_OPTION_TYPES = frozenset({"MULTIPLE_CHOICE", "MULTIPLE_SELECT"})
+
+
+def option_rng() -> Random:
+    """The source of chance for the order of answers; tests replace it to keep the order."""
+    return SystemRandom()
+
+
+def question_snapshot(
+    db: Session, question: Question, shuffle_options: bool = False
+) -> dict[str, object]:
     data = owner_view(db, question).model_dump(mode="json")
     if question.type == "MATCH":
         # Fixed for the session, so a reload shows the same order and grading can rely on it.
         data["right_order"] = shuffled_order(len(data["options"]))
+    elif shuffle_options and question.type in SHUFFLED_OPTION_TYPES:
+        # Each option keeps its `position`, which answers and the key refer to; only the order
+        # they are listed in changes. It is fixed in the snapshot, so a reload shows the same one.
+        option_rng().shuffle(cast(list[object], data["options"]))
     return data
 
 
@@ -445,6 +461,7 @@ def snapshot_row(
     question: Question,
     points: Decimal | None = None,
     label: str | None = None,
+    shuffle_options: bool = False,
 ) -> QuizQuestion:
     version = db.scalar(
         select(func.max(QuestionVersion.version_number)).where(
@@ -458,7 +475,7 @@ def snapshot_row(
         position=position,
         source_question_id=question.id,
         source_version=version,
-        snapshot=question_snapshot(db, question),
+        snapshot=question_snapshot(db, question, shuffle_options),
         points=points,
         label=label,
     )

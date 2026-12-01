@@ -3,7 +3,7 @@ import type { ActiveQuestion, PracticeAnswer, QuestionFeedback } from "../lib/pr
 import { InteractiveAnswer } from "./interactive-question";
 import { numberProblem } from "../lib/question-types";
 import { cn } from "../lib/utils";
-import { optionShortcuts, toggleOption } from "./practice-shortcuts";
+import { optionShortcuts, toggleOption, trueFirst } from "./practice-shortcuts";
 import { RichText } from "./rich-text";
 import { useAnswerMarkers } from "./theme";
 import { OPTION_INPUT_CLASS, OptionRow, optionMarker, Select, type OptionState } from "./ui";
@@ -96,7 +96,7 @@ export function QuizAnswerEditor({ question, answer, change, disabled, feedback,
         </label>
         <p id={`${question.id}-numeric-help`} className={cn("mt-2 text-sm", problem ? "text-danger" : "text-muted")}>{problem ?? "Koristite decimalni zarez ili točku, npr. 9,81 ili 1.5e-3. Mjernu jedinicu izostavite."}</p>
       </div>}
-      {question.type === "TRUE_FALSE" && [true, false].map((value, index) => choice(index, String(value), value ? "Točno" : "Netočno",
+      {question.type === "TRUE_FALSE" && (trueFirst(question.id) ? [true, false] : [false, true]).map((value, index) => choice(index, String(value), value ? "Točno" : "Netočno",
         answer?.type === "TRUE_FALSE" && answer.value === value, feedback?.correct_boolean === value,
         () => change({ type: "TRUE_FALSE", value })))}
       {question.type === "SHORT_ANSWER" && <label>Vaš kratki odgovor<textarea name="short-answer" className="mt-2 w-full rounded-control border border-line-strong bg-surface p-3" rows={5} maxLength={2000} required value={answer?.type === "SHORT_ANSWER" ? answer.text : ""} onChange={event => change({ type: "SHORT_ANSWER", text: event.target.value })} /></label>}

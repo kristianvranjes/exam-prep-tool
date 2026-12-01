@@ -1,11 +1,15 @@
-"""Deterministic selection; callers supply the clock and own the transaction."""
+"""Question selection for a session; callers supply the clock and own the transaction.
 
+Recommended and course practice draw at random (`new_rng`), tests replace the source of chance.
+"""
+
+import random
 from collections.abc import Hashable, Sequence
 from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Select, and_, case, func, select
+from sqlalchemy import Select, and_, case, func, literal_column, null, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -141,9 +145,19 @@ def _ranked(
     )
 
 
-#: Modes whose session covers several focused units evenly. Mistakes, due and favorites
-#: stay one global ranking, because their order says what is most urgent.
-SPREAD_MODES: frozenset[SelectionMode] = frozenset({"STANDARD", "ADAPTIVE"})
+#: Modes drawn at random and spread over the focused units. Mistakes, due and favorites keep one
+#: ranking, because their order says what is most urgent.
+RANDOM_MODES: frozenset[SelectionMode] = frozenset({"STANDARD", "ADAPTIVE"})
+#: A recommended session holds at most 1/REVIEW_SHARE questions that are due for review: new
+#: questions come first, so the same ones do not keep coming back.
+REVIEW_SHARE = 3
+#: Where a candidate stands for the student, in the order recommended practice wants them.
+REVIEW, NEW, SEEN = 0, 1, 2
+
+
+def new_rng() -> random.Random:
+    """The source of chance for one session; tests replace it to keep selection reproducible."""
+    return random.Random()
 
 
 def spread[T: Hashable](ranked_by_unit: Sequence[Sequence[T]], count: int) -> list[T]:
@@ -178,40 +192,129 @@ def select_questions(
     data: StartQuiz,
     selection_time: datetime,
     unit_ids: list[UUID] | None = None,
+    rng: random.Random | None = None,
 ) -> list[Question]:
     unit_ids = unit_ids or []
-    query = select(Question).where(
-        *selection_filters(user_id, course_id, data, unit_ids, selection_time)
-    )
+    filters = selection_filters(user_id, course_id, data, unit_ids, selection_time)
     mode = data.selection_mode
     # Shared source locks prevent edits/archive/delete until snapshots are committed.
     # Readers with different rankings cannot deadlock on one another.
     if mode == "MOCK":
+        query = select(Question).where(*filters)
         return _spread_units(db, query, user_id, mode, unit_ids, data.count, selection_time)
+    rng = rng or new_rng()
     if data.include_mistakes:
-        return _mistakes_first(db, user_id, course_id, data, unit_ids, selection_time)
-    return _pick(db, query, user_id, mode, unit_ids, data.count, selection_time)
+        return _mistakes_first(db, user_id, course_id, data, unit_ids, selection_time, rng)
+    return _pick(db, filters, user_id, mode, unit_ids, data.count, selection_time, rng)
 
 
 def _pick(
     db: Session,
-    query: Select[Any],
+    filters: list[ColumnElement[bool]],
     user_id: UUID,
     mode: SelectionMode,
     unit_ids: list[UUID],
     count: int,
     selection_time: datetime,
+    rng: random.Random,
 ) -> list[Question]:
-    """The first `count` questions by the mode's ranking, spread over several focused units."""
-    if mode in SPREAD_MODES and len(unit_ids) > 1:
-        return _spread_units(db, query, user_id, mode, unit_ids, count, selection_time)
+    """`count` questions: drawn at random for STANDARD and ADAPTIVE, else the first by ranking."""
+    if mode in RANDOM_MODES:
+        return _pick_random(db, filters, user_id, mode, unit_ids, count, selection_time, rng)
     return list(
         db.scalars(
-            _ranked(query, user_id, mode, selection_time)
+            _ranked(select(Question).where(*filters), user_id, mode, selection_time)
             .limit(count)
             .with_for_update(read=True, of=Question)
         )
     )
+
+
+def _balanced(
+    by_unit: dict[UUID | None, list[UUID]], wanted: int, taken: set[UUID], rng: random.Random
+) -> list[UUID]:
+    """Up to `wanted` questions drawn at random, as evenly as possible over the units."""
+    units = list(by_unit)
+    rng.shuffle(units)
+    lists = []
+    for unit in units:
+        ids = [id_ for id_ in by_unit[unit] if id_ not in taken]
+        rng.shuffle(ids)
+        lists.append(ids)
+    return spread(lists, wanted)
+
+
+def _pick_random(
+    db: Session,
+    filters: list[ColumnElement[bool]],
+    user_id: UUID,
+    mode: SelectionMode,
+    unit_ids: list[UUID],
+    count: int,
+    selection_time: datetime,
+    rng: random.Random,
+) -> list[Question]:
+    """Recommended and course practice: new questions first, at random, over every chosen unit.
+
+    ADAPTIVE gives questions due for review at most a third of the session, then new ones, and
+    when those run out more review, then the rest. STANDARD draws from all candidates alike.
+    Each step takes its questions evenly over the focused units, and the session is shuffled,
+    so the units are mixed instead of following one another.
+    """
+    progress = UserQuestionProgress
+    adaptive = mode == "ADAPTIVE"
+    several = len(unit_ids) > 1
+    group = (
+        case(
+            (progress.due_at <= selection_time, REVIEW),
+            (~_history(user_id).exists(), NEW),
+            else_=SEEN,
+        )
+        if adaptive
+        else literal_column(str(NEW))
+    )
+    stmt = select(Question.id, group, QuestionUnit.unit_id if several else null()).select_from(
+        Question
+    )
+    if adaptive:
+        stmt = stmt.outerjoin(
+            progress, and_(progress.question_id == Question.id, progress.user_id == user_id)
+        )
+    if several:
+        stmt = stmt.join(
+            QuestionUnit,
+            and_(QuestionUnit.question_id == Question.id, QuestionUnit.unit_id.in_(unit_ids)),
+        )
+    rows = db.execute(stmt.where(*filters).order_by(Question.created_at, Question.id)).tuples()
+    pools: dict[int, dict[UUID | None, list[UUID]]] = {}
+    for question_id, standing, unit_id in rows:
+        pools.setdefault(standing, {}).setdefault(unit_id, []).append(question_id)
+
+    chosen: list[UUID] = []
+    taken: set[UUID] = set()
+
+    def take(standing: int, wanted: int) -> None:
+        if wanted <= 0 or standing not in pools:
+            return
+        got = _balanced(pools[standing], wanted, taken, rng)
+        chosen.extend(got)
+        taken.update(got)
+
+    if adaptive:
+        take(REVIEW, -(-count // REVIEW_SHARE))
+        take(NEW, count - len(chosen))
+        take(REVIEW, count - len(chosen))
+        take(SEEN, count - len(chosen))
+    else:
+        take(NEW, count)
+    rng.shuffle(chosen)
+    questions = {
+        question.id: question
+        for question in db.scalars(
+            select(Question).where(Question.id.in_(chosen)).with_for_update(read=True, of=Question)
+        )
+    }
+    return [questions[id_] for id_ in chosen]
 
 
 def _mistakes_first(
@@ -221,6 +324,7 @@ def _mistakes_first(
     data: StartQuiz,
     unit_ids: list[UUID],
     selection_time: datetime,
+    rng: random.Random,
 ) -> list[Question]:
     """The course's mistakes first (oldest review first), then ADAPTIVE within the focus.
 
@@ -248,15 +352,7 @@ def _mistakes_first(
     filters = selection_filters(user_id, course_id, data, unit_ids, selection_time)
     if first:
         filters.append(Question.id.not_in([question.id for question in first]))
-    rest = _pick(
-        db,
-        select(Question).where(*filters),
-        user_id,
-        "ADAPTIVE",
-        unit_ids,
-        remaining,
-        selection_time,
-    )
+    rest = _pick(db, filters, user_id, "ADAPTIVE", unit_ids, remaining, selection_time, rng)
     return [*first, *rest]
 
 
