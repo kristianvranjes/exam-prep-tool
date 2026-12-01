@@ -168,10 +168,18 @@ lists. `studio exams` (with `--dry-run` it only reads and OCRs them) then:
    bold; scanned pages go through Tesseract as in `studio ocr`;
 2. has the generator transcribe each document into items: choice, true/false and short
    questions, construction tasks ("izgradite parser", "konstruirajte automat") and
-   fragments that cannot be asked ("onaj zadatak s ..."). It fixes only obvious typos
-   and diacritics; the text as printed is kept and shown in review. It also names the
-   unit of each item, and the studio flags `unit_uncertain` when another unit's slides
-   match the question clearly better (BM25 over slide pages);
+   fragments that cannot be asked ("onaj zadatak s ..."). Many papers were written from
+   memory, so the stem is corrected fully (diacritics, spelling, grammar); the text as
+   printed is kept in `original` and shown in review. It also names the unit of each item,
+   and the studio flags `unit_uncertain` when another unit's slides match the question
+   clearly better (BM25 over slide pages). Three rules do not depend on the model: an
+   answer written after a question ("... ? Točno", "(netočno)") is removed from the stem and
+   becomes the key of a true/false question; a word the course's slides write with
+   diacritics gets them back (a word the slides write both ways is left alone); and long
+   words that appear nowhere on the slides are listed in an `exam_unknown_terms` flag
+   (a hint for one or two words, a warning for three or more), so a misremembered or
+   invented term is seen in review (`cleanup.py`). Changing the extraction prompt rereads
+   every paper on the next `studio exams`;
 3. merges the same question from several papers into one that lists every appearance,
    preferring a version with options and a marked key;
 4. sets the key: from the bold marking when the document marks its answers (most of
@@ -227,8 +235,11 @@ and the cited page with the quote highlighted.
 
 Keys: `j`/`k` next/previous, `a` accept, `r` reject (with the optional note typed in the
 note field), `e` edit, `u` undo the decision, `Esc` leave the editor. An edit is checked
-with the application's import schema and keeps the question type; saving it accepts the
-edited version. A question that fails the import schema can only be accepted by editing.
+with the application's import schema; saving it accepts the edited version. In the editor
+a choice, multiple-select, true/false or short-answer question can be switched to any of
+these types (what was typed for each is kept while switching), and a choice question can
+have options added or removed (2 to 6). The other types (table, circuit, waveform, numeric)
+keep their type. A question that fails the import schema can only be accepted by editing.
 
 Decisions are saved at once to `review.json` and are tied to a hash of the generated
 content: if a unit is regenerated, a decision never carries over to different text.

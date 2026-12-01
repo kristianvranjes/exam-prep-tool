@@ -52,6 +52,7 @@ const FLAGS = {
   near_duplicate: "Gotovo duplikat",
   refers_to_source: "Tekst spominje izvor, slajd ili predavanje",
   unit_uncertain: "Cjelina nije sigurna",
+  exam_unknown_terms: "Pojmovi kojih nema na slajdovima",
   exam_key_disputed: "Slajdovi upućuju na drugi odgovor od rješenja",
   exam_key_problem: "Ključ s ispita: model vidi problem",
   exam_unexplained: "Ključ i objašnjenje nisu dobiveni",
@@ -419,10 +420,21 @@ function field(label, control) {
   return [el("label", { for: control.id }, label), control];
 }
 
+// Types the owner may switch between; the others carry a specification that stays as it is.
+const EDITABLE_TYPES = ["MULTIPLE_CHOICE", "MULTIPLE_SELECT", "TRUE_FALSE", "SHORT_ANSWER"];
+const MIN_OPTIONS = 2;
+const MAX_OPTIONS = 6;
+
 function editor(item) {
   const base = item.decision && item.decision.content ? item.decision.content : item.content;
   const c = JSON.parse(JSON.stringify(base));
-  const kind = c.type;
+  let kind = c.type;
+  // What the owner has entered for each kind, kept while the type is switched back and forth.
+  const model = {
+    options: (c.options || []).map((option) => ({ text: option.text, correct: Boolean(option.is_correct) })),
+    truth: c.correct_answer !== false,
+    reference: c.reference_answer || "",
+  };
   const stem = el("textarea", null, c.stem);
   const explanation = el("textarea", null, c.explanation || "");
   const difficulty = el(
@@ -432,65 +444,131 @@ function editor(item) {
     [1, 2, 3, 4, 5].map((n) => el("option", { value: String(n), selected: c.difficulty === n }, String(n))),
   );
   const error = el("p", { class: "error-text", role: "alert" });
-  const parts = [field("Pitanje", stem)];
+  const body = el("div", { class: "editor-body" });
+  const typeSelect = EDITABLE_TYPES.includes(kind)
+    ? el("select", null, EDITABLE_TYPES.map((t) => el("option", { value: t, selected: t === kind }, TYPES[t])))
+    : null;
+  // Reads the fields of the current kind into `model`, and builds the content of the current kind.
+  let sync = () => {};
   let collect = () => ({});
 
-  if (kind === "MULTIPLE_CHOICE" || kind === "MULTIPLE_SELECT") {
-    const rows = c.options.map((option, i) => {
-      const text = el("input", { type: "text", value: option.text, "aria-label": `Opcija ${LETTERS[i]}` });
-      const mark = el("input", {
-        type: kind === "MULTIPLE_CHOICE" ? "radio" : "checkbox",
-        name: "correct",
-        checked: option.is_correct,
-        "aria-label": `Opcija ${LETTERS[i]} je točna`,
-      });
-      const row = el("div", { class: "option-row" }, el("span", { class: "letter" }, LETTERS[i]), text, el("label", null, mark, " točno"));
-      return { text, mark, row };
-    });
-    parts.push(el("label", null, "Opcije"), rows.map((r) => r.row));
-    collect = () => ({ options: rows.map((r) => ({ text: r.text.value, is_correct: r.mark.checked })) });
-  } else if (kind === "TRUE_FALSE") {
-    const answer = el(
-      "select",
-      null,
-      el("option", { value: "true", selected: c.correct_answer === true }, "točno"),
-      el("option", { value: "false", selected: c.correct_answer === false }, "netočno"),
-    );
-    parts.push(field("Ključ", answer));
-    collect = () => ({ correct_answer: answer.value === "true" });
-  } else if (SPEC_FIELD[kind]) {
-    const spec = el("textarea", { class: "spec-json", rows: "14", spellcheck: "false" }, JSON.stringify(c[SPEC_FIELD[kind]], null, 2));
-    const expr = el("input", { type: "text", value: c.expr || "" });
-    parts.push(field("Specifikacija (JSON)", spec), field("Funkcija (expr, neobavezno)", expr));
-    collect = () => {
-      let parsed;
-      try {
-        parsed = JSON.parse(spec.value);
-      } catch (e) {
-        throw new Error(`Specifikacija nije ispravan JSON: ${e.message}`);
+  function renderBody() {
+    const parts = [];
+    if (kind === "MULTIPLE_CHOICE" || kind === "MULTIPLE_SELECT") {
+      while (model.options.length < MIN_OPTIONS) model.options.push({ text: "", correct: false });
+      if (kind === "MULTIPLE_CHOICE") {
+        // One correct option: the first marked one stays marked.
+        let seen = false;
+        for (const option of model.options) {
+          if (option.correct && seen) option.correct = false;
+          if (option.correct) seen = true;
+        }
       }
-      return { [SPEC_FIELD[kind]]: parsed, ...(expr.value.trim() ? { expr: expr.value.trim() } : {}) };
-    };
-  } else if (kind === "SHORT_ANSWER") {
-    const reference = el("textarea", null, c.reference_answer || "");
-    parts.push(field("Referentni odgovor", reference));
-    collect = () => ({ reference_answer: reference.value });
-  } else {
-    const inputs = {};
-    const names = [
-      ["correct_value", "Ključ"],
-      ["absolute_tolerance", "Apsolutna tolerancija"],
-      ["relative_tolerance", "Relativna tolerancija (udio, 0.01 = 1 %)"],
-      ["unit", "Jedinica"],
-    ];
-    for (const [name, label] of names) {
-      inputs[name] = el("input", { type: "text", value: c[name] || "" });
-      parts.push(field(label, inputs[name]));
+      const rows = model.options.map((option, i) => {
+        const text = el("input", { type: "text", value: option.text, "aria-label": `Opcija ${LETTERS[i]}` });
+        const mark = el("input", {
+          type: kind === "MULTIPLE_CHOICE" ? "radio" : "checkbox",
+          name: "correct",
+          checked: option.correct,
+          "aria-label": `Opcija ${LETTERS[i]} je točna`,
+        });
+        const remove = el(
+          "button",
+          {
+            type: "button",
+            class: "action",
+            disabled: model.options.length <= MIN_OPTIONS,
+            "aria-label": `Ukloni opciju ${LETTERS[i]}`,
+            onclick: () => {
+              sync();
+              model.options.splice(i, 1);
+              renderBody();
+            },
+          },
+          "Ukloni",
+        );
+        const row = el("div", { class: "option-row" }, el("span", { class: "letter" }, LETTERS[i]), text, el("label", null, mark, " točno"), remove);
+        return { text, mark, row };
+      });
+      const add = el(
+        "button",
+        {
+          type: "button",
+          class: "action",
+          disabled: model.options.length >= MAX_OPTIONS,
+          onclick: () => {
+            sync();
+            model.options.push({ text: "", correct: false });
+            renderBody();
+            const inputs = body.querySelectorAll(".option-row input[type=text]");
+            if (inputs.length) inputs[inputs.length - 1].focus();
+          },
+        },
+        `Dodaj opciju (${model.options.length}/${MAX_OPTIONS})`,
+      );
+      parts.push(el("label", null, "Opcije"), rows.map((r) => r.row), add);
+      sync = () => rows.forEach((r, i) => {
+        model.options[i] = { text: r.text.value, correct: r.mark.checked };
+      });
+      collect = () => ({ options: rows.map((r) => ({ text: r.text.value, is_correct: r.mark.checked })) });
+    } else if (kind === "TRUE_FALSE") {
+      const answer = el(
+        "select",
+        null,
+        el("option", { value: "true", selected: model.truth === true }, "točno"),
+        el("option", { value: "false", selected: model.truth === false }, "netočno"),
+      );
+      parts.push(field("Ključ", answer));
+      sync = () => {
+        model.truth = answer.value === "true";
+      };
+      collect = () => ({ correct_answer: answer.value === "true" });
+    } else if (SPEC_FIELD[kind]) {
+      const spec = el("textarea", { class: "spec-json", rows: "14", spellcheck: "false" }, JSON.stringify(c[SPEC_FIELD[kind]], null, 2));
+      const expr = el("input", { type: "text", value: c.expr || "" });
+      parts.push(field("Specifikacija (JSON)", spec), field("Funkcija (expr, neobavezno)", expr));
+      collect = () => {
+        let parsed;
+        try {
+          parsed = JSON.parse(spec.value);
+        } catch (e) {
+          throw new Error(`Specifikacija nije ispravan JSON: ${e.message}`);
+        }
+        return { [SPEC_FIELD[kind]]: parsed, ...(expr.value.trim() ? { expr: expr.value.trim() } : {}) };
+      };
+    } else if (kind === "SHORT_ANSWER") {
+      const reference = el("textarea", null, model.reference);
+      parts.push(field("Referentni odgovor", reference));
+      sync = () => {
+        model.reference = reference.value;
+      };
+      collect = () => ({ reference_answer: reference.value });
+    } else {
+      const inputs = {};
+      const names = [
+        ["correct_value", "Ključ"],
+        ["absolute_tolerance", "Apsolutna tolerancija"],
+        ["relative_tolerance", "Relativna tolerancija (udio, 0.01 = 1 %)"],
+        ["unit", "Jedinica"],
+      ];
+      for (const [name, label] of names) {
+        inputs[name] = el("input", { type: "text", value: c[name] || "" });
+        parts.push(field(label, inputs[name]));
+      }
+      collect = () =>
+        Object.fromEntries(Object.entries(inputs).filter(([, i]) => i.value.trim()).map(([n, i]) => [n, i.value.trim()]));
     }
-    collect = () =>
-      Object.fromEntries(Object.entries(inputs).filter(([, i]) => i.value.trim()).map(([n, i]) => [n, i.value.trim()]));
+    fill(body, parts);
   }
-  parts.push(field("Objašnjenje", explanation), field("Težina", difficulty), error);
+  renderBody();
+
+  if (typeSelect) {
+    typeSelect.addEventListener("change", () => {
+      sync();
+      kind = typeSelect.value;
+      renderBody();
+    });
+  }
 
   async function save() {
     try {
@@ -513,7 +591,12 @@ function editor(item) {
   return el(
     "div",
     { class: "editor" },
-    parts,
+    typeSelect ? field("Vrsta pitanja", typeSelect) : null,
+    field("Pitanje", stem),
+    body,
+    field("Objašnjenje", explanation),
+    field("Težina", difficulty),
+    error,
     el(
       "div",
       { class: "actions" },

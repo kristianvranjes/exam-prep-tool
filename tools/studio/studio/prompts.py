@@ -222,7 +222,9 @@ def rewrite_user(questions: list[dict[str, object]]) -> str:
 # v2: items that need another item's program or data are tasks or incomplete.
 # v3: a block shared by several items (code, memory dump, table, grammar) is copied
 #     into every item that needs it instead of staying with the first one.
-EXTRACT_VERSION = "exam-extract-v3"
+# v4: papers written from memory are corrected fully (diacritics, spelling, grammar), and an
+#     answer written next to a question is moved out of the stem and the options.
+EXTRACT_VERSION = "exam-extract-v4"
 
 EXTRACT_SYSTEM = """\
 You transcribe past exam papers and question lists of a university course into
@@ -260,16 +262,25 @@ For every item return:
   their own question; they are not incomplete when the block is on the given pages.
 - `original`: the item's text exactly as the document has it (stem only), without the
   asterisks.
-- `stem`: the same question, corrected only for obvious typos, missing diacritics,
-  broken line breaks and stray characters. Keep the wording, notation, symbols, code
-  and grammar productions as they are. Do not add or remove information, except the
-  shared block described above.
+- `stem`: the same question as a clean exam question. Many papers were written from
+  memory by students, so the text may lack diacritics or contain misspellings and broken
+  grammar: restore every Croatian diacritic (č, ć, š, ž, đ), correct spelling, grammar
+  and punctuation, and remove broken line breaks and stray characters. Keep technical
+  terms, names, notation, symbols, code and grammar productions exactly as they are. Do
+  not add or remove information, except the shared block described above. Never invent a
+  term: when a word looks misspelled, correct it only if you are sure which word was
+  meant, otherwise keep it as written.
+- An answer written next to a question ("Točno", "Netočno", "T", "N", "DA", "NE",
+  "(točno)", "Točan odgovor: c") is not part of the question. Never leave it in `stem` or
+  in an option: for "true_false" put it in `answer`; for "choice" mark the options as the
+  document does.
 - `options`: for "choice", every option in the document's order, each with `original`
   (exactly as printed, without the letter and asterisks), `text` (corrected the same
-  way as the stem) and `marked` (true only when the option is set in bold). Split
-  options that the document lists on one line. Other kinds: an empty list.
-- `answer`: for "true_false" or "short", the answer when the document states it,
-  otherwise null.
+  way as the stem) and `marked` (true only when the option is set in bold or the document
+  names it as the answer). Split options that the document lists on one line. Other kinds:
+  an empty list.
+- `answer`: for "true_false" or "short", the answer when the document states it, also
+  when it stands next to the question, otherwise null.
 - `unit`: the id of the unit whose topic the item belongs to, judged from the unit
   titles; the closest one when an item spans several.
 Never invent items, options or answers, and never answer a question yourself.

@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from studio.appschema import content_error
 from studio.checks import partial_ratio
+from studio.cleanup import Vocabulary, restore_diacritics, strip_answer, unknown_terms
 from studio.config import Exams, Sources, StudioError, resolve_sources
 from studio.course import CourseFile, Unit
 from studio.generate import (
@@ -367,13 +368,16 @@ def tidy(text: str, has_options: bool) -> str:
 
 
 def without_number(item: XItem) -> XItem:
-    """The item without "10.", "(15.)", "(4 boda)" or copied options in its text."""
+    """The item without "10.", "(15.)", "(4 boda)", copied options or a written-out answer.
+
+    An answer left after the question ("... ? Točno") belongs to the key, not the stem; it is
+    kept in `original`, so the review still shows what the paper had.
+    """
     has_options = bool(item.options)
+    stem, marker = strip_answer(tidy(item.stem, has_options), item.kind)
+    answer = item.answer or (marker if item.kind == "true_false" else None)
     return item.model_copy(
-        update={
-            "stem": tidy(item.stem, has_options),
-            "original": tidy(item.original, has_options),
-        }
+        update={"stem": stem, "answer": answer, "original": tidy(item.original, has_options)}
     )
 
 
@@ -498,6 +502,30 @@ class PageIndex:
 
 def question_text(item: XItem) -> str:
     return " ".join([item.stem, *(o.text for o in item.options)])
+
+
+def polish(f: Found, vocabulary: Vocabulary) -> None:
+    """Restore the diacritics the slides use and flag words the slides never mention.
+
+    Many papers are written from memory, without diacritics and sometimes with invented
+    terms; the transcription keeps them, so the course's own vocabulary corrects what it can
+    and the reviewer is told about the rest.
+    """
+    item = f.item.model_copy(
+        update={
+            "stem": restore_diacritics(f.item.stem, vocabulary),
+            "options": [
+                o.model_copy(update={"text": restore_diacritics(o.text, vocabulary)})
+                for o in f.item.options
+            ],
+        }
+    )
+    f.item = item
+    terms = unknown_terms(question_text(item), vocabulary)
+    if terms:
+        severity: Literal["warn", "info"] = "warn" if len(terms) >= 3 else "info"
+        detail = "not found on the slides: " + ", ".join(terms)
+        f.flags.append(OriginFlag(code="exam_unknown_terms", severity=severity, detail=detail))
 
 
 def unit_flag(f: Found, index: PageIndex, titles: dict[str, str]) -> None:
@@ -818,7 +846,9 @@ def run_exams(
     ]
     found = group([(e, keyed) for _, e, keyed in documents], set(titles))
     index = PageIndex.build(units, docs)
+    vocabulary = Vocabulary.build([page.text for _, page in index.pages])
     for f in found:
+        polish(f, vocabulary)
         unit_flag(f, index, titles)
 
     # A question already in a unit whose transcription is unchanged stays exactly as it
