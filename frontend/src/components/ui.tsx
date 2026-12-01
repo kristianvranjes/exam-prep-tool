@@ -31,6 +31,33 @@ export function Surface({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("border-2 border-line bg-surface p-card sm:p-card-lg", className)} {...props} />;
 }
 
+const chipBase = "group relative inline-flex min-h-11 cursor-pointer items-center gap-2 border px-3 py-2 text-sm font-semibold border-line-strong hover:bg-subtle has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent has-[:disabled]:cursor-default has-[:disabled]:opacity-50";
+const chipSingle = "has-[:checked]:border-foreground has-[:checked]:bg-foreground has-[:checked]:text-background";
+const chipMulti = "has-[:checked]:border-accent has-[:checked]:bg-accent-surface has-[:checked]:text-accent";
+
+/**
+ * A choice shown as a chip but kept a real radio (one of several) or checkbox (any number),
+ * so it keeps its role, name and keyboard behaviour. A chosen radio is filled; a chosen
+ * checkbox gets a tick, so the choice never rests on colour alone.
+ */
+export function ChoiceChip({ kind, name, label, checked, onChange, describedBy, className, children }: {
+  kind: "radio" | "checkbox";
+  name?: string;
+  /** The accessible name; the visible text is `children`, or this when there are none. */
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+  describedBy?: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return <label className={cn(chipBase, kind === "radio" ? chipSingle : chipMulti, className)}>
+    <input className={OPTION_INPUT_CLASS} type={kind} name={name} aria-label={label} aria-describedby={describedBy} checked={checked} onChange={onChange} />
+    {kind === "checkbox" && <span aria-hidden="true" className="hidden group-has-[:checked]:inline">✓</span>}
+    {children ?? label}
+  </label>;
+}
+
 /** Semantic tones shared by badges and alerts: correct, incorrect, pending and info. */
 const tones = {
   neutral: "bg-subtle text-muted",

@@ -387,7 +387,6 @@ it("opens Recommended setup from Overview without starting an attempt or resetti
   expect(screen.queryByRole("button", { name: "Practice course questions" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Započni preporučenu vježbu" }));
   await waitFor(() => expect(screen.getByRole("radio", { name: "Preporučena vježba" })).toBeChecked());
-  fireEvent.click(screen.getByText("Više mogućnosti"));
   fireEvent.click(screen.getByRole("radio", { name: "Prilagođeno" }));
   fireEvent.change(screen.getByLabelText("Vlastiti broj pitanja"), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Kratki odgovor" }));
