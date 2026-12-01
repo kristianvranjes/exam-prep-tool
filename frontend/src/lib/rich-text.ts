@@ -3,16 +3,31 @@
  *
  * - `$…$` inline math and `$$…$$` displayed math (LaTeX, rendered by KaTeX);
  * - `` `code` `` inline code and ``` fenced code blocks with an optional language;
- * - `\$` is a literal dollar sign; everything else is plain text with its line breaks.
+ * - `**bold**` and `*italic*`, on one line, opened after a space or bracket (so `2*3*4`,
+ *   `A*` and `a * b` stay as written);
+ * - a table: lines starting with `|`, a header row, a `|---|---|` rule (`:--`, `:-:`, `--:`
+ *   align the column) and the rows; a cell may hold math, code, bold and italic, and `\|`
+ *   writes a pipe;
+ * - a list: at least two lines starting with `- `, `* ` or `1. `;
+ * - `\$`, `\*` and `\|` are literal characters; everything else is plain text with its line
+ *   breaks.
  *
  * Unmatched delimiters stay literal text. Nothing here ever produces HTML: the renderer
  * turns segments into React text nodes, and KaTeX builds its own markup from the TeX.
  */
+export type TableAlign = "left" | "center" | "right" | null;
 export type RichSegment =
-  | { kind: "text"; text: string }
+  | { kind: "text"; text: string; bold?: boolean; italic?: boolean }
   | { kind: "math"; tex: string; display: boolean; source: string }
   | { kind: "code"; code: string }
-  | { kind: "code-block"; code: string; language: string | null };
+  | { kind: "code-block"; code: string; language: string | null }
+  | { kind: "table"; header: RichSegment[][]; rows: RichSegment[][][]; align: TableAlign[] }
+  | { kind: "list"; ordered: boolean; start: number; items: RichSegment[][] };
+
+// Bounds on what a text may build: a table or a list beyond them stays plain text.
+const MAX_TABLE_COLUMNS = 12;
+const MAX_TABLE_ROWS = 60;
+const MAX_LIST_ITEMS = 60;
 
 const languagePattern = /^[A-Za-z0-9_+#.-]{1,20}$/;
 
@@ -68,8 +83,122 @@ function inlineCodeEnd(input: string, from: number, length: number) {
   return -1;
 }
 
+function starRun(input: string, from: number) {
+  let end = from;
+  while (input[end] === "*") end++;
+  return end - from;
+}
+
+/** Index of the `*` or `**` that closes emphasis opened at `open` on the same line, or -1. */
+function emphasisEnd(input: string, open: number, run: number) {
+  const first = input[open + run];
+  if (first === undefined || isSpace(first)) return -1;
+  // Not inside a word or a product such as 2*3*4: the opener follows a space, a bracket or the start.
+  if (/[A-Za-z0-9]/.test(input[open - 1] ?? "")) return -1;
+  for (let i = open + run; i < input.length; i++) {
+    const char = input[i];
+    if (char === "\n") return -1;
+    if (char === "\\") { i++; continue; }
+    if (char === "`") {
+      const ticks = backtickRun(input, i);
+      const close = inlineCodeEnd(input, i + ticks, ticks);
+      if (close !== -1) { i = close + ticks - 1; continue; }
+    }
+    if (char === "$") {
+      const close = inlineMathEnd(input, i);
+      if (close !== -1) { i = close; continue; }
+    }
+    if (char === "*") {
+      const length = starRun(input, i);
+      if (length === run && !isSpace(input[i - 1])) return i;
+      i += length - 1;
+    }
+  }
+  return -1;
+}
+
+/** The cells of a table row (`| a | b |`), or null when the line is not one. */
+function splitRow(line: string): string[] | null {
+  let row = line.trim();
+  if (!row.startsWith("|")) return null;
+  row = row.slice(1);
+  if (row.endsWith("|") && !row.endsWith("\\|")) row = row.slice(0, -1);
+  const cells: string[] = [];
+  let cell = "";
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] === "\\" && row[i + 1] === "|") { cell += "|"; i++; }
+    else if (row[i] === "|") { cells.push(cell.trim()); cell = ""; }
+    else cell += row[i];
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+
+const tableRule = /^:?-+:?$/;
+
+/** A table starting at `start`; `end` is where its last line stops (before the line break). */
+function readTable(input: string, start: number): { segment: RichSegment; end: number } | null {
+  const rows: string[][] = [];
+  let pos = start;
+  let end = start;
+  while (pos <= input.length) {
+    const lineEnd = input.indexOf("\n", pos);
+    const stop = lineEnd === -1 ? input.length : lineEnd;
+    const cells = splitRow(input.slice(pos, stop));
+    if (!cells) break;
+    rows.push(cells);
+    end = stop;
+    if (lineEnd === -1) break;
+    pos = lineEnd + 1;
+  }
+  if (rows.length < 2) return null;
+  const [header, rule, ...body] = rows;
+  if (header.length > MAX_TABLE_COLUMNS || rule.length !== header.length || !rule.every(cell => tableRule.test(cell))) return null;
+  if (body.length > MAX_TABLE_ROWS) return null;
+  const align = rule.map((cell): TableAlign => cell.startsWith(":") && cell.endsWith(":") ? "center" : cell.endsWith(":") ? "right" : cell.startsWith(":") ? "left" : null);
+  const cellOf = (text: string) => parse(text, false);
+  return {
+    segment: { kind: "table", header: header.map(cellOf), rows: body.map(row => header.map((_, column) => cellOf(row[column] ?? ""))), align },
+    end,
+  };
+}
+
+const listMarker = /^[ \t]{0,3}(?:([-*+])|(\d{1,3})[.)])[ \t]+(\S.*)$/;
+
+/** A list of at least two items starting at `start`; one line like `1. Što ...` stays text. */
+function readList(input: string, start: number): { segment: RichSegment; end: number } | null {
+  const items: string[] = [];
+  let ordered: boolean | null = null;
+  let bullet = "";
+  let first = 1;
+  let pos = start;
+  let end = start;
+  while (pos <= input.length) {
+    const lineEnd = input.indexOf("\n", pos);
+    const stop = lineEnd === -1 ? input.length : lineEnd;
+    const match = listMarker.exec(input.slice(pos, stop).replace(/\r$/, ""));
+    if (!match) break;
+    const isOrdered = match[2] !== undefined;
+    if (ordered === null) {
+      ordered = isOrdered;
+      bullet = match[1] ?? "";
+      first = isOrdered ? Number(match[2]) : 1;
+    } else if (isOrdered !== ordered || (!isOrdered && match[1] !== bullet)) break;
+    items.push(match[3]);
+    end = stop;
+    if (lineEnd === -1) break;
+    pos = lineEnd + 1;
+  }
+  if (items.length < 2 || items.length > MAX_LIST_ITEMS) return null;
+  return { segment: { kind: "list", ordered: Boolean(ordered), start: first, items: items.map(item => parse(item, false)) }, end };
+}
+
 export function parseRichText(input: string | null | undefined): RichSegment[] {
-  if (!input) return [];
+  return input ? parse(input, true) : [];
+}
+
+/** `blocks` is off inside a table cell or a list item, which sit on one line. */
+function parse(input: string, blocks: boolean): RichSegment[] {
   const segments: RichSegment[] = [];
   let text = "";
   const flush = () => { if (text) segments.push({ kind: "text", text }); text = ""; };
@@ -86,6 +215,13 @@ export function parseRichText(input: string | null | undefined): RichSegment[] {
   while (i < input.length) {
     const char = input[i];
     if (char === "\\" && input[i + 1] === "$") { text += "$"; i += 2; continue; }
+    if (char === "\\" && (input[i + 1] === "*" || input[i + 1] === "|")) { text += input[i + 1]; i += 2; continue; }
+
+    // A table or a list sits on its own lines, so it can only start where a line starts.
+    if (blocks && (char === "|" || char === "-" || char === "*" || char === "+" || (char >= "0" && char <= "9")) && atLineStart(input, i)) {
+      const found = char === "|" ? readTable(input, i) : readList(input, i);
+      if (found) { i = block(found.segment, found.end); continue; }
+    }
 
     if (char === "`") {
       const run = backtickRun(input, i);
@@ -136,6 +272,20 @@ export function parseRichText(input: string | null | undefined): RichSegment[] {
       }
     }
 
+    if (char === "*") {
+      const run = starRun(input, i);
+      const close = run <= 2 ? emphasisEnd(input, i, run) : -1;
+      if (close !== -1) {
+        flush();
+        for (const inner of parse(input.slice(i + run, close), false)) {
+          segments.push(inner.kind !== "text" ? inner : run === 2 ? { ...inner, bold: true } : { ...inner, italic: true });
+        }
+        i = close + run;
+        continue;
+      }
+      text += "*".repeat(run); i += run; continue;
+    }
+
     text += char; i++;
   }
   flush();
@@ -144,7 +294,7 @@ export function parseRichText(input: string | null | undefined): RichSegment[] {
 
 /** True when the text uses any formatting, so a preview would differ from the source. */
 export function hasFormatting(segments: RichSegment[]) {
-  return segments.some(segment => segment.kind !== "text");
+  return segments.some(segment => segment.kind !== "text" || segment.bold || segment.italic);
 }
 
 export type CodeToken = { text: string; kind: "keyword" | "comment" | null };

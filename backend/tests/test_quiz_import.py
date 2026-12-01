@@ -47,7 +47,7 @@ def test_invalid_document(change):
         {"source": "AI"},
         {"concept_ids": []},
         {"stem": " "},
-        {"stem": "x" * 401},
+        {"stem": "x" * 2001},
         {"difficulty": True},
         {"options": [{"text": "A", "is_correct": True}, {"text": "a", "is_correct": False}]},
         {"options": [{"text": "A", "is_correct": False}, {"text": "B", "is_correct": False}]},

@@ -39,7 +39,7 @@ class Question(Base):
             "difficulty IS NULL OR difficulty BETWEEN 1 AND 5", name="ck_question_difficulty"
         ),
         CheckConstraint(
-            "length(btrim(stem)) > 0 AND char_length(stem) <= 400", name="ck_question_stem"
+            "length(btrim(stem)) > 0 AND char_length(stem) <= 2000", name="ck_question_stem"
         ),
         CheckConstraint(
             "(type IN ('MULTIPLE_CHOICE','MULTIPLE_SELECT','MATCH','TABLE','CIRCUIT','WAVEFORM') "
@@ -77,14 +77,15 @@ class Question(Base):
             "uq_question_creator_active_stem",
             "course_id",
             "created_by_user_id",
-            "normalized_stem",
+            # A hash keeps the key small whatever the stem's length (see migration 0039).
+            text("md5(normalized_stem)"),
             unique=True,
             postgresql_where=text("status != 'ARCHIVED'"),
         ),
         Index(
             "uq_question_approved_stem",
             "course_id",
-            "normalized_stem",
+            text("md5(normalized_stem)"),
             unique=True,
             postgresql_where=text("status = 'APPROVED'"),
         ),

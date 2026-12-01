@@ -44,16 +44,16 @@ approval claims. The existing strict question-content schemas validate each item
 | Field | Rule |
 | --- | --- |
 | `type` | `MULTIPLE_CHOICE`, `SHORT_ANSWER` or `TRUE_FALSE`; v2 also `NUMERIC`, `MULTIPLE_SELECT`, `MATCH`, `TABLE`, `CIRCUIT` and `WAVEFORM` |
-| `stem` | Required nonblank text, up to 400 characters |
+| `stem` | Required nonblank text, up to 2000 characters (it may hold a table or a block of code, see [formulas and code](QUESTIONS.md#formulas-and-code)) |
 | `explanation` | Optional null or nonblank text, up to 2000 characters |
 | `difficulty` | Optional null or integer 1–5, never a boolean/string |
 | `hint` | Optional nonblank text, up to 400 characters: a nudge the student may open before answering |
 | `expr` | Optional nonblank text, up to 200 characters: a Boolean or algebraic expression shown apart from the stem |
-| MCQ `options` | 2–6 objects with `text` (1–400 characters) and boolean `is_correct`; distinct normalized text and exactly one correct answer |
+| MCQ `options` | 2–6 objects with `text` (1–1000 characters) and boolean `is_correct`; distinct normalized text and exactly one correct answer |
 | Short answer `reference_answer` | Required nonblank text, up to 2000 characters |
 | True/false `correct_answer` | Required JSON boolean |
 | Multiple-select `options` | As for MCQ, but one or more options are correct; students must choose exactly that set |
-| Match `pairs` | 2–6 objects `{"left":"...","right":"..."}` (1–400 characters each); left items distinct and right items distinct after normalizing; students connect each left item with its partner |
+| Match `pairs` | 2–6 objects `{"left":"...","right":"..."}` (1–1000 characters each); left items distinct and right items distinct after normalizing; students connect each left item with its partner |
 | Numeric `correct_value` | Required number, written as a string (`"9.81"`, `"9,81"`, `"1.5e-3"`) or a JSON number |
 | Numeric `absolute_tolerance` | Optional number ≥ 0 in the answer's unit |
 | Numeric `relative_tolerance` | Optional share of the key's magnitude, 0–1 (`"0.01"` allows 1 %) |

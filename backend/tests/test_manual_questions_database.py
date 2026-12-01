@@ -163,7 +163,7 @@ def test_manual_create_optional_approved_concepts(clients):
     "change",
     [
         {"stem": " "},
-        {"stem": "x" * 401},
+        {"stem": "x" * 2001},
         {"difficulty": 0},
         {"difficulty": 6},
         {"difficulty": True},
@@ -172,7 +172,7 @@ def test_manual_create_optional_approved_concepts(clients):
         {"options": [{"text": "A", "is_correct": False}, {"text": "B", "is_correct": False}]},
         {"options": [{"text": "A", "is_correct": True}, {"text": "B", "is_correct": True}]},
         {"options": [{"text": " A ", "is_correct": True}, {"text": "a", "is_correct": False}]},
-        {"options": [{"text": "x" * 401, "is_correct": True}, {"text": "B", "is_correct": False}]},
+        {"options": [{"text": "x" * 1001, "is_correct": True}, {"text": "B", "is_correct": False}]},
         {"course_id": str(uuid4())},
         {"created_by_user_id": str(uuid4())},
         {"status": "APPROVED"},
