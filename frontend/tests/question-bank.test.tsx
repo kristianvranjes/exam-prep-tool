@@ -187,7 +187,7 @@ it("sends the complete MCQ edit payload with one correct option and native bound
   fireEvent.click(screen.getByRole("button", { name: /What is a matrix/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Uredi pitanje" }));
   expect(screen.getByLabelText("Tekst pitanja")).toHaveAttribute("required");
-  expect(screen.getByLabelText("Tekst pitanja")).toHaveAttribute("maxLength", "400");
+  expect(screen.getByLabelText("Tekst pitanja")).toHaveAttribute("maxLength", "2000");
   expect(screen.getByLabelText("Težina (neobavezno)")).toHaveAttribute("min", "1");
   expect(screen.getByLabelText("Težina (neobavezno)")).toHaveAttribute("max", "5");
   fireEvent.change(screen.getByLabelText("Objašnjenje"), { target: { value: "Revised explanation" } });
@@ -489,10 +489,10 @@ it.each(["MEMBER", "OWNER"] as const)("offers manual authoring and import to a j
 
 it("creates an MCQ with shared native bounds and exactly one correct option", async () => {
   const form = await openCreate();
-  expect(within(form).getByLabelText("Tekst pitanja")).toHaveAttribute("maxLength", "400");
+  expect(within(form).getByLabelText("Tekst pitanja")).toHaveAttribute("maxLength", "2000");
   expect(within(form).getByLabelText("Težina (neobavezno)")).toHaveAttribute("min", "1");
   expect(within(form).getByLabelText("Težina (neobavezno)")).toHaveAttribute("max", "5");
-  expect(within(form).getByLabelText("Opcija 1")).toHaveAttribute("maxLength", "400");
+  expect(within(form).getByLabelText("Opcija 1")).toHaveAttribute("maxLength", "1000");
   expect(within(form).getByRole("button", { name: "Ukloni opciju 1" })).toBeDisabled();
   for (let number = 3; number <= 6; number += 1) fireEvent.click(within(form).getByRole("button", { name: "Dodaj opciju" }));
   expect(within(form).getByRole("button", { name: "Dodaj opciju" })).toBeDisabled();

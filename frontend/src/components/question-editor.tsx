@@ -162,7 +162,7 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
             : <p className="font-medium">Vrsta pitanja: <span className="font-normal">{typeLabels[type]}</span>
               <span className="block text-sm font-normal text-muted">Vrsta se ne mijenja nakon što je pitanje spremljeno.</span></p>}
           <label className="block font-medium">Tekst pitanja
-            <textarea className={cn(textareaClass, "mt-1")} name="stem" value={draft.stem} required maxLength={400} aria-describedby={formattingHelp} onChange={(e) => patch({ stem: e.target.value })} />
+            <textarea className={cn(textareaClass, "mt-1")} name="stem" value={draft.stem} required maxLength={2000} aria-describedby={formattingHelp} onChange={(e) => patch({ stem: e.target.value })} />
           </label>
           <FormattingHelp id={formattingHelp} />
           <label className="block font-medium">Izraz (neobavezno)
@@ -177,7 +177,7 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
               <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center border-2 text-sm font-extrabold", option.is_correct ? "border-success bg-success text-background" : "border-line-strong")}>
                 {multiple ? (option.is_correct ? "✓" : "") : LETTERS[index]}
               </span>
-              <Input aria-label={"Opcija " + (index + 1)} className="min-w-32 flex-1 font-mono" value={option.text} required maxLength={400}
+              <Input aria-label={"Opcija " + (index + 1)} className="min-w-32 flex-1 font-mono" value={option.text} required maxLength={1000}
                 onChange={(e) => patch({ options: draft.options.map((item, position) => position === index ? { ...item, text: e.target.value } : item) })} />
               <span className="w-12 text-sm font-semibold text-success">{option.is_correct ? "Točno" : ""}</span>
               <Button type="button" variant="secondary" aria-label={"Ukloni opciju " + (index + 1)} disabled={draft.options.length <= 2} onClick={() => removeOption(index)}>Ukloni</Button>
@@ -210,9 +210,9 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
           {type === "MATCH" && <fieldset className="space-y-2">
             <legend className="font-medium">Parovi (od 2 do 6)</legend>
             {draft.pairs.map((pair, index) => <div key={index} className="flex min-w-0 flex-wrap items-center gap-2">
-              <Input aria-label={"Lijeva stavka " + (index + 1)} className="min-w-32 flex-1 font-semibold" value={pair.left} required maxLength={400} onChange={(e) => patch({ pairs: draft.pairs.map((item, position) => position === index ? { ...item, left: e.target.value } : item) })} />
+              <Input aria-label={"Lijeva stavka " + (index + 1)} className="min-w-32 flex-1 font-semibold" value={pair.left} required maxLength={1000} onChange={(e) => patch({ pairs: draft.pairs.map((item, position) => position === index ? { ...item, left: e.target.value } : item) })} />
               <span aria-hidden="true">→</span>
-              <Input aria-label={"Desna stavka " + (index + 1)} className="min-w-32 flex-1 font-mono" value={pair.right} required maxLength={400} onChange={(e) => patch({ pairs: draft.pairs.map((item, position) => position === index ? { ...item, right: e.target.value } : item) })} />
+              <Input aria-label={"Desna stavka " + (index + 1)} className="min-w-32 flex-1 font-mono" value={pair.right} required maxLength={1000} onChange={(e) => patch({ pairs: draft.pairs.map((item, position) => position === index ? { ...item, right: e.target.value } : item) })} />
               <Button type="button" variant="secondary" aria-label={"Ukloni par " + (index + 1)} disabled={draft.pairs.length <= 2} onClick={() => patch({ pairs: draft.pairs.filter((_, position) => position !== index) })}>Ukloni</Button>
             </div>)}
             <Button type="button" variant="secondary" disabled={draft.pairs.length >= MAX_PAIRS} onClick={() => patch({ pairs: [...draft.pairs, { left: "", right: "" }] })}>Dodaj par</Button>

@@ -102,7 +102,7 @@ export function SuggestQuestionEdit({ question }: { question: SuggestableQuestio
         <legend className="font-semibold">Predložite ispravak</legend>
         <p className="text-sm text-muted">Ostavite polja praznima ako ih ne želite mijenjati. Moderatori fakulteta pregledavaju Vaš prijedlog prije nego što izmijeni pitanje.</p>
         <label className="block text-sm font-medium">Predloženi tekst pitanja
-          <textarea name="stem" maxLength={400} className={textareaClass} placeholder={question.stem} />
+          <textarea name="stem" maxLength={2000} className={textareaClass} placeholder={question.stem} />
         </label>
         <label className="block text-sm font-medium">Predloženo objašnjenje
           <textarea name="explanation" maxLength={2000} className={textareaClass} />
@@ -112,7 +112,7 @@ export function SuggestQuestionEdit({ question }: { question: SuggestableQuestio
         </label>
         {question.type === "MULTIPLE_CHOICE" && <>
           {question.options.map(option => <label key={option.position} className="block text-sm font-medium">Predloženi tekst opcije {option.position + 1}
-            <Input name={`option-${option.position}`} maxLength={400} placeholder={option.text} className="mt-1" />
+            <Input name={`option-${option.position}`} maxLength={1000} placeholder={option.text} className="mt-1" />
           </label>)}
           <label className="block text-sm font-medium">Predložena točna opcija
             <Select name="correctOption" defaultValue="" className="mt-1">
@@ -123,7 +123,7 @@ export function SuggestQuestionEdit({ question }: { question: SuggestableQuestio
         </>}
         {question.type === "MULTIPLE_SELECT" && <>
           {question.options.map(option => <label key={option.position} className="block text-sm font-medium">Predloženi tekst opcije {option.position + 1}
-            <Input name={`option-${option.position}`} maxLength={400} placeholder={option.text} className="mt-1" />
+            <Input name={`option-${option.position}`} maxLength={1000} placeholder={option.text} className="mt-1" />
           </label>)}
           <fieldset className="space-y-1">
             <legend className="text-sm font-medium"><label><input type="checkbox" name="changeKey" /> Predložite drugi skup točnih opcija</label></legend>

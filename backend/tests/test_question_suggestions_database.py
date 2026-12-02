@@ -149,7 +149,7 @@ def test_sparse_validation_bounds_and_server_fields(community):
     invalid_changes = [
         {},
         {"stem": " "},
-        {"stem": "x" * 401},
+        {"stem": "x" * 2001},
         {"stem": None},
         {"explanation": "x" * 2001},
         {"difficulty": 0},

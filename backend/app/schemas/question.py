@@ -33,7 +33,9 @@ CLASSIC_TYPES = frozenset({"MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER"})
 # Types whose layout and key live in a JSON spec (see app.schemas.interactive).
 INTERACTIVE_TYPES = frozenset({"TABLE", "CIRCUIT", "WAVEFORM"})
 QuestionStatus = Literal["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "ARCHIVED"]
-Stem = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+# A stem may hold a table or a block of code, so it is longer than an option or a hint.
+Stem = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+OptionText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Difficulty = Annotated[int, Field(ge=1, le=5)]
 Hint = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
@@ -72,7 +74,7 @@ class StrictModel(BaseModel):
 
 
 class Option(StrictModel):
-    text: Stem
+    text: OptionText
     is_correct: bool
 
 
@@ -113,8 +115,8 @@ class MultipleSelect(Content):
 
 
 class Pair(StrictModel):
-    left: Stem
-    right: Stem
+    left: OptionText
+    right: OptionText
 
 
 class Match(Content):

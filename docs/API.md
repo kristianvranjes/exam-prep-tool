@@ -676,7 +676,7 @@ the options' group shares are `null` while fewer than five students fit in each 
   `{reason}` (trimmed, nonblank, at most 1000 characters), resolves only this OPEN
   suggestion as REJECTED and returns its moderator representation.
 
-Allowed sparse fields: `stem` (nonblank, max 400), `explanation` (max 2000, nullable),
+Allowed sparse fields: `stem` (nonblank, max 2000), `explanation` (max 2000, nullable),
 `difficulty` (strict integer 1–5, nullable), MCQ `options: [{position, text}]` for
 existing positions only and `correct_option_position`, MULTIPLE_SELECT the same
 `options` and `correct_option_positions` (the complete, unique set of correct
@@ -708,7 +708,7 @@ such as `"9,81"`, and responses return them as decimal strings). Public question
 active-attempt representations include `unit` but never the numeric key or tolerances,
 which appear only in owner/moderator responses, checked feedback and submitted results.
 AI generation still produces only the first three types.
-Stems/option texts max 400 characters; explanation/reference max 2000; optional
+Stems max 2000 and option texts max 1000 characters; explanation/reference max 2000; optional
 difficulty integer 1–5. MCQ option text must be unique after normalization. Manual
 creation rejects unknown or server-owned fields and accepts zero concepts. Editing
 rejected content returns DRAFT and clears review.

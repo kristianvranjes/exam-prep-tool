@@ -151,14 +151,15 @@ Revision **0006**, after 0005, adds `questions`, `question_options`,
 `question_concepts`, `question_chunks` and `question_versions`, and the non-null
 JSONB `ai_jobs.input_concept_ids` (empty-array default for existing jobs).
 
-Questions constrain type/status/source, difficulty 1–5, nonblank stems up to 400
-characters, and type-specific answer fields. MCQ child counts/correctness are
+Questions constrain type/status/source, difficulty 1–5, nonblank stems up to 2000
+characters (400 before 0039), and type-specific answer fields. MCQ child counts/correctness are
 validated centrally by Pydantic, without triggers. Options have nonnegative unique
 positions per question. Concept/chunk joins use composite primary keys; service
 validation enforces same-course, approved concepts and READY material provenance.
 Course/status and course/type indexes support lists; a partial unique B-tree on
-course/normalized stem excludes ARCHIVED and protects concurrent duplicate writes.
-The 400-character stem bound keeps Unicode normalized index keys bounded.
+course/md5(normalized stem) excludes ARCHIVED and protects concurrent duplicate writes.
+Keying the md5 (revision **0039**) keeps the index entry at 32 bytes whatever the stem's length;
+the 2000-character stem bound is the check constraint `ck_question_stem`.
 
 All question children cascade on question deletion, questions cascade on course
 deletion, and referenced concept/chunk deletion cascades join rows. Job deletion

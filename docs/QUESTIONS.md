@@ -22,7 +22,7 @@ the separate [practice engine](PRACTICE.md); no semantic duplicate detection is 
 The shared Pydantic discriminated union validates model output and the complete
 result of each creator edit. Extra/wrong-type fields are rejected. AI explanations
 are required; creators may clear explanations while editing. Stems/options are
-bounded to 400 characters, explanation/reference to 2000, difficulty to 1–5.
+bounded to 2000 characters (a stem may hold a table or a block of code), an option or match item to 1000, a hint to 400, explanation/reference to 2000, difficulty to 1–5.
 
 ```text
 Manual create / JSON import / AI generation → DRAFT → submit → PENDING_REVIEW → approve → APPROVED → archive → ARCHIVED
@@ -56,8 +56,18 @@ Rules:
   a digit. So `$5 and $10` stays text.
 - Unmatched or empty delimiters stay literal text. Inside code nothing is interpreted,
   so `$` and backslashes in code need no escaping.
-- Everything else is plain text with its line breaks. There is no Markdown (no bold,
-  lists or links) and HTML is always shown as text, never rendered.
+- `**bold**` and `*italic*` work on one line. An opener must follow a space, a bracket or the
+  start of the text, so `2*3*4`, `A*` and `a * b` stay as written; `\*` writes an asterisk.
+- A **table** is lines that start with `|`: a header row, a rule row `|---|---|` (`:--`, `:-:`
+  and `--:` align a column) and the data rows. A cell may hold formulas, code, bold and italic;
+  write `\|` for a pipe inside a cell. Up to 12 columns and 60 rows; a short row is padded,
+  and a table that breaks these rules stays plain text. It is rendered with table roles
+  (`role="table"`, `columnheader`, `cell`), so it works inside a paragraph, a label or a heading,
+  and scrolls sideways on a narrow screen.
+- A **list** is two or more consecutive lines starting with `- `, `* ` or `1. ` (up to 60
+  items); a single numbered line stays text.
+- Everything else is plain text with its line breaks. There are no links or images, other
+  Markdown is not interpreted and HTML is always shown as text, never rendered.
 - Write a Croatian decimal comma as `{,}` inside a formula (`$3{,}5$`), otherwise TeX adds
   a space after the comma.
 - KaTeX runs with `trust: false` (no `\href`, `\url`, `\includegraphics` or `\html…`),
@@ -67,7 +77,7 @@ Rules:
 - In JSON import files every backslash is written twice (`"$\\frac{1}{2}$"`) and a line
   break as `\n`.
 
-The stem limit (400 characters) counts the source, including delimiters.
+The stem limit (2000 characters) counts the source, including delimiters.
 
 ## Moderated corrections (Phase 12C)
 
@@ -158,8 +168,9 @@ A separate unique index permits only one APPROVED stem per course. A conflicting
 approval returns a generic 409 and rolls back status/history; the question stays
 PENDING_REVIEW. Both indexes close concurrent races without exposing hidden content. Reruns never update/overwrite existing questions, including drafts;
 archive an approved question only when intentional. Archived stems can be reused.
-The 400-character stem limit bounds UTF-8 B-tree index keys, including casefold
-expansion; no semantic or punctuation-insensitive matching is performed.
+The unique stem indexes key the md5 of the normalized stem (migration 0039), so their size does
+not depend on the stem's length or on casefold expansion; no semantic or
+punctuation-insensitive matching is performed.
 
 Question links retain cited approved concept IDs and actual retrieved chunk IDs.
 Source associations cannot be edited by ordinary PATCH. Concept associations may

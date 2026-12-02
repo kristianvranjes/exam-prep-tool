@@ -129,7 +129,7 @@ export function ReportIssue({ questionId, label = "Prijavi problem", bordered = 
             </Select>
           </label>
           <label className="block text-sm font-medium">Tekst pitanja
-            <textarea className={textareaClass + " mt-2"} value={stem} maxLength={400} required disabled={busy}
+            <textarea className={textareaClass + " mt-2"} value={stem} maxLength={2000} required disabled={busy}
               placeholder="Npr. Odredite minimalni oblik zadane funkcije." onChange={event => setStem(event.target.value)} />
           </label>
           <label className="block text-sm font-medium">Točan odgovor i objašnjenje

@@ -471,7 +471,8 @@ icons, hidden from assistive technology. Reuse these primitives in later work.
 ### Question text formatting
 
 `components/rich-text.tsx` exports `RichText`, which renders question content with the
-[formula and code syntax](QUESTIONS.md#formulas-and-code); the tokenizer and the
+[formatting syntax](QUESTIONS.md#formulas-and-code) (formulas, code, bold, italic, tables
+and lists); the tokenizer and the
 keyword highlighter live in `lib/rich-text.ts`. Use `<RichText text={…} />` wherever a
 stem, option, explanation or reference answer is shown. It is used in the answer editor
 (stem and options), checked feedback, results and abandoned attempts, the question bank

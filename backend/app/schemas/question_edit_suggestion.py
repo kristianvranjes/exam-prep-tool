@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from app.schemas.question import (
     Difficulty,
     Number,
+    OptionText,
     OwnerQuestion,
     QuestionContent,
     RelativeTolerance,
@@ -25,7 +26,7 @@ Position = Annotated[int, Field(ge=0, le=5)]
 
 class OptionTextChange(StrictModel):
     position: Position
-    text: Stem
+    text: OptionText
 
 
 class SuggestionChanges(StrictModel):
