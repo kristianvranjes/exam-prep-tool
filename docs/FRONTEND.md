@@ -412,6 +412,12 @@ Details show size, section/chunk counts and a native Extracted text disclosure. 
 text is rendered as escaped text, preserving whitespace in a bounded, keyboard-
 scrollable, wrapping region, without a PDF viewer or HTML execution.
 
+## When a page crashes
+
+`app/error.tsx` replaces a crashed page with a Croatian screen: reload, or go to the home page. The
+technical message goes to the browser console only. `app/global-error.tsx` shows the same screen
+when the root layout itself crashes.
+
 ## Theme and tokens
 
 `ThemeProvider` (`components/theme.tsx`) wraps the application through `next-themes`.

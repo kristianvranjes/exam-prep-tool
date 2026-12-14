@@ -1,0 +1,16 @@
+# Asks the live site for /api/health every half hour, through Vercel to the backend, so one check
+# covers both. When it fails, GitHub e-mails the person who last changed the schedule below.
+# Not /api/health/db: asking the database all day would keep it awake and use up its free hours.
+name: Uptime
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # A deploy or a short network fault is not an outage: five more tries over about three minutes.
+      - run: curl --fail --silent --show-error --max-time 30 --retry 5 --retry-delay 30 --retry-all-errors https://exam-prep-tool-gamma.vercel.app/api/health

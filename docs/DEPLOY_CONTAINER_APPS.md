@@ -239,6 +239,11 @@ The GitHub deploy (step 9) only swaps the image. Settings changed in
 `deploy/aca/main.bicep` reach the running app only when you run the template again or
 set them with `--set-env-vars` as above.
 
+**Is it up?** The [Uptime workflow](../.github/workflows/uptime.yml) asks the live site for
+`/api/health` every half hour. When that fails, GitHub e-mails the person who last changed its
+schedule. GitHub switches scheduled workflows off after 60 days without a commit and e-mails about
+that first; **Actions → Uptime → Enable workflow** turns it back on.
+
 **Backups.** Neon keeps its own restore history (check how long on your plan); copy the
 PDFs off Azure after uploads that matter.
 
