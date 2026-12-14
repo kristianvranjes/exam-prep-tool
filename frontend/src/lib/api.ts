@@ -134,8 +134,6 @@ export const api = {
   reviewProgressSummary: (courseId: string) => request<ReviewProgressSummary>(`/courses/${courseId}/review-progress/summary`),
   unitProgress: (courseId: string) => request<UnitProgressSummary>(`/courses/${courseId}/review-progress/units`),
   /** Cards coming due per Zagreb day for the review outlook; overdue cards count on the first day. */
-  /** Decks per unit with how mature your cards are (new, learning, mature, due). */
-  reviewDecks: (courseId: string) => request<ReviewDecks>(`/courses/${courseId}/review-progress/decks`),
   reviewForecast: (courseId: string, days = 14) => request<ReviewForecast>(`/courses/${courseId}/review-progress/forecast?days=${days}`),
   /** Results in submitted sessions for the course page: units attempted, the average and the best result per unit. */
   courseDashboard: (courseId: string) => request<CourseDashboard>(`/courses/${courseId}/dashboard`),
@@ -187,7 +185,6 @@ export const api = {
   },
   /** Owner sends a draft for review, a faculty moderator publishes it or takes it back to draft. */
   setUnitStatus: (unitId: string, status: UnitStatus) => request<CourseUnit>(`/units/${unitId}/status`, { method: "POST", body: JSON.stringify({ status }) }),
-  moderationCounts: (facultyId: string, courseId?: string) => request<ModerationCounts>(`/faculties/${facultyId}/moderation-counts${courseId ? `?course_id=${encodeURIComponent(courseId)}` : ""}`),
   units: (courseId: string, includeArchived = false) => request<CourseUnit[]>(`/courses/${courseId}/units${includeArchived ? "?include_archived=true" : ""}`),
   createUnit: (courseId: string, body: { title: string; description: string | null }) => request<CourseUnit>(`/courses/${courseId}/units`, { method: "POST", body: JSON.stringify(body) }),
   updateUnit: (id: string, body: { title?: string; description?: string | null }) => request<CourseUnit>(`/units/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
@@ -198,7 +195,6 @@ export const api = {
   createExamScope: (courseId: string, body: ExamScopeBody) => request<ExamScope>(`/courses/${courseId}/exam-scopes`, { method: "POST", body: JSON.stringify(body) }),
   updateExamScope: (id: string, body: Partial<ExamScopeBody>) => request<ExamScope>(`/exam-scopes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteExamScope: (id: string) => request<void>(`/exam-scopes/${id}`, { method: "DELETE" }),
-  examScopeCoverage: (id: string) => request<ExamScopeCoverage>(`/exam-scopes/${id}/coverage`),
   examScopeReadiness: (id: string) => request<ExamScopeReadiness>(`/exam-scopes/${id}/readiness`),
   examScopeEstimate: (id: string) => request<ExamEstimate>(`/exam-scopes/${id}/estimate`),
   /** The caller's study plan for a course (#173): the settings and, when on, the computed plan. */
@@ -213,7 +209,6 @@ export const api = {
   unpublishExamPaper: (id: string) => request<ExamPaperDetail>(`/exam-papers/${id}/unpublish`, { method: "POST" }),
   deleteExamPaper: (id: string) => request<void>(`/exam-papers/${id}`, { method: "DELETE" }),
   itemAnalysis: (courseId: string, offset = 0) => request<ItemAnalysisList>(`/courses/${courseId}/item-analysis?limit=20&offset=${offset}`),
-  questionItemAnalysis: (courseId: string, questionId: string) => request<ItemAnalysis>(`/courses/${courseId}/item-analysis/${questionId}`),
   copyExamScopes: (courseId: string, fromYear: string, toYear: string) => request<ExamScope[]>(`/courses/${courseId}/exam-scopes/copy`, { method: "POST", body: JSON.stringify({ from_year: fromYear, to_year: toYear }) }),
   reorderUnits: (courseId: string, unitIds: string[]) => request<CourseUnit[]>(`/courses/${courseId}/units/order`, { method: "PATCH", body: JSON.stringify({ unit_ids: unitIds }) }),
   questionVersions: (id: string, offset = 0) => request<QuestionVersion[]>(`/questions/${id}/versions?limit=50&offset=${offset}`),
@@ -224,7 +219,6 @@ export const api = {
   material: (id: string) => request<MaterialDetail>(`/materials/${id}`),
   materialEmbeddingStatus: (id: string) => request<MaterialEmbeddingStatus>(`/materials/${id}/embeddings`),
   embedMaterial: (id: string) => request<MaterialEmbeddingResult>(`/materials/${id}/embeddings`, { method: "POST" }),
-  materialChunks: (id: string) => request<MaterialChunk[]>(`/materials/${id}/chunks`),
   uploadMaterial: (courseId: string, file: File) => {
     const body = new FormData();
     body.append("file", file);
@@ -252,7 +246,6 @@ export const api = {
   createCourse: (body: { faculty_id: string; name: string; code?: string; description?: string }) => request<Course>("/courses", { method: "POST", body: JSON.stringify(body) }),
   // Moderators of any faculty may add one; the creator becomes its first moderator.
   createFaculty: (body: { name: string; university_name?: string }) => request<Faculty>("/faculties", { method: "POST", body: JSON.stringify(body) }),
-  canCreateFaculty: () => request<{ can_create: boolean }>("/faculties/can-create"),
   // Editing, archiving and deleting faculties is for the same people who may add one.
   managedFaculties: () => request<ManagedFaculty[]>("/faculties/manage"),
   updateFaculty: (id: string, body: { name: string; university_name: string | null }) => request<ManagedFaculty>(`/faculties/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
@@ -266,7 +259,6 @@ export type Material = { id: string; course_id: string; uploaded_by_user_id: str
 export type MaterialDetail = Material & { extracted_markdown: string | null; sections: { id: string; ordinal: number; title: string | null; level: number | null; content: string }[]; chunk_count: number };
 export type MaterialEmbeddingStatus = { material_id: string; total_chunks: number; current_chunks: number; stale_chunks: number; is_current: boolean };
 export type MaterialEmbeddingResult = { material_id: string; embedded: number; skipped: number; signature: string };
-export type MaterialChunk = { id: string; material_id: string; section_id: string | null; ordinal: number; content: string; char_count: number };
 
 /** A unit is a quiz: its author wrote it and a faculty moderator publishes it. The status labels it; it does not hide approved questions. */
 export type UnitStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED";
@@ -296,15 +288,12 @@ export type QuestionTable = { rows: QuestionTableRow[]; total: number; question_
 export type ReviewQuestion = OwnerQuestion & { author_name?: string | null; reviewer_name?: string | null };
 /** A question of the bank close to another one: `similarity` is the share of shared words, 0..1. */
 export type SimilarQuestion = { id: string; stem: string; similarity: number };
-export type ModerationCounts = { pending_questions: number; open_reports: number; open_suggestions: number; pending_units: number };
 
 /** LAB is a lab session, QUIZ a short in-class quiz (blic). */
 export type ExamScopeKind = "MIDTERM" | "FINAL" | "FULL_EXAM" | "LAB" | "QUIZ";
 /** Dates are calendar days (YYYY-MM-DD); null clears them. */
 export type ExamScopeBody = { academic_year: string; kind: ExamScopeKind; name: string; unit_ids: string[]; starts_on?: string | null; ends_on?: string | null };
 export type ExamScope = ExamScopeBody & { id: string; course_id: string; starts_on: string | null; ends_on: string | null; approved_question_count: number; created_at: string; updated_at: string };
-/** The caller's own progress through a cycle's approved questions. */
-export type ExamScopeCoverage = { scope_id: string; question_count: number; reviewed_count: number };
 /** Shares from 0 to 1 of questions you would answer correctly today (`readiness-v1`). */
 export type ReadinessRange = { low: number; high: number };
 /** Counts cover approved, automatically graded questions; ratios are null without a sample. */
@@ -475,10 +464,6 @@ export type ReviewProgress = {
 export type ReviewStageCount = { review_stage: number; question_count: number };
 export type ForecastDay = { date: string; count: number };
 export type ReviewForecast = { as_of: string; days: ForecastDay[] };
-/** How a deck's questions stand for you: new (no card yet), learning (gap under `mature_after_days`), mature; `due` is part of the last two. */
-export type DeckCounts = { new: number; learning: number; mature: number; due: number };
-export type Deck = DeckCounts & { unit_id: string; title: string; position: number };
-export type ReviewDecks = { as_of: string; mature_after_days: number; total: DeckCounts; decks: Deck[] };
 export type ReviewRating ="AGAIN" | "HARD" | "GOOD" | "EASY";
 
 export type ReviewProgressSummary = {

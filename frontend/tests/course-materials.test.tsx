@@ -26,6 +26,7 @@ function choose(file = pdf()) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "true");
   mock.materials.mockResolvedValue([]);
   mock.uploadMaterial.mockResolvedValue(material);
   mock.material.mockResolvedValue(detail);
@@ -201,6 +202,17 @@ it("shows loading, retries list failures, and retains rows on refresh failure", 
   fireEvent.click(screen.getByRole("button", { name: "Ponovno učitaj materijale" }));
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   expect(mock.materials).toHaveBeenCalledTimes(3);
+});
+
+it("leaves the internal AI's screens out where the AI is off", async () => {
+  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "");
+  mock.materials.mockResolvedValue([material]);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Prikaži detalje: notes.pdf" }));
+  await screen.findByRole("article", { name: "Detalji materijala: notes.pdf" });
+  expect(screen.queryByRole("region", { name: "Concept review" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Napredno: priprema izvora za AI")).not.toBeInTheDocument();
+  expect(mock.materialEmbeddingStatus).not.toHaveBeenCalled();
 });
 
 it.each(["UPLOADED", "PROCESSING", "READY", "FAILED"] as const)("renders readable %s status and detail; concepts only for READY", async status => {

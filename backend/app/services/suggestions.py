@@ -171,15 +171,7 @@ def suggestion_queue(
     limit: int,
     offset: int,
 ) -> list[ModeratorSuggestion]:
-    require_moderator(db, user, faculty_id)
-    if (
-        course_id is not None
-        and db.scalar(
-            select(Course.id).where(Course.id == course_id, Course.faculty_id == faculty_id)
-        )
-        is None
-    ):
-        raise HTTPException(404, "Course not found")
+    require_moderator(db, user, faculty_id, course_id)
     query = (
         select(QuestionEditSuggestion, Question)
         .join(Question, Question.id == QuestionEditSuggestion.question_id)

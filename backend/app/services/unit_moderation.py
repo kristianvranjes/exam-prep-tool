@@ -374,15 +374,7 @@ def moderation_counts(
     db: Session, user: User, faculty_id: UUID, course_id: UUID | None
 ) -> ModerationCounts:
     """What waits for a moderator of the faculty, optionally within one course."""
-    require_moderator(db, user, faculty_id)
-    if (
-        course_id is not None
-        and db.scalar(
-            select(Course.id).where(Course.id == course_id, Course.faculty_id == faculty_id)
-        )
-        is None
-    ):
-        raise HTTPException(404, "Course not found")
+    require_moderator(db, user, faculty_id, course_id)
 
     questions = (
         select(func.count())

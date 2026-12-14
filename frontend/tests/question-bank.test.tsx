@@ -17,6 +17,7 @@ let current: OwnerQuestion;
 let version = 0;
 beforeEach(() => {
   vi.resetAllMocks(); current = structuredClone(draft); version = 0;
+  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "true");
   mock.me.mockResolvedValue({ id: "u1" });
   mock.course.mockResolvedValue({ faculty_id: "faculty" });
   mock.moderatorStatus.mockResolvedValue({ is_moderator: false });
@@ -132,6 +133,12 @@ it("shows an empty view and retries a failed list without losing the bank", asyn
   fireEvent.click(screen.getByRole("button", { name: "Ponovno učitaj pitanja" }));
   expect(await screen.findByRole("button", { name: /What is a matrix/ })).toBeInTheDocument();
   expect(mock.questions).toHaveBeenCalledTimes(3);
+});
+
+it("offers no AI generation where the AI is off", async () => {
+  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "");
+  await open();
+  expect(screen.queryByText("Napredno: generiranje pitanja pomoću AI-ja")).not.toBeInTheDocument();
 });
 
 it("generates with selected approved concepts and bounded controls", async () => {
