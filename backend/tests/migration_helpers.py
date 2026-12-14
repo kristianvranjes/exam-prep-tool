@@ -1,6 +1,10 @@
 """Row captures for migration roundtrip tests that run older revisions."""
 
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from sqlalchemy import Connection, text
+
+from app.database import Base
 
 # Added by 0024 (R4) and tested with the new question types, not by older roundtrips.
 NUMERIC_QUESTION_COLUMNS = ("correct_value", "absolute_tolerance", "relative_tolerance", "unit")
@@ -15,6 +19,16 @@ RECORDED_QUIZ_COLUMNS = ("selection_mode",)
 MEMBERSHIP_STATUS_COLUMNS = ("status",)
 # Added by 0029 and tested by its own roundtrip: older downgrades drop the rating schedule.
 REVIEW_SCHEDULE_COLUMNS = ("interval_minutes", "repetitions", "lapses", "last_rating")
+
+
+def schema_differences(context: MigrationContext) -> list[object]:
+    """Differences between the models and the database, except what the removed built-in AI left:
+    `questions.ai_job_id` and the embedding columns stay until a later migration drops them."""
+    return [
+        difference
+        for difference in compare_metadata(context, Base.metadata)
+        if "ai_job_id" not in str(difference) and "embed" not in str(difference)
+    ]
 
 
 def legacy_columns(conn: Connection, table: str, newer: tuple[str, ...]) -> str:

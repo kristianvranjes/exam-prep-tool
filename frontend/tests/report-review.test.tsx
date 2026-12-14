@@ -8,9 +8,9 @@ vi.mock("../src/lib/api", () => ({ api: mock }));
 
 const question = (id: string, stem: string, fields: Partial<ModeratorReport["question"]> = {}) => ({
   id, course_id: "course", type: "MULTIPLE_CHOICE" as const, stem, difficulty: null, visibility: "OWNER" as const, status: "APPROVED" as const, source: "USER" as const,
-  ai_job_id: null, created_by_user_id: "u", created_at: "2026-10-01", updated_at: "2026-10-01", explanation: null, correct_boolean: null, reference_answer: null,
+  created_by_user_id: "u", created_at: "2026-10-01", updated_at: "2026-10-01", explanation: null, correct_boolean: null, reference_answer: null,
   reviewed_by_user_id: null, reviewed_at: null, rejection_reason: null, options: [{ position: 0, text: "4", is_correct: true }, { position: 1, text: "5", is_correct: false }],
-  concept_ids: [], unit_ids: ["u1"], source_chunks: [], ...fields,
+  unit_ids: ["u1"], ...fields,
 });
 const report = (id: string, questionId: string, stem: string, fields: Partial<ModeratorReport> = {}): ModeratorReport => ({
   id, question_id: questionId, reason: "INCORRECT_ANSWER", details: "Točan odgovor je 5.", status: "OPEN", created_at: "2026-11-15T10:00:00Z",

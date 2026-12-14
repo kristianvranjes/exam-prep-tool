@@ -45,10 +45,10 @@ export function openCountLabel({ reports, suggestions }: OpenCounts) {
  * with the quizzes, the question bank and, for faculty moderators, the report and suggestion queues.
  * Every sub-tab stays mounted once opened so a half-written question or rejection reason is not lost.
  */
-export function CourseManagement({ course, currentUserId, isOwner, isModerator, tab, onTab, focus, onOpenQuestion, onOpenMaterials, onMore, counts: givenCounts, onRefreshCounts }: {
+export function CourseManagement({ course, currentUserId, isOwner, isModerator, tab, onTab, focus, onOpenQuestion, onMore, counts: givenCounts, onRefreshCounts }: {
   course: Course; currentUserId: string; isOwner: boolean; isModerator: boolean;
   tab: ManageTab; onTab: (tab: ManageTab) => void;
-  focus: QuestionFocus | null; onOpenQuestion: (id: string) => void; onOpenMaterials?: () => void;
+  focus: QuestionFocus | null; onOpenQuestion: (id: string) => void;
   /** Opens the course's units, item analysis and settings ("Cjeline i postavke"). */
   onMore?: () => void;
   /** The open counts when the caller already reads them (the course tab's badge); left out, the area reads its own. */
@@ -94,7 +94,7 @@ export function CourseManagement({ course, currentUserId, isOwner, isModerator, 
     {shown.has("quizzes") && <div hidden={tab !== "quizzes"}>
       <QuizModeration courseId={course.id} isOwner={isOwner} isModerator={isModerator} onOpenQuestion={onOpenQuestion} />
     </div>}
-    <div hidden={tab !== "bank"}><BankArea courseId={course.id} active={tab === "bank"} focus={focus} onOpenMaterials={onOpenMaterials} /></div>
+    <div hidden={tab !== "bank"}><BankArea courseId={course.id} active={tab === "bank"} focus={focus} /></div>
     {isModerator && shown.has("reports") && <div hidden={tab !== "reports"}>
       <ReportReview facultyId={course.faculty_id} courseId={course.id} onEditQuestion={onOpenQuestion}
         onChanged={onRefreshCounts ?? (() => setCountRevision(value => value + 1))} />
@@ -131,8 +131,8 @@ function ProposalsArea({ facultyId, courseId, currentUserId, courses, onEditQues
  * The bank area: the table (23b) first; editing one question, creating, importing or generating open the full bank,
  * which stays mounted so a half-written question is kept. A question opened from elsewhere goes straight to the full bank.
  */
-function BankArea({ courseId, active, focus, onOpenMaterials }: {
-  courseId: string; active: boolean; focus: QuestionFocus | null; onOpenMaterials?: () => void;
+function BankArea({ courseId, active, focus }: {
+  courseId: string; active: boolean; focus: QuestionFocus | null;
 }) {
   const [full, setFull] = useState(Boolean(focus));
   const [local, setLocal] = useState<QuestionFocus | null>(null);
@@ -147,7 +147,7 @@ function BankArea({ courseId, active, focus, onOpenMaterials }: {
     {!full && <BankTable courseId={courseId} active={active} onEdit={edit} onNew={() => setFull(true)} />}
     <div hidden={!full}>
       <Button variant="ghost" className="-ml-1 mb-3 px-1 text-muted hover:text-foreground" onClick={() => setFull(false)}><span aria-hidden="true">←</span> Tablica pitanja</Button>
-      <QuestionBank courseId={courseId} focus={shownFocus} onOpenMaterials={onOpenMaterials} />
+      <QuestionBank courseId={courseId} focus={shownFocus} />
     </div>
   </>;
 }

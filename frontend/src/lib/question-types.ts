@@ -5,8 +5,6 @@ import { blankKey, blanksText, isInteractive, type InteractiveSpec } from "./int
 import type { PracticeAnswer } from "./practice-api";
 
 export const QUESTION_TYPES: QuestionType[] = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "NUMERIC", "MULTIPLE_SELECT", "MATCH", "TABLE", "CIRCUIT", "WAVEFORM"];
-/** AI generation and quiz-import-v1 support only these. */
-export const CLASSIC_TYPES: QuestionType[] = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER"];
 
 export const typeLabels: Record<QuestionType, string> = {
   MULTIPLE_CHOICE: "Jedan točan odgovor",

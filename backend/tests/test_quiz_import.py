@@ -45,7 +45,6 @@ def test_invalid_document(change):
     [
         {"status": "APPROVED"},
         {"source": "AI"},
-        {"concept_ids": []},
         {"stem": " "},
         {"stem": "x" * 2001},
         {"difficulty": True},
@@ -122,40 +121,6 @@ def test_database_failure_rolls_back_whole_import(monkeypatch):
     db.rollback.assert_called_once()
     db.commit.assert_not_called()
     assert save.call_count == 2
-
-
-def test_hosted_disabled_provider_needs_no_ai_credentials():
-    from test_deployment import hosted
-
-    from app.config import Settings
-
-    values = hosted().model_dump() | {
-        "ai_provider": "disabled",
-        "openai_compatible_url": "",
-        "openai_compatible_model": "",
-        "openai_compatible_api_key": "",
-    }
-    assert Settings(_env_file=None, **values).ai_provider == "disabled"
-
-
-def test_disabled_provider_fails_explicitly(monkeypatch):
-    from app.services.ai.router import get_ai_provider
-
-    monkeypatch.setenv("AI_PROVIDER", "disabled")
-    with pytest.raises(HTTPException) as error:
-        get_ai_provider()
-    assert error.value.status_code == 503
-
-
-def test_internal_ai_still_requires_provenance_without_job(monkeypatch):
-    from app.services.questions import service
-
-    question = Mock(source="AI", ai_job_id=None, course_id=uuid4())
-    concepts = Mock(side_effect=HTTPException(422, "Select unique approved concepts"))
-    monkeypatch.setattr(service, "validate_concepts", concepts)
-    with pytest.raises(HTTPException):
-        service.validate_provenance(Mock(), question, [])
-    concepts.assert_called_once()
 
 
 @pytest.mark.anyio

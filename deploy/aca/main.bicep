@@ -218,15 +218,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
               value: '14400'
             }
             {
-              // The image is built without the optional ML stack; question import works without AI.
-              name: 'AI_PROVIDER'
-              value: 'disabled'
-            }
-            {
-              name: 'AI_REQUEST_TIMEOUT_SECONDS'
-              value: '120'
-            }
-            {
               name: 'MATERIAL_STORAGE_DIR'
               value: '/data/materials'
             }

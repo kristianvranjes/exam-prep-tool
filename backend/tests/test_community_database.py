@@ -3,12 +3,11 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
 import pytest
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from community_helpers import provision
 from fastapi.testclient import TestClient
-from migration_helpers import legacy_question_columns, legacy_rows
+from migration_helpers import legacy_question_columns, legacy_rows, schema_differences
 from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
 from test_materials import clients as clients
@@ -16,7 +15,7 @@ from test_practice_database import assert_no_keys, save_all, start
 from test_quiz_import import document
 
 from alembic import command
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal, engine
 from app.main import app
 from app.models.faculty import Faculty
 from app.models.faculty_moderator import FacultyModerator
@@ -363,4 +362,4 @@ def test_migration_roundtrip_and_conflicting_downgrade_is_non_destructive(commun
                 )
             },
         )
-        assert compare_metadata(context, Base.metadata) == []
+        assert schema_differences(context) == []

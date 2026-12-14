@@ -140,7 +140,6 @@ export const api = {
   /** Weekly results per unit (Mondays in Zagreb time, oldest first) for the progress heat grid. */
   progressSeries: (courseId: string, weeks = 8) => request<ProgressSeries>(`/courses/${courseId}/progress-series?weeks=${weeks}`),
   membership: (courseId: string) => request<{ role: "OWNER" | "MEMBER" }>(`/courses/${courseId}/membership`),
-  concepts: (courseId: string, materialId?: string) => request<Concept[]>(`/courses/${courseId}/concepts${materialId ? `?material_id=${encodeURIComponent(materialId)}` : ""}`),
   questions: (courseId: string, filters: { status?: QuestionStatus; type?: QuestionType; unit_id?: string; unassigned?: boolean; limit?: number; offset?: number } = {}) => {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => { if (value !== undefined) params.set(key, String(value)); });
@@ -158,7 +157,6 @@ export const api = {
   },
   /** Reports on every question of a file (errors, warnings, duplicates, unknown units) without saving anything. */
   checkImport: (courseId: string, json: string) => request<ImportReport>(`/courses/${courseId}/questions/import/check`, { method: "POST", body: json }),
-  generateQuestions: (courseId: string, body: QuestionGeneration) => request<AIJob>(`/courses/${courseId}/questions/generate`, { method: "POST", body: JSON.stringify(body) }),
   question: (id: string) => request<Question>(`/questions/${id}`),
   editQuestion: (id: string, body: QuestionEdit) => request<OwnerQuestion>(`/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   transitionQuestion: (id: string, action: QuestionAction, reason?: string) => request<OwnerQuestion>(`/questions/${id}/${action}`, { method: "POST", ...(action === "reject" ? { body: JSON.stringify({ reason }) } : {}) }),
@@ -212,13 +210,8 @@ export const api = {
   copyExamScopes: (courseId: string, fromYear: string, toYear: string) => request<ExamScope[]>(`/courses/${courseId}/exam-scopes/copy`, { method: "POST", body: JSON.stringify({ from_year: fromYear, to_year: toYear }) }),
   reorderUnits: (courseId: string, unitIds: string[]) => request<CourseUnit[]>(`/courses/${courseId}/units/order`, { method: "PATCH", body: JSON.stringify({ unit_ids: unitIds }) }),
   questionVersions: (id: string, offset = 0) => request<QuestionVersion[]>(`/questions/${id}/versions?limit=50&offset=${offset}`),
-  concept: (id: string) => request<ConceptDetail>(`/concepts/${id}`),
-  extractConcepts: (materialId: string) => request<AIJob>(`/materials/${materialId}/concept-extraction`, { method: "POST" }),
-  reviewConcept: (id: string, status: "APPROVED" | "REJECTED") => request<Concept>(`/concepts/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
   materials: (courseId: string) => request<Material[]>(`/courses/${courseId}/materials`),
   material: (id: string) => request<MaterialDetail>(`/materials/${id}`),
-  materialEmbeddingStatus: (id: string) => request<MaterialEmbeddingStatus>(`/materials/${id}/embeddings`),
-  embedMaterial: (id: string) => request<MaterialEmbeddingResult>(`/materials/${id}/embeddings`, { method: "POST" }),
   uploadMaterial: (courseId: string, file: File) => {
     const body = new FormData();
     body.append("file", file);
@@ -257,8 +250,6 @@ export const api = {
 
 export type Material = { id: string; course_id: string; uploaded_by_user_id: string; original_filename: string; media_type: string; file_size_bytes: number; status: 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED'; processing_error: string | null; created_at: string; updated_at: string };
 export type MaterialDetail = Material & { extracted_markdown: string | null; sections: { id: string; ordinal: number; title: string | null; level: number | null; content: string }[]; chunk_count: number };
-export type MaterialEmbeddingStatus = { material_id: string; total_chunks: number; current_chunks: number; stale_chunks: number; is_current: boolean };
-export type MaterialEmbeddingResult = { material_id: string; embedded: number; skipped: number; signature: string };
 
 /** A unit is a quiz: its author wrote it and a faculty moderator publishes it. The status labels it; it does not hide approved questions. */
 export type UnitStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED";
@@ -368,9 +359,6 @@ export type ItemAnalysis = {
 };
 export type ItemAnalysisList = { analysis_version: string; min_sample_size: number; total: number; analysed: number; flagged: number; items: ItemAnalysis[] };
 
-export type Concept = { id: string; course_id: string; name: string; normalized_name: string; description: string | null; aliases: string[]; importance: 'LOW' | 'MEDIUM' | 'HIGH'; status: 'DRAFT' | 'APPROVED' | 'REJECTED'; created_by: string; created_at: string; updated_at: string };
-export type ConceptDetail = Concept & { source_chunks: { id: string; material_id: string; ordinal: number; content: string }[] };
-export type AIJob = { id: string; status: 'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'; model: string; error_message: string | null; error_code: string | null };
 
 export type QuestionType = "MULTIPLE_CHOICE" | "TRUE_FALSE" | "SHORT_ANSWER" | "NUMERIC" | "MULTIPLE_SELECT" | "MATCH" | "TABLE" | "CIRCUIT" | "WAVEFORM";
 export type QuestionStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "ARCHIVED";
@@ -392,7 +380,7 @@ export type ImportItemReport = {
 };
 export type ImportReport = { readable: boolean; message: string | null; version: string | null; total: number; ok: number; warnings: number; errors: number; items: ImportItemReport[] };
 export type OwnerQuestion = QuestionBase & {
-  visibility: "OWNER"; status: QuestionStatus; source: "AI" | "USER"; ai_job_id: string | null;
+  visibility: "OWNER"; status: QuestionStatus; source: "AI" | "USER";
   created_by_user_id: string; created_at: string; updated_at: string;
   explanation: string | null; correct_boolean: boolean | null; reference_answer: string | null;
   /** NUMERIC keys come back as exact decimal strings. */
@@ -403,12 +391,11 @@ export type OwnerQuestion = QuestionBase & {
   hint?: string | null; expr?: string | null;
   /** TABLE, CIRCUIT, WAVEFORM: the layout with the key (see lib/interactive.ts). */
   spec?: InteractiveSpec | null;
-  concept_ids: string[]; unit_ids?: string[]; source_chunks: { chunk_id: string; material_id: string; ordinal: number }[];
+  unit_ids?: string[];
 };
 export type Question = PublicQuestion | OwnerQuestion;
-export type QuestionGeneration = { concept_ids: string[]; question_types: QuestionType[]; count: number; retrieval_top_k: number };
-type QuestionCreateBase = { stem: string; explanation: string | null; difficulty: number | null; concept_ids: string[]; hint?: string | null; expr?: string | null };
-export type QuestionContent = Omit<QuestionCreateBase, "concept_ids"> & (
+type QuestionCreateBase = { stem: string; explanation: string | null; difficulty: number | null; hint?: string | null; expr?: string | null };
+export type QuestionContent = QuestionCreateBase & (
   | { type: "MULTIPLE_CHOICE"; options: { text: string; is_correct: boolean }[] }
   | { type: "TRUE_FALSE"; correct_answer: boolean }
   | { type: "SHORT_ANSWER"; reference_answer: string }
@@ -421,7 +408,7 @@ export type QuestionContent = Omit<QuestionCreateBase, "concept_ids"> & (
   | { type: "CIRCUIT"; circuit: CircuitSpec }
   | { type: "WAVEFORM"; waveform: WaveformSpec }
 );
-export type QuestionCreate = QuestionContent & { concept_ids: string[]; unit_ids?: string[] };
+export type QuestionCreate = QuestionContent & { unit_ids?: string[] };
 export type SuggestionChanges = {
   stem?: string; explanation?: string | null; difficulty?: number | null;
   options?: { position: number; text: string }[]; correct_option_position?: number;
@@ -439,7 +426,7 @@ export type ModeratorSuggestion = SuggestionReceipt & {
   proposed_content: QuestionContent; question: OwnerQuestion;
 };
 export type QuestionEdit = {
-  stem: string; explanation: string | null; difficulty: number | null; concept_ids: string[]; unit_ids?: string[];
+  stem: string; explanation: string | null; difficulty: number | null; unit_ids?: string[];
   options?: { text: string; is_correct: boolean }[]; correct_answer?: boolean; reference_answer?: string;
   /** MATCH: the complete list of pairs. `hint` and `expr` accept null to clear them. */
   pairs?: { left: string; right: string }[]; hint?: string | null; expr?: string | null;

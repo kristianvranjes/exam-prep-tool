@@ -27,7 +27,7 @@ QuestionType = Literal[
     "CIRCUIT",
     "WAVEFORM",
 ]
-# AI generation and quiz-import-v1 keep the original three types.
+# quiz-import-v1 keeps the original three types.
 ClassicType = Literal["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER"]
 CLASSIC_TYPES = frozenset({"MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER"})
 # Types whose layout and key live in a JSON spec (see app.schemas.interactive).
@@ -198,18 +198,6 @@ def stem_key(content: Content) -> str:
     return normalize(f"{content.stem} {expr}" if expr else content.stem)
 
 
-class ManualConcepts(StrictModel):
-    concept_ids: list[Annotated[UUID, Field(strict=False)]] = Field(
-        default_factory=list, max_length=5
-    )
-
-    @model_validator(mode="after")
-    def unique_concepts(self) -> Self:
-        if len(set(self.concept_ids)) != len(self.concept_ids):
-            raise ValueError("Concept IDs must be unique")
-        return self
-
-
 def unique_ids(ids: list[UUID]) -> list[UUID]:
     if len(set(ids)) != len(ids):
         raise ValueError("Unit IDs must be unique")
@@ -227,39 +215,39 @@ class ManualUnits(StrictModel):
         return self
 
 
-class CreateMCQ(MCQ, ManualConcepts, ManualUnits):
+class CreateMCQ(MCQ, ManualUnits):
     pass
 
 
-class CreateTrueFalse(TrueFalse, ManualConcepts, ManualUnits):
+class CreateTrueFalse(TrueFalse, ManualUnits):
     pass
 
 
-class CreateShortAnswer(ShortAnswer, ManualConcepts, ManualUnits):
+class CreateShortAnswer(ShortAnswer, ManualUnits):
     pass
 
 
-class CreateNumeric(Numeric, ManualConcepts, ManualUnits):
+class CreateNumeric(Numeric, ManualUnits):
     pass
 
 
-class CreateMultipleSelect(MultipleSelect, ManualConcepts, ManualUnits):
+class CreateMultipleSelect(MultipleSelect, ManualUnits):
     pass
 
 
-class CreateMatch(Match, ManualConcepts, ManualUnits):
+class CreateMatch(Match, ManualUnits):
     pass
 
 
-class CreateTable(TableQuestion, ManualConcepts, ManualUnits):
+class CreateTable(TableQuestion, ManualUnits):
     pass
 
 
-class CreateCircuit(CircuitQuestion, ManualConcepts, ManualUnits):
+class CreateCircuit(CircuitQuestion, ManualUnits):
     pass
 
 
-class CreateWaveform(WaveformQuestion, ManualConcepts, ManualUnits):
+class CreateWaveform(WaveformQuestion, ManualUnits):
     pass
 
 
@@ -275,47 +263,6 @@ QuestionCreate = Annotated[
     | CreateWaveform,
     Field(discriminator="type"),
 ]
-
-
-class Citations(StrictModel):
-    explanation: Text
-    concept_refs: list[str] = Field(min_length=1, max_length=5)
-    source_refs: list[str] = Field(min_length=1, max_length=12)
-
-
-class GeneratedMCQ(MCQ, Citations):
-    explanation: Text
-
-
-class GeneratedTF(TrueFalse, Citations):
-    explanation: Text
-
-
-class GeneratedSA(ShortAnswer, Citations):
-    explanation: Text
-
-
-GeneratedQuestion = Annotated[GeneratedMCQ | GeneratedTF | GeneratedSA, Field(discriminator="type")]
-
-
-class GeneratedQuestions(StrictModel):
-    questions: list[GeneratedQuestion] = Field(min_length=1, max_length=10)
-
-
-class GenerationRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    concept_ids: list[UUID] = Field(min_length=1, max_length=5)
-    question_types: list[ClassicType] = Field(min_length=1, max_length=3)
-    count: int = Field(default=5, ge=1, le=10, strict=True)
-    retrieval_top_k: int = Field(default=5, ge=1, le=10, strict=True)
-
-    @model_validator(mode="after")
-    def unique_selections(self) -> Self:
-        if len(set(self.concept_ids)) != len(self.concept_ids) or len(
-            set(self.question_types)
-        ) != len(self.question_types):
-            raise ValueError("Selections must be unique")
-        return self
 
 
 class QuestionPatch(BaseModel):
@@ -340,7 +287,6 @@ class QuestionPatch(BaseModel):
     absolute_tolerance: Tolerance | None = None
     relative_tolerance: RelativeTolerance | None = None
     unit: Unit | None = None
-    concept_ids: list[UUID] | None = Field(default=None, max_length=5)
     unit_ids: list[UUID] | None = Field(default=None, max_length=MAX_QUESTION_UNITS)
 
 
@@ -403,19 +349,12 @@ class PublicQuestion(BaseModel):
     unit: str | None = None
 
 
-class SourceReference(BaseModel):
-    chunk_id: UUID
-    material_id: UUID
-    ordinal: int
-
-
 class OwnerQuestion(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     visibility: Literal["OWNER"] = "OWNER"
     id: UUID
     course_id: UUID
     created_by_user_id: UUID
-    ai_job_id: UUID | None
     type: QuestionType
     status: QuestionStatus
     source: str
@@ -444,9 +383,7 @@ class OwnerQuestion(BaseModel):
     created_at: datetime
     updated_at: datetime
     options: list[OwnerOption] = []
-    concept_ids: list[UUID] = []
     unit_ids: list[UUID] = []
-    source_chunks: list[SourceReference] = []
 
 
 QuestionResponse = Annotated[OwnerQuestion | PublicQuestion, Field(discriminator="visibility")]

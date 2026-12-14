@@ -97,7 +97,6 @@ jobs:
       APP_ENV: test
       POSTGRES_DB: examprep_e2e
       POSTGRES_PORT: "55460"
-      AI_PROVIDER: disabled
       SESSION_SECRET: e2e-only-session-secret-for-disposable-ci
       FRONTEND_URL: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:8000

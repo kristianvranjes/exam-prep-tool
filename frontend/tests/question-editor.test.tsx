@@ -5,10 +5,10 @@ import { UnsavedChangesProvider } from "../src/components/unsaved-changes";
 import type { OwnerQuestion, Question, QuestionType } from "../src/lib/api";
 
 const owner = (changes: Partial<OwnerQuestion> = {}): OwnerQuestion => ({
-  visibility: "OWNER", id: "q1", course_id: "course", type: "MULTIPLE_CHOICE", status: "DRAFT", source: "USER", ai_job_id: null, created_by_user_id: "u1",
+  visibility: "OWNER", id: "q1", course_id: "course", type: "MULTIPLE_CHOICE", status: "DRAFT", source: "USER", created_by_user_id: "u1",
   stem: "Što je matrica?", explanation: "Tablica brojeva", difficulty: 2, correct_boolean: null, reference_answer: null,
   reviewed_at: null, reviewed_by_user_id: null, rejection_reason: null, created_at: "2026-09-15T10:00:00Z", updated_at: "2026-09-15T10:00:00Z",
-  options: [{ position: 0, text: "Tablica", is_correct: true }, { position: 1, text: "Skalar", is_correct: false }], concept_ids: [], source_chunks: [], ...changes,
+  options: [{ position: 0, text: "Tablica", is_correct: true }, { position: 1, text: "Skalar", is_correct: false }], ...changes,
 });
 
 function setup(question: OwnerQuestion | null, props: Partial<QuestionEditorProps> = {}) {
@@ -17,7 +17,7 @@ function setup(question: OwnerQuestion | null, props: Partial<QuestionEditorProp
     openQuestion: vi.fn(), startNew: vi.fn(), close: vi.fn(),
   };
   const onDirtyChange = vi.fn();
-  const all = { question, rows: [], offset: 0, canEdit: (q: Question): q is OwnerQuestion => q.visibility === "OWNER", concepts: [], units: [], ...handlers, ...props } as QuestionEditorProps;
+  const all = { question, rows: [], offset: 0, canEdit: (q: Question): q is OwnerQuestion => q.visibility === "OWNER", units: [], ...handlers, ...props } as QuestionEditorProps;
   render(<UnsavedChangesProvider onDirtyChange={onDirtyChange}><QuestionEditor {...all} /></UnsavedChangesProvider>);
   return { ...handlers, onDirtyChange, form: screen.getByRole("form", { name: question ? "Obrazac za uređivanje pitanja" : "Obrazac za stvaranje pitanja" }), aside: screen.getByRole("complementary", { name: "Pregled i JSON" }) };
 }
@@ -71,7 +71,7 @@ it.each(creations)("creates a $type question and shows the same item as JSON", a
   fill();
   expect(showJson()).toEqual({ type, stem: "Novo pitanje?", ...item });
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ type, stem: "Novo pitanje?", explanation: null, difficulty: null, hint: null, expr: null, concept_ids: [], ...body }, null));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ type, stem: "Novo pitanje?", explanation: null, difficulty: null, hint: null, expr: null, ...body }, null));
   expect(await screen.findByText("Pitanje je spremljeno kao privatni nacrt.")).toBeInTheDocument();
   expect(screen.getByText(/^Spremljeno u \d{2}[:.]\d{2}$/)).toBeInTheDocument();
 });
@@ -192,12 +192,12 @@ it("updates the JSON as the form changes and names a single unit", () => {
   expect(screen.getByText("Kako student vidi pitanje")).toBeInTheDocument();
 });
 
-it("saves the units and keeps the question's concepts that are not offered", async () => {
+it("saves the units", async () => {
   const units = [{ id: "unit-1", course_id: "course", position: 0, title: "Matrice", description: null, is_archived: false, approved_question_count: 0, created_at: "", updated_at: "" }];
-  const { save, form } = setup(owner({ concept_ids: ["hidden"] }), { units });
+  const { save, form } = setup(owner(), { units });
   fireEvent.click(screen.getByLabelText("Matrice"));
   fireEvent.click(within(form).getByRole("button", { name: "Spremi pitanje" }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ unit_ids: ["unit-1"], concept_ids: ["hidden"] }), expect.anything()));
+  await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ unit_ids: ["unit-1"] }), expect.anything()));
 });
 
 it("guards unsaved changes until the question is saved", async () => {

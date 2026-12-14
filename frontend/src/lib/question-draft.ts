@@ -78,15 +78,14 @@ export function withType(draft: EditorDraft, type: QuestionType): EditorDraft {
 export type DraftResult = { body: QuestionCreate } | { error: string };
 
 /** The request body for the draft, or the message to show; the server stays the authority on everything else. */
-export function draftToBody(draft: EditorDraft, links: { conceptIds: string[]; unitIds?: string[] }): DraftResult {
+export function draftToBody(draft: EditorDraft, unitIds?: string[]): DraftResult {
   const common = {
     stem: draft.stem,
     explanation: draft.explanation || null,
     difficulty: draft.difficulty ? Number(draft.difficulty) : null,
     hint: draft.hint.trim() || null,
     expr: draft.expr.trim() || null,
-    concept_ids: links.conceptIds,
-    ...(links.unitIds ? { unit_ids: links.unitIds } : {}),
+    ...(unitIds ? { unit_ids: unitIds } : {}),
   };
   const type = draft.type;
   if (isInteractive(type)) {
@@ -120,7 +119,7 @@ export function draftToBody(draft: EditorDraft, links: { conceptIds: string[]; u
 
 /** The PATCH body: the type cannot change, so only the fields of the question's own type are sent. */
 export function toEdit(body: QuestionCreate): QuestionEdit {
-  const patch: QuestionEdit = { stem: body.stem, explanation: body.explanation, difficulty: body.difficulty, hint: body.hint ?? null, expr: body.expr ?? null, concept_ids: body.concept_ids };
+  const patch: QuestionEdit = { stem: body.stem, explanation: body.explanation, difficulty: body.difficulty, hint: body.hint ?? null, expr: body.expr ?? null };
   if (body.unit_ids) patch.unit_ids = body.unit_ids;
   if (body.type === "MULTIPLE_CHOICE" || body.type === "MULTIPLE_SELECT") patch.options = body.options;
   if (body.type === "NUMERIC") Object.assign(patch, { correct_value: body.correct_value, absolute_tolerance: body.absolute_tolerance, relative_tolerance: body.relative_tolerance, unit: body.unit });

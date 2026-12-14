@@ -65,7 +65,7 @@ Reuse existing:
 
 Do not modify `frontend/next-env.d.ts`.
 
-Do not modify `ConceptReview`, grading logic, authorization behavior, database semantics, or API contracts unless the issue explicitly requires it.
+Do not modify grading logic, authorization behavior, database semantics, or API contracts unless the issue explicitly requires it.
 
 ## Local artifacts
 

@@ -1,15 +1,15 @@
 import os
 
 import pytest
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from community_helpers import review_question
+from migration_helpers import schema_differences
 from test_practice_database import bank as bank
 from test_practice_database import clients as clients
 
 from alembic import command
-from app.database import Base, engine
+from app.database import engine
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")
 
@@ -216,4 +216,4 @@ def test_model_migration_parity():
                 ),
             },
         )
-        assert compare_metadata(context, Base.metadata) == []
+        assert schema_differences(context) == []

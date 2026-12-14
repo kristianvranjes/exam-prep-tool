@@ -3,15 +3,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.config import Settings
 from app.dependencies import get_current_user, get_db
 from app.models import User
-from app.schemas.concept import JobDetail
 from app.schemas.course_unit import BulkQuestionUnits, BulkQuestionUnitsResult, QuestionUnits
 from app.schemas.question import (
     BulkQuestionTransition,
     BulkQuestionTransitionResult,
-    GenerationRequest,
     OwnerQuestion,
     QuestionCreate,
     QuestionPatch,
@@ -23,13 +20,8 @@ from app.schemas.question import (
     VersionResponse,
 )
 from app.schemas.question_import import DuplicatePolicy, ImportAs, ImportReport
-from app.services.ai.base import AIProvider
-from app.services.ai.router import get_ai_provider
-from app.services.embeddings.base import EmbeddingProvider
-from app.services.embeddings.router import get_embedding_provider
 from app.services.question_similarity import SimilarQuestion, similar_questions
 from app.services.questions import service
-from app.services.questions.generation import generate_questions
 from app.services.questions.importing import (
     check_import,
     import_questions,
@@ -76,18 +68,6 @@ def check_quiz_import(
     body: bytes = Depends(read_body),
 ) -> ImportReport:
     return check_import(db, user, course_id, body)
-
-
-@router.post("/courses/{course_id}/questions/generate", response_model=JobDetail)
-def generate(
-    course_id: UUID,
-    data: GenerationRequest,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-    provider: AIProvider = Depends(get_ai_provider),
-    embeddings: EmbeddingProvider = Depends(get_embedding_provider),
-) -> JobDetail:
-    return generate_questions(db, user, course_id, data, provider, embeddings, Settings())
 
 
 @router.get("/courses/{course_id}/questions", response_model=list[QuestionResponse])

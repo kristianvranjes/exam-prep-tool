@@ -79,7 +79,7 @@ export function ReportIssue({ questionId, label = "Prijavi problem", bordered = 
     event.preventDefault();
     if (!courseId || !stem.trim() || !answer.trim()) return;
     void send(async () => {
-      const created = await api.createQuestion(courseId, { type: "SHORT_ANSWER", stem: stem.trim(), reference_answer: answer.trim(), explanation: null, difficulty: null, concept_ids: [], unit_ids: unitId ? [unitId] : [] });
+      const created = await api.createQuestion(courseId, { type: "SHORT_ANSWER", stem: stem.trim(), reference_answer: answer.trim(), explanation: null, difficulty: null, unit_ids: unitId ? [unitId] : [] });
       await api.transitionQuestion(created.id, "submit");
       setStem(""); setAnswer("");
     }, "Prijedlog pitanja je poslan na pregled fakulteta.");

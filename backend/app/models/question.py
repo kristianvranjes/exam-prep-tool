@@ -93,9 +93,6 @@ class Question(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
     created_by_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
-    ai_job_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("ai_jobs.id", ondelete="SET NULL"), index=True
-    )
     type: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), default="DRAFT")
     source: Mapped[str] = mapped_column(String(10))
@@ -141,26 +138,6 @@ class QuestionOption(Base):
     is_correct: Mapped[bool]
     # MATCH only: the partner of the left item in `text`.
     match_text: Mapped[str | None] = mapped_column(Text)
-
-
-class QuestionConcept(Base):
-    __tablename__ = "question_concepts"
-    question_id: Mapped[UUID] = mapped_column(
-        ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True
-    )
-    concept_id: Mapped[UUID] = mapped_column(
-        ForeignKey("concepts.id", ondelete="CASCADE"), primary_key=True, index=True
-    )
-
-
-class QuestionChunk(Base):
-    __tablename__ = "question_chunks"
-    question_id: Mapped[UUID] = mapped_column(
-        ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True
-    )
-    chunk_id: Mapped[UUID] = mapped_column(
-        ForeignKey("material_chunks.id", ondelete="CASCADE"), primary_key=True, index=True
-    )
 
 
 class QuestionVersion(Base):

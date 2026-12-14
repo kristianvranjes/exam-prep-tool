@@ -20,8 +20,7 @@ answer/reference rendering, and summary counts, then returns to setup, reopens t
 historical result, and opens Course Overview and Progress. Desktop/mobile screenshots,
 keyboard review actions and native disclosures verify the Results experience. The spec uses the
 frontend and FastAPI normally, with no
-API mocks or direct data mutation after setup. AI, embeddings, model downloads and
-external network services are not needed.
+API mocks or direct data mutation after setup. External network services are not needed.
 
 ## Disposable database and seed
 
@@ -56,7 +55,7 @@ Linux/macOS:
 ```sh
 test -f .env || cp .env.example .env
 cd frontend && npm ci && npx playwright install --with-deps chromium && cd ..
-export APP_ENV=test POSTGRES_DB=examprep_e2e POSTGRES_PORT=55460 AI_PROVIDER=disabled
+export APP_ENV=test POSTGRES_DB=examprep_e2e POSTGRES_PORT=55460
 export SESSION_SECRET=e2e-only-session-secret-for-disposable-local
 export FRONTEND_URL=http://localhost:3000 NEXT_PUBLIC_API_URL=http://localhost:8000
 docker compose -p examprep-e2e up --build --wait --wait-timeout 240
@@ -74,7 +73,6 @@ try { npm ci; npx playwright install chromium } finally { Pop-Location }
 $env:APP_ENV="test"
 $env:POSTGRES_DB="examprep_e2e"
 $env:POSTGRES_PORT="55460"
-$env:AI_PROVIDER="disabled"
 $env:SESSION_SECRET="e2e-only-session-secret-for-disposable-local"
 $env:FRONTEND_URL="http://localhost:3000"
 $env:NEXT_PUBLIC_API_URL="http://localhost:8000"

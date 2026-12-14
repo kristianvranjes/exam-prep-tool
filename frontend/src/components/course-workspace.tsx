@@ -162,7 +162,7 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
 
     {manager ? manageOpened && <div id="course-manage" hidden={destination !== "manage"}>
       <CourseManagement course={course} currentUserId={currentUserId} isOwner={isOwner} isModerator={isModerator} tab={manageTab} onTab={setManageTab}
-        focus={questionFocus} onOpenQuestion={openQuestion} onOpenMaterials={() => navigate("materials")} onMore={() => navigate("more")}
+        focus={questionFocus} onOpenQuestion={openQuestion} onMore={() => navigate("more")}
         counts={isModerator ? counts : undefined} onRefreshCounts={() => setCountRevision(value => value + 1)} />
     </div>
       // A student who follows an old link gets a way back instead of an empty page.

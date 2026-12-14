@@ -43,7 +43,6 @@ const makeQuestion = (overrides: Partial<OwnerQuestion> = {}): OwnerQuestion => 
   visibility: "OWNER",
   status: "PENDING_REVIEW",
   source: "AI",
-  ai_job_id: null,
   created_by_user_id: "user-2",
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -57,8 +56,6 @@ const makeQuestion = (overrides: Partial<OwnerQuestion> = {}): OwnerQuestion => 
     { position: 0, text: "3", is_correct: false },
     { position: 1, text: "4", is_correct: true },
   ],
-  concept_ids: ["concept-1", "concept-2"],
-  source_chunks: [{ chunk_id: "chunk-1", material_id: "material-1", ordinal: 0 }],
   ...overrides,
 });
 
@@ -270,8 +267,6 @@ describe("FacultyModeration", () => {
         difficulty: 2,
         explanation: "Because four is correct.",
         source: "USER",
-        concept_ids: ["concept-a", "concept-b"],
-        source_chunks: [{ chunk_id: "chunk-7", material_id: "material-7", ordinal: 2 }],
       }),
       makeQuestion({
         id: "self-1",
@@ -281,13 +276,10 @@ describe("FacultyModeration", () => {
         correct_boolean: true,
         explanation: "A true statement.",
         source: "USER",
-        concept_ids: ["concept-c"],
-        source_chunks: [{ chunk_id: "chunk-8", material_id: "material-8", ordinal: 0 }],
       }),
       makeQuestion({
         id: "short-1", type: "SHORT_ANSWER", stem: "Describe the result",
         options: [], reference_answer: "Four", explanation: null,
-        concept_ids: [], source_chunks: [],
       }),
     ]);
 
@@ -302,9 +294,6 @@ describe("FacultyModeration", () => {
     expect(within(mcq).getByText("Težina: 2")).toBeInTheDocument();
     expect(within(mcq).getByText("Točan odgovor: 4")).toBeInTheDocument();
     expect(within(mcq).getByText("Objašnjenje: Because four is correct.")).toBeInTheDocument();
-    // Only IDs reach the queue, so the card says how much grounds the question instead of printing them.
-    expect(within(mcq).getByText("Povezano s 2 pojma i 1 odlomak iz materijala.")).toBeVisible();
-    expect(within(mcq).queryByText(/concept-a|material-7|chunk-7/)).not.toBeInTheDocument();
     const self = screen.getByRole("article", { name: "The answer is true" });
     expect(within(self).getByText("Odgovor: Točno")).toBeInTheDocument();
     expect(within(self).getByText("Pitanje mora pregledati drugi moderator fakulteta.")).toBeInTheDocument();

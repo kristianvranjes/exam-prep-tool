@@ -7,10 +7,10 @@ const mock = vi.hoisted(() => ({ questionReview: vi.fn(), units: vi.fn(), simila
 vi.mock("../src/lib/api", () => ({ api: mock }));
 
 const proposal = (id: string, stem: string, fields: Partial<ReviewQuestion> = {}): ReviewQuestion => ({
-  id, course_id: "course", type: "MULTIPLE_CHOICE", stem, difficulty: null, visibility: "OWNER", status: "PENDING_REVIEW", source: "USER", ai_job_id: null,
+  id, course_id: "course", type: "MULTIPLE_CHOICE", stem, difficulty: null, visibility: "OWNER", status: "PENDING_REVIEW", source: "USER",
   created_by_user_id: "s", created_at: "2026-11-10", updated_at: "2026-11-14T09:00:00Z", explanation: "Mooreov automat pamti zadnja dva simbola.",
   correct_boolean: null, reference_answer: null, reviewed_by_user_id: null, reviewed_at: null, rejection_reason: null,
-  options: [{ position: 0, text: "3", is_correct: false }, { position: 1, text: "4", is_correct: true }], concept_ids: [], unit_ids: ["u1"], source_chunks: [],
+  options: [{ position: 0, text: "3", is_correct: false }, { position: 1, text: "4", is_correct: true }], unit_ids: ["u1"],
   author_name: "Ana", ...fields,
 });
 const unit = (id: string, title: string) => ({ id, course_id: "course", position: 0, title, description: null, is_archived: false, approved_question_count: 3, created_at: "", updated_at: "" });

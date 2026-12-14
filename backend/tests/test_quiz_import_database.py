@@ -15,9 +15,8 @@ from app.models.question import Question, QuestionOption, QuestionVersion
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")
 
 
-def test_import_review_without_ai_or_provenance(clients, monkeypatch):
+def test_import_review(clients):
     owner, member, stranger, course = clients
-    monkeypatch.setenv("AI_PROVIDER", "disabled")
     path = f"/courses/{course}/questions/import"
     with TestClient(app) as anonymous:
         assert anonymous.post(path, json=document()).status_code == 401
@@ -30,14 +29,10 @@ def test_import_review_without_ai_or_provenance(clients, monkeypatch):
     assert member.get(f"/courses/{course}/questions").json() == []
     for row in rows:
         assert row["status"] == "DRAFT" and row["source"] == "USER"
-        assert row["ai_job_id"] is None and row["concept_ids"] == [] and row["source_chunks"] == []
         q = f"/questions/{row['id']}"
         assert review_question(owner, q + "/approve").status_code == 409
         assert member.post(q + "/submit").status_code in (403, 404)
-        assert (
-            owner.patch(q, json={"stem": row["stem"] + " Edited", "concept_ids": []}).status_code
-            == 200
-        )
+        assert owner.patch(q, json={"stem": row["stem"] + " Edited"}).status_code == 200
         assert owner.post(q + "/submit").status_code == 200
         assert review_question(owner, q + "/reject", json={"reason": "Recheck"}).status_code == 200
         assert (

@@ -10,17 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import User
-from app.models.concept import Concept
 from app.models.course_unit import QuestionUnit
-from app.models.material import Material
-from app.models.material_chunk import MaterialChunk
-from app.models.question import (
-    Question,
-    QuestionChunk,
-    QuestionConcept,
-    QuestionOption,
-    QuestionVersion,
-)
+from app.models.question import Question, QuestionOption, QuestionVersion
 from app.models.question_edit_suggestion import QuestionEditSuggestion
 from app.models.question_report import QuestionReport
 from app.schemas.course_unit import BulkQuestionUnits, BulkQuestionUnitsResult
@@ -44,7 +35,6 @@ from app.schemas.question import (
     QuestionStatus,
     QuestionType,
     ShortAnswer,
-    SourceReference,
     TableQuestion,
     TrueFalse,
     WaveformQuestion,
@@ -121,32 +111,12 @@ def owner_views(db: Session, questions: Sequence[Question]) -> list[OwnerQuestio
                 match_text=option.match_text,
             )
         )
-    for question_id, concept_id in db.execute(
-        select(QuestionConcept.question_id, QuestionConcept.concept_id)
-        .where(QuestionConcept.question_id.in_(views))
-        .order_by(QuestionConcept.concept_id)
-    ).tuples():
-        views[question_id].concept_ids.append(concept_id)
     for question_id, unit_id in db.execute(
         select(QuestionUnit.question_id, QuestionUnit.unit_id)
         .where(QuestionUnit.question_id.in_(views))
         .order_by(QuestionUnit.unit_id)
     ).tuples():
         views[question_id].unit_ids.append(unit_id)
-    for question_id, chunk_id, material_id, ordinal in db.execute(
-        select(
-            QuestionChunk.question_id,
-            MaterialChunk.id,
-            MaterialChunk.material_id,
-            MaterialChunk.ordinal,
-        )
-        .join(MaterialChunk, MaterialChunk.id == QuestionChunk.chunk_id)
-        .where(QuestionChunk.question_id.in_(views))
-        .order_by(MaterialChunk.material_id, MaterialChunk.ordinal, MaterialChunk.id)
-    ).tuples():
-        views[question_id].source_chunks.append(
-            SourceReference(chunk_id=chunk_id, material_id=material_id, ordinal=ordinal)
-        )
     return [views[question.id] for question in questions]
 
 
@@ -219,47 +189,6 @@ def list_questions(
         .with_for_update(read=True)
     )
     return [representation(db, row, moderator or row.created_by_user_id == user.id) for row in rows]
-
-
-def validate_concepts(db: Session, course_id: UUID, ids: list[UUID]) -> list[Concept]:
-    if not ids or len(set(ids)) != len(ids):
-        raise HTTPException(422, "Select unique approved concepts")
-    rows = list(
-        db.scalars(
-            select(Concept)
-            .where(
-                Concept.id.in_(ids), Concept.course_id == course_id, Concept.status == "APPROVED"
-            )
-            .order_by(Concept.id)
-            .execution_options(populate_existing=True)
-        )
-    )
-    if len(rows) != len(ids):
-        raise HTTPException(422, "Select approved concepts from this course")
-    return rows
-
-
-def validate_sources(db: Session, course_id: UUID, ids: list[UUID]) -> None:
-    count = db.scalar(
-        select(func.count())
-        .select_from(MaterialChunk)
-        .join(Material)
-        .where(
-            MaterialChunk.id.in_(ids), Material.course_id == course_id, Material.status == "READY"
-        )
-    )
-    if not ids or count != len(set(ids)):
-        raise HTTPException(409, "Question sources are no longer available")
-
-
-def validate_provenance(db: Session, question: Question, concepts: list[UUID]) -> None:
-    # User-supplied imports have no verified retrieval provenance. Internal AI keeps
-    # its existing requirements, including when a generation job is later deleted.
-    if question.source == "AI" or concepts:
-        validate_concepts(db, question.course_id, concepts)
-    sources = [s.chunk_id for s in owner_view(db, question).source_chunks]
-    if question.source == "AI" or sources:
-        validate_sources(db, question.course_id, sources)
 
 
 def current_content(db: Session, question: Question) -> dict[str, object]:
@@ -368,7 +297,6 @@ def create_question(
 ) -> OwnerQuestion:
     get_member_course(db, user, course_id)
     try:
-        concepts = validate_concepts(db, course_id, data.concept_ids) if data.concept_ids else []
         units = validate_unit_links(db, course_id, data.unit_ids)
         question = Question(
             id=uuid4(),
@@ -377,12 +305,9 @@ def create_question(
             type=data.type,
             status="DRAFT",
             source="USER",
-            ai_job_id=None,
         )
         db.add(question)
         save_content(db, question, data)
-        for concept in concepts:
-            db.add(QuestionConcept(question_id=question.id, concept_id=concept.id))
         replace_question_units(db, question.id, units)
         add_version(db, question, user, "CREATED")
         result = owner_view(db, question)
@@ -409,14 +334,10 @@ def edit_question(
     changes = patch.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(422, "Provide a content change")
-    concepts = changes.pop("concept_ids", owner_view(db, question).concept_ids)
-    if concepts is None:
-        raise HTTPException(422, "Concepts are required")
     current_units = question_unit_ids(db, question.id)
     units = changes.pop("unit_ids", current_units)
     if units is None:
         raise HTTPException(422, "Units must be a list; send [] for none")
-    validate_provenance(db, question, concepts)
     units = validate_unit_links(db, question.course_id, units, current_units)
     try:
         content = content_adapter.validate_python(current_content(db, question) | changes)
@@ -424,9 +345,6 @@ def edit_question(
         raise HTTPException(422, "Invalid question content or answer shape") from None
     try:
         save_content(db, question, content)
-        db.execute(delete(QuestionConcept).where(QuestionConcept.question_id == question.id))
-        for id_ in sorted(concepts):
-            db.add(QuestionConcept(question_id=question.id, concept_id=id_))
         replace_question_units(db, question.id, units)
         question.status = "DRAFT"
         question.reviewed_by_user_id = None
@@ -483,8 +401,6 @@ def apply_transition(
 ) -> None:
     """Change state and record history; the caller has checked access and commits."""
     if action in ("submit", "approve"):
-        view = owner_view(db, question)
-        validate_provenance(db, question, view.concept_ids)
         try:
             content_adapter.validate_python(current_content(db, question))
         except ValidationError:

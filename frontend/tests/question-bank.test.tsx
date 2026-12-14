@@ -3,30 +3,26 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { QuestionBank } from "../src/components/question-bank";
 import type { OwnerQuestion, PublicQuestion } from "../src/lib/api";
 
-const mock = vi.hoisted(() => ({ me: vi.fn(), course: vi.fn(), moderatorStatus: vi.fn(), createQuestion: vi.fn(), importQuestions: vi.fn(), membership: vi.fn(), concepts: vi.fn(), questions: vi.fn(), generateQuestions: vi.fn(), editQuestion: vi.fn(), transitionQuestion: vi.fn(), questionVersions: vi.fn(), reportQuestion: vi.fn(), suggestQuestionEdit: vi.fn(), units: vi.fn(), setQuestionUnits: vi.fn(), bulkQuestionUnits: vi.fn(), bulkTransitionQuestions: vi.fn() }));
+const mock = vi.hoisted(() => ({ me: vi.fn(), course: vi.fn(), moderatorStatus: vi.fn(), createQuestion: vi.fn(), importQuestions: vi.fn(), membership: vi.fn(), questions: vi.fn(), editQuestion: vi.fn(), transitionQuestion: vi.fn(), questionVersions: vi.fn(), reportQuestion: vi.fn(), suggestQuestionEdit: vi.fn(), units: vi.fn(), setQuestionUnits: vi.fn(), bulkQuestionUnits: vi.fn(), bulkTransitionQuestions: vi.fn() }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 
 const draft: OwnerQuestion = {
-  visibility: "OWNER", id: "q1", course_id: "course", type: "MULTIPLE_CHOICE", status: "DRAFT", source: "AI", ai_job_id: "job1", created_by_user_id: "u1",
+  visibility: "OWNER", id: "q1", course_id: "course", type: "MULTIPLE_CHOICE", status: "DRAFT", source: "USER", created_by_user_id: "u1",
   stem: "What is a matrix?", explanation: "A table of numbers", difficulty: 2, correct_boolean: null, reference_answer: null,
   reviewed_at: null, reviewed_by_user_id: null, rejection_reason: null, created_at: "2026-09-15T10:00:00Z", updated_at: "2026-09-15T10:00:00Z",
   options: [{ position: 0, text: "A table", is_correct: true }, { position: 1, text: "A scalar", is_correct: false }],
-  concept_ids: ["c1"], source_chunks: [{ chunk_id: "s1", material_id: "material1", ordinal: 0 }],
 };
 let current: OwnerQuestion;
 let version = 0;
 beforeEach(() => {
   vi.resetAllMocks(); current = structuredClone(draft); version = 0;
-  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "true");
   mock.me.mockResolvedValue({ id: "u1" });
   mock.course.mockResolvedValue({ faculty_id: "faculty" });
   mock.moderatorStatus.mockResolvedValue({ is_moderator: false });
   mock.membership.mockResolvedValue({ role: "OWNER" });
-  mock.concepts.mockResolvedValue([{ id: "c1", name: "Matrices", status: "APPROVED" }, { id: "c2", name: "Unreviewed", status: "DRAFT" }]);
   mock.questions.mockImplementation(async () => [current]);
   mock.units.mockResolvedValue([]);
-  mock.createQuestion.mockImplementation(async () => ({ ...draft, id: "created", stem: "New question?", source: "USER", ai_job_id: null, concept_ids: [], source_chunks: [] }));
-  mock.generateQuestions.mockResolvedValue({ status: "SUCCEEDED", model: "fake" });
+  mock.createQuestion.mockImplementation(async () => ({ ...draft, id: "created", stem: "New question?" }));
   mock.editQuestion.mockImplementation(async (_id, patch) => {
     current = { ...current, ...patch, options: patch.options?.map((o: { text: string; is_correct: boolean }, position: number) => ({ ...o, position })) ?? current.options, status: "DRAFT", rejection_reason: null, updated_at: `edit-${++version}` };
     return current;
@@ -97,17 +93,6 @@ async function openCreate() {
   return screen.getByRole("form", { name: "Obrazac za stvaranje pitanja" });
 }
 
-it("uses workspace navigation to reach Materials from AI preparation guidance", async () => {
-  const onOpenMaterials = vi.fn();
-  render(<QuestionBank courseId="course" onOpenMaterials={onOpenMaterials} />);
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
-  await screen.findByRole("button", { name: /What is a matrix/ });
-  fireEvent.click(screen.getByText("Napredno: generiranje pitanja pomoću AI-ja"));
-  fireEvent.click(screen.getByRole("button", { name: "Otvorite materijal sa statusom Spremno u Materijalima" }));
-  expect(onOpenMaterials).toHaveBeenCalledOnce();
-  expect(mock.generateQuestions).not.toHaveBeenCalled();
-});
-
 it("loads only after opening and shows an explicit loading state", async () => {
   let resolve!: (rows: OwnerQuestion[]) => void;
   mock.questions.mockReturnValue(new Promise<OwnerQuestion[]>((finish) => { resolve = finish; }));
@@ -135,37 +120,9 @@ it("shows an empty view and retries a failed list without losing the bank", asyn
   expect(mock.questions).toHaveBeenCalledTimes(3);
 });
 
-it("offers no AI generation where the AI is off", async () => {
-  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "");
-  await open();
-  expect(screen.queryByText("Napredno: generiranje pitanja pomoću AI-ja")).not.toBeInTheDocument();
-});
-
-it("generates with selected approved concepts and bounded controls", async () => {
-  await open();
-  fireEvent.click(screen.getByText("Napredno: generiranje pitanja pomoću AI-ja"));
-  expect(screen.getByRole("link", { name: "Otvorite materijal sa statusom Spremno u Materijalima" })).toHaveAttribute("href", "#materials");
-  expect(screen.getByText(/Generiranje zahtijeva odobrene pojmove i aktualne semantičke izvore/)).toBeInTheDocument();
-  await screen.findByLabelText("Matrices");
-  expect(screen.queryByText("Unreviewed")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Generiraj nacrte" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Odaberite 1–5");
-  fireEvent.click(screen.getByLabelText("Matrices"));
-  fireEvent.change(screen.getByLabelText("Broj pitanja"), { target: { value: "2" } });
-  fireEvent.click(screen.getByLabelText("Kratki odgovor"));
-  fireEvent.click(screen.getByRole("button", { name: "Generiraj nacrte" }));
-  expect(await screen.findByText(/Generiranje SUCCEEDED/)).toBeInTheDocument();
-  expect(mock.generateQuestions).toHaveBeenCalledWith("course", { concept_ids: ["c1"], question_types: ["MULTIPLE_CHOICE", "TRUE_FALSE"], count: 2, retrieval_top_k: 3 });
-});
-
 it("lets a creator edit and submit without granting OWNER moderation", async () => {
   await open();
   fireEvent.click(screen.getByRole("button", { name: /What is a matrix/ }));
-  expect(await screen.findByText(/Materijal material1 · isječak 1/)).toBeInTheDocument();
-  expect(screen.getByText(/Materijal material1 · isječak 1/)).not.toBeVisible();
-  fireEvent.click(screen.getByText("Detalji izvora"));
-  expect(screen.getByText(/Materijal material1 · isječak 1/)).toBeVisible();
-  expect(screen.getByText("Izvor: Generirao AI · Zadatak generiranja job1")).toBeVisible();
   // Review states are words in a semantic tone: a draft is neutral, never the raw enum.
   const selectedCard = screen.getByRole("article", { name: "Odabrano pitanje" });
   expect(within(selectedCard).getByText("Skica")).toHaveClass("bg-subtle", "text-muted");
@@ -211,7 +168,6 @@ it("sends the complete MCQ edit payload with one correct option and native bound
     difficulty: 4,
     hint: null,
     expr: null,
-    concept_ids: ["c1"],
     options: [{ text: "A table", is_correct: false }, { text: "A vector", is_correct: true }],
   }));
 });
@@ -234,31 +190,9 @@ it("renders a member's approved representation without keys or owner controls", 
   expect(screen.getByText("A table")).toBeInTheDocument();
   expect(screen.queryByText(/\(correct\)/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Objašnjenje:|Referentni odgovor:|Točan odgovor:|Provenance/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/material1|Generation job|Source:/)).not.toBeInTheDocument();
   expect(screen.getByLabelText("Status")).toBeInTheDocument();
-  for (const name of ["Generiraj nacrte", "Uredi pitanje", "Pošalji na pregled", "Odobri pitanje", "Arhiviraj pitanje", "Prikaži verzije"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Otvorite materijal sa statusom Spremno u Materijalima" })).not.toBeInTheDocument();
-  expect(mock.concepts).toHaveBeenCalledWith("course");
+  for (const name of ["Uredi pitanje", "Pošalji na pregled", "Odobri pitanje", "Arhiviraj pitanje", "Prikaži verzije"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   expect(mock.questionVersions).not.toHaveBeenCalled();
-});
-
-it("shows failed generation, prevents overlapping clicks and allows retry", async () => {
-  let resolve!: (value: object) => void;
-  mock.generateQuestions.mockReturnValue(new Promise((r) => { resolve = r; }));
-  await open();
-  fireEvent.click(screen.getByText("Napredno: generiranje pitanja pomoću AI-ja"));
-  fireEvent.click(await screen.findByLabelText("Matrices"));
-  fireEvent.click(screen.getByRole("button", { name: "Generiraj nacrte" }));
-  expect(screen.getByRole("button", { name: "Rad u tijeku…" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Rad u tijeku…" }));
-  expect(mock.generateQuestions).toHaveBeenCalledTimes(1);
-  resolve({ status: "FAILED", error_message: "Generiranje pitanja nije uspjelo safely" });
-  expect(await screen.findByRole("alert")).toHaveTextContent("Generiranje pitanja nije uspjelo safely");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Generiraj nacrte" })).toBeEnabled());
-  mock.generateQuestions.mockResolvedValueOnce({ status: "SUCCEEDED", model: "fake" });
-  fireEvent.click(screen.getByRole("button", { name: "Generiraj nacrte" }));
-  expect(await screen.findByText(/Generiranje SUCCEEDED/)).toBeInTheDocument();
-  expect(mock.generateQuestions).toHaveBeenCalledTimes(2);
 });
 
 it("keeps a rejected mutation visible and displays the API error", async () => {
@@ -313,8 +247,7 @@ it("stops Next at the API's maximum offset", async () => {
 }, 60_000);
 
 
-it("imports without concepts and resets filters to drafts for review", async () => {
-  mock.concepts.mockRejectedValue(new Error("unavailable"));
+it("imports and resets filters to drafts for review", async () => {
   mock.importQuestions.mockResolvedValue([draft]);
   await open();
   fireEvent.click(screen.getByText("Uvoz nacrta pitanja"));
@@ -337,7 +270,7 @@ it("allows a MEMBER to import and edit their own draft", async () => {
   expect(screen.queryByRole("button", { name: "Odobri pitanje" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Uredi pitanje" }));
   fireEvent.click(screen.getByRole("button", { name: "Spremi pitanje" }));
-  await waitFor(() => expect(mock.editQuestion).toHaveBeenCalledWith("q1", expect.objectContaining({ concept_ids: ["c1"] })));
+  await waitFor(() => expect(mock.editQuestion).toHaveBeenCalledWith("q1", expect.objectContaining({ stem: draft.stem })));
 });
 
 it("shows review actions only for a faculty moderator reviewing someone else's pending question", async () => {
@@ -453,22 +386,20 @@ it("clears private selection immediately when the selected course changes", asyn
   const view = render(<QuestionBank courseId="course" />);
   fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   fireEvent.click(await screen.findByRole("button", { name: /What is a matrix/ }));
-  expect(screen.getByText(/Materijal material1 · isječak 1/)).toBeInTheDocument();
+  expect(screen.getByText(/A table of numbers/)).toBeInTheDocument();
   mock.questions.mockReturnValue(new Promise(() => {}));
   view.rerender(<QuestionBank courseId="another-course" />);
-  expect(screen.queryByText(/Materijal material1 · isječak 1/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/A table of numbers/)).not.toBeInTheDocument();
   expect(screen.getByText("Učitavanje pitanja…")).toBeInTheDocument();
 });
 
-it("keeps long question and provenance content in flexible containers", async () => {
-  const longId = "material-" + "x".repeat(180);
-  current = { ...draft, stem: "Long question " + "word ".repeat(100), source_chunks: [{ chunk_id: "chunk-" + "y".repeat(180), material_id: longId, ordinal: 0 }] };
+it("keeps long question content in flexible containers", async () => {
+  current = { ...draft, stem: "Long question " + "word ".repeat(100) };
   render(<QuestionBank courseId="course" />);
   fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   fireEvent.click(await screen.findByRole("button", { name: /Long question/ }));
   const detail = screen.getByRole("article", { name: "Odabrano pitanje" });
   expect(detail).toHaveClass("min-w-0");
-  expect(screen.getByText(new RegExp("Materijal " + longId))).toBeInTheDocument();
 });
 
 it("leaves conflicting approval pending and reports the safe server error", async () => {
@@ -489,9 +420,7 @@ it.each(["MEMBER", "OWNER"] as const)("offers manual authoring and import to a j
   await open();
   expect(await screen.findByRole("button", { name: "Stvori pitanje" })).toBeInTheDocument();
   expect(screen.getByLabelText("JSON datoteka kviza")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Generiraj nacrte" }) !== null).toBe(role === "OWNER");
   expect(mock.createQuestion).not.toHaveBeenCalled();
-  expect(mock.concepts).toHaveBeenCalledWith("course");
 });
 
 it("creates an MCQ with shared native bounds and exactly one correct option", async () => {
@@ -517,7 +446,7 @@ it("creates an MCQ with shared native bounds and exactly one correct option", as
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", {
     type: "MULTIPLE_CHOICE", stem: "New question?", explanation: "A useful explanation", difficulty: 3, hint: null, expr: null,
-    concept_ids: [], options: [{ text: "A", is_correct: false }, { text: "B", is_correct: true }],
+    options: [{ text: "A", is_correct: false }, { text: "B", is_correct: true }],
   }));
 });
 
@@ -538,44 +467,8 @@ it.each([
   }
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", type === "TRUE_FALSE"
-    ? { type, stem: "New question?", explanation: null, difficulty: null, hint: null, expr: null, concept_ids: [], correct_answer: false }
-    : { type, stem: "New question?", explanation: null, difficulty: null, hint: null, expr: null, concept_ids: [], reference_answer: "A reference" }));
-});
-
-it("offers only approved concepts and limits selection to five", async () => {
-  mock.concepts.mockResolvedValueOnce([
-    ...Array.from({ length: 6 }, (_, i) => ({ id: `approved-${i}`, name: `Approved ${i}`, status: "APPROVED" })),
-    { id: "draft", name: "Unreviewed", status: "DRAFT" },
-  ]);
-  const form = await openCreate();
-  expect(within(form).queryByLabelText("Unreviewed")).not.toBeInTheDocument();
-  for (let i = 0; i < 5; i += 1) fireEvent.click(within(form).getByLabelText(`Approved ${i}`));
-  expect(within(form).getByLabelText("Approved 5")).toBeDisabled();
-  fireEvent.change(within(form).getByLabelText("Tekst pitanja"), { target: { value: "New question?" } });
-  fireEvent.change(within(form).getByLabelText("Opcija 1"), { target: { value: "A" } });
-  fireEvent.change(within(form).getByLabelText("Opcija 2"), { target: { value: "B" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
-  await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", expect.objectContaining({ concept_ids: ["approved-0", "approved-1", "approved-2", "approved-3", "approved-4"] })));
-});
-
-it("creates without concepts when concept loading fails", async () => {
-  mock.concepts.mockRejectedValue(new Error("unavailable"));
-  const form = await openCreate();
-  expect(within(form).getByText("Nema dostupnih odobrenih pojmova. Možete spremiti i bez njih.")).toBeInTheDocument();
-  fireEvent.change(within(form).getByLabelText("Tekst pitanja"), { target: { value: "No concepts?" } });
-  fireEvent.change(within(form).getByLabelText("Opcija 1"), { target: { value: "A" } });
-  fireEvent.change(within(form).getByLabelText("Opcija 2"), { target: { value: "B" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
-  await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", expect.objectContaining({ concept_ids: [] })));
-});
-
-it("keeps existing edit concepts when concept loading fails", async () => {
-  mock.concepts.mockRejectedValue(new Error("unavailable"));
-  await open();
-  fireEvent.click(screen.getByRole("button", { name: /What is a matrix/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Uredi pitanje" }));
-  fireEvent.click(screen.getByRole("button", { name: "Spremi pitanje" }));
-  await waitFor(() => expect(mock.editQuestion).toHaveBeenCalledWith("q1", expect.objectContaining({ concept_ids: ["c1"] })));
+    ? { type, stem: "New question?", explanation: null, difficulty: null, hint: null, expr: null, correct_answer: false }
+    : { type, stem: "New question?", explanation: null, difficulty: null, hint: null, expr: null, reference_answer: "A reference" }));
 });
 
 it("keeps form and selected detail on failure, deduplicates pending save, and retries", async () => {
@@ -588,7 +481,6 @@ it("keeps form and selected detail on failure, deduplicates pending save, and re
   fireEvent.change(within(form).getByLabelText("Tekst pitanja"), { target: { value: "Keep this stem" } });
   fireEvent.change(within(form).getByLabelText("Opcija 1"), { target: { value: "Keep A" } });
   fireEvent.change(within(form).getByLabelText("Opcija 2"), { target: { value: "Keep B" } });
-  fireEvent.click(within(form).getByLabelText("Matrices"));
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   expect(within(form).getByRole("button", { name: "Spremanje…" })).toBeDisabled();
   fireEvent.submit(form);
@@ -597,11 +489,10 @@ it("keeps form and selected detail on failure, deduplicates pending save, and re
   expect(await screen.findByRole("alert")).toHaveTextContent("Pitanje nije moguće stvoriti");
   expect(within(form).getByLabelText("Tekst pitanja")).toHaveValue("Keep this stem");
   expect(within(form).getByLabelText("Opcija 1")).toHaveValue("Keep A");
-  expect(within(form).getByLabelText("Matrices")).toBeChecked();
   // The editor keeps the user's list beside the form, and the bank's selection is untouched until it is closed.
   expect(within(screen.getByRole("navigation", { name: "Pitanja u popisu" })).getByRole("button", { name: /What is a matrix/ })).toBeInTheDocument();
   expect(screen.queryByRole("article", { name: "Odabrano pitanje" })).not.toBeInTheDocument();
-  mock.createQuestion.mockResolvedValueOnce({ ...draft, id: "retry", stem: "Keep this stem", source: "USER", ai_job_id: null, source_chunks: [] });
+  mock.createQuestion.mockResolvedValueOnce({ ...draft, id: "retry", stem: "Keep this stem" });
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledTimes(2));
   expect(await screen.findByText("Pitanje je spremljeno kao privatni nacrt.")).toBeInTheDocument();
@@ -982,7 +873,7 @@ it("creates a numeric question with tolerances, a percentage and a unit, and ref
   fireEvent.change(within(form).getByLabelText("Jedinica (neobavezno)"), { target: { value: "m/s²" } });
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", {
-    type: "NUMERIC", stem: "g at sea level?", explanation: null, difficulty: null, hint: null, expr: null, concept_ids: [],
+    type: "NUMERIC", stem: "g at sea level?", explanation: null, difficulty: null, hint: null, expr: null,
     correct_value: "9,81", absolute_tolerance: "0,05", relative_tolerance: "0.011", unit: "m/s²",
   }));
 });
@@ -1004,7 +895,7 @@ it("creates a multiple-select question with several correct options and keeps on
   fireEvent.click(within(form).getByLabelText("Točna opcija 2"));
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", {
-    type: "MULTIPLE_SELECT", stem: "Which are prime?", explanation: null, difficulty: null, hint: null, expr: null, concept_ids: [],
+    type: "MULTIPLE_SELECT", stem: "Which are prime?", explanation: null, difficulty: null, hint: null, expr: null,
     options: [{ text: "2", is_correct: true }, { text: "3", is_correct: true }],
   }));
 });
@@ -1038,7 +929,7 @@ it("creates a matching question from its pairs with a hint and an expression", a
   fireEvent.click(within(form).getByRole("button", { name: "Ukloni par 3" }));
   fireEvent.click(within(form).getByRole("button", { name: "Spremi nacrt" }));
   await waitFor(() => expect(mock.createQuestion).toHaveBeenCalledWith("course", {
-    type: "MATCH", stem: "Connect the gates", explanation: null, difficulty: null, hint: "Truth tables", expr: "A·B", concept_ids: [],
+    type: "MATCH", stem: "Connect the gates", explanation: null, difficulty: null, hint: "Truth tables", expr: "A·B",
     pairs: [{ left: "AND", right: "Both inputs 1" }, { left: "OR", right: "At least one input 1" }],
   }));
 });

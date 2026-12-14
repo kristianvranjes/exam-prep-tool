@@ -34,7 +34,7 @@ def bank(clients):
     assert response.status_code == 201, response.text
     rows = response.json()
     for row in rows:
-        assert row["concept_ids"] == [] and row["source"] == "USER"
+        assert row["source"] == "USER"
         assert owner.post(f"/questions/{row['id']}/submit").status_code == 200
         assert review_question(owner, f"/questions/{row['id']}/approve").status_code == 200
     with SessionLocal() as db:

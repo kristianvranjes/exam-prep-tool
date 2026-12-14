@@ -23,7 +23,7 @@ for (const width of [1280, 390]) {
       const [courseId, otherId] = courseIds;
       expect((await student.request.post(`${api}/courses/${courseId}/questions`, { data: {
         type: "SHORT_ANSWER", stem: "Explain spaced practice", reference_answer: "Review knowledge over time.",
-        explanation: null, difficulty: null, concept_ids: [],
+        explanation: null, difficulty: null,
       } })).ok()).toBe(true);
       const page = await student.newPage();
       const errors: string[] = [];

@@ -2,8 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY pyproject.toml ./
 COPY app ./app
-ARG INSTALL_EMBEDDINGS=0
-RUN if [ "$INSTALL_EMBEDDINGS" = "1" ]; then pip install --no-cache-dir '.[embeddings]'; else pip install --no-cache-dir .; fi
+RUN pip install --no-cache-dir .
 COPY alembic.ini ./
 COPY alembic ./alembic
 EXPOSE 8000

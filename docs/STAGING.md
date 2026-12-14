@@ -5,9 +5,7 @@ environment variable table applies to any host; for Azure Container Apps use
 [DEPLOY_CONTAINER_APPS.md](DEPLOY_CONTAINER_APPS.md).
 
 Phase 6.6 adds [external AI quiz import](QUIZ_IMPORT.md): import versioned JSON as drafts,
-then use human review. This temporary staging bypass needs no AI provider or embeddings.
-Set `AI_PROVIDER=disabled` for staging without AI credentials; existing internal AI
-configuration below applies when explicitly enabling that pipeline.
+then use human review. The application itself runs no AI and needs no AI credentials.
 
 This is an operator-run guide, not an automated deployment. No cloud resources,
 credentials or paid API calls are required to run repository tests. Check current
@@ -104,11 +102,6 @@ Set these **backend-only** variables in the service dashboard:
 | SESSION_COOKIE_NAME | `examprep_session` (default); do not share a name/domain with unrelated applications |
 | SESSION_MAX_AGE_SECONDS | `14400` (default, 4 h lifetime; renewed after 2 h, so idle gaps up to 2 h are safe) |
 | MATERIAL_STORAGE_DIR | `/data/materials` on the mounted volume |
-| AI_PROVIDER | `disabled` for external import; `openai_compatible` to enable internal generation |
-| OPENAI_COMPATIBLE_URL | Only for internal generation: explicit trusted public HTTPS origin + `/v1` |
-| OPENAI_COMPATIBLE_MODEL | Only for internal generation: exact model supported by your configured service |
-| OPENAI_COMPATIBLE_API_KEY | Only for internal generation: backend-only credential, entered directly into the platform secret store |
-| AI_REQUEST_TIMEOUT_SECONDS | `120` (default; reduce if upstream/platform limits demand it) |
 
 Generate SESSION_SECRET locally with `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 and paste it directly into the secret store. Never paste secrets into issues/logs,
@@ -163,40 +156,6 @@ after the configured window. Do not load-test production. Before public promotio
 verify the deployed revision, mode and resolved client behavior, and keep these
 results separate from repository test evidence.
 
-### Optional internal AI configuration
-
-The AI endpoint must implement `/v1/chat/completions`, Bearer auth, non-streaming
-JSON object mode, `temperature=0`, and `max_tokens`. The adapter reuses the existing
-tested OpenAI-compatible transport and shared Pydantic validation. Limits/usage
-and safe failures are unchanged. There is no fallback. No particular vendor, free
-tier, availability or model quality is guaranteed. Setting this endpoint explicitly
-authorizes sending bounded source text to it; use non-sensitive staging fixtures.
-URL configuration is trusted operator input, not user-controlled. Redirects and
-environment proxies stay disabled. HTTPS/private-IP checks are not a DNS sandbox;
-configure only a trusted hostname you intend to contact.
-
-### Embedding capability and cost
-
-The default backend image excludes the optional ML stack. Login, courses, PDFs,
-concept extraction/review, and stored question-bank review work without it; new
-embedding/search/question-generation requests return a safe unavailable response
-until query embeddings can run. Existing stored vectors alone are insufficient.
-
-To exercise the complete Phase 5–6 pipeline, explicitly set Railway build variable
-`INSTALL_EMBEDDINGS=1` (Docker build ARG), provision sufficient backend CPU/RAM/disk,
-and set `HF_HOME=/data/huggingface`. After the first deployment, use a backend
-maintenance shell to run the following once against the mounted volume:
-
-```sh
-python -c "from huggingface_hub import snapshot_download; from app.config import Settings; s=Settings(); snapshot_download(s.embedding_model, revision=s.embedding_revision)"
-```
-
-This optional operator step downloads the pinned BAAI/bge-m3 weights. Runtime
-loading remains lazy/offline. It is not run in CI, Vercel, the release migration,
-or normal startup. See [retrieval configuration](RETRIEVAL.md). If the backend's
-memory budget cannot support it, keep the lightweight staging profile and disclose
-that generation is unavailable. This phase adds no remote embedding service.
-
 ## 3. Migration and backend release
 
 Railway runs the pre-deploy command with service variables before routing to the
@@ -225,17 +184,16 @@ rows/files or changes question/report/suggestion/practice history. Drain/inspect
 pending intents before intentional downgrade. Revision 0013 still preserves applied
 EDITED history when its suggestion infrastructure is intentionally downgraded.
 Verify rollback only on a disposable copy. Provision faculty moderators using
-the trusted [operator procedure](COMMUNITY.md#operator-only-provisioning). Practice grading needs no AI
-provider or embeddings; `AI_PROVIDER=disabled` remains supported. Verify both an
+the trusted [operator procedure](COMMUNITY.md#operator-only-provisioning). Verify both an
 exact-reference short answer and a different answer show Ungraded after submission
 and refresh, with the submitted and reference text visible. Neither should change
 review progress. See [grading rules](PRACTICE.md).
 Enable the Railway HTTPS public domain after configuration,
 then verify `/health` and `/health/db` before building the frontend. `/health` is
 process liveness, `/health/db` executes a short DB query and returns safe 503 on
-failure. Neither exposes configuration or depends on AI/embeddings. Railway's
+failure. Neither exposes configuration. Railway's
 [health check](https://docs.railway.com/deployments/healthchecks) gates startup; it
-does not replace continuous monitoring or confirm model availability.
+does not replace continuous monitoring.
 
 ## 4. Vercel frontend
 
@@ -287,10 +245,7 @@ cookies. It does not replace these hosted cookie, CORS and persistence checks.
    intended SameSite and that `/auth/me` succeeds after reload. Test both normal
    and stricter privacy modes; confirm logout clears the cookie.
 3. Upload a small non-sensitive PDF; verify READY and survival after backend restart.
-4. Inspect question bank. Only if AI/embedding capability and usage are explicitly
-   authorized, extract/approve concepts, embed the material, then generate/review
-   one draft. AI must never auto-approve. This is not part of automated CI.
-   For a non-AI quality smoke check, submit/approve a manual question using two
+4. Inspect question bank. For a quality smoke check, submit/approve a manual question using two
    distinct accounts, report/dismiss it, then suggest difficulty with a note.
    Confirm the live question stays unchanged before a different moderator applies
    it through Suggestions; reload and verify APPROVED, the new difficulty and one

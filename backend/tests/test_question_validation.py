@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.question import GeneratedQuestions, content_adapter, normalize
+from app.schemas.question import content_adapter, normalize
 
 
 def mcq():
@@ -67,14 +67,3 @@ def test_invalid_mcq(mode):
 def test_invalid_answer_shapes(payload):
     with pytest.raises(ValidationError):
         content_adapter.validate_python(payload)
-
-
-def test_generation_requires_explanation_and_citations():
-    payload = mcq()
-    with pytest.raises(ValidationError):
-        GeneratedQuestions.model_validate({"questions": [payload]})
-    payload.update(concept_refs=["C1"], source_refs=["S1"])
-    assert GeneratedQuestions.model_validate({"questions": [payload]})
-    payload["status"] = "APPROVED"
-    with pytest.raises(ValidationError):
-        GeneratedQuestions.model_validate({"questions": [payload]})

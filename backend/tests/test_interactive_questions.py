@@ -77,7 +77,6 @@ def snapshot(content: dict) -> OwnerQuestion:
             "id": "00000000-0000-0000-0000-000000000001",
             "course_id": "00000000-0000-0000-0000-000000000002",
             "created_by_user_id": "00000000-0000-0000-0000-000000000003",
-            "ai_job_id": None,
             "status": "APPROVED",
             "source": "USER",
             "correct_boolean": None,

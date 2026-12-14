@@ -32,9 +32,6 @@ GitHub Container Registry (GHCR).
 - HTTPS and the host name come with Container Apps; there is no server to patch.
 - Deploys have no downtime: the old revision keeps serving until the new one has run
   its migrations and passed its health probes.
-- The backend runs without the optional ML stack (`INSTALL_EMBEDDINGS=0`): login,
-  courses, PDFs, question bank, import, practice and past papers all work; AI
-  generation and semantic search stay disabled, as on Railway.
 - There is no Log Analytics workspace (it would add cost): live logs are streamed on
   demand (see [Operations](#operations)), and older logs are not kept.
 

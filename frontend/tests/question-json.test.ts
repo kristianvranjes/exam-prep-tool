@@ -77,9 +77,9 @@ it("gives indented text that parses back to the same item", () => {
 });
 
 const owner = (changes: Partial<OwnerQuestion>): OwnerQuestion => ({
-  visibility: "OWNER", id: "q", course_id: "c", type: "MULTIPLE_CHOICE", status: "DRAFT", source: "USER", ai_job_id: null, created_by_user_id: "u",
+  visibility: "OWNER", id: "q", course_id: "c", type: "MULTIPLE_CHOICE", status: "DRAFT", source: "USER", created_by_user_id: "u",
   stem: "Pitanje?", explanation: null, difficulty: null, correct_boolean: null, reference_answer: null, reviewed_at: null, reviewed_by_user_id: null,
-  rejection_reason: null, created_at: "", updated_at: "", options: [], concept_ids: [], source_chunks: [], ...changes,
+  rejection_reason: null, created_at: "", updated_at: "", options: [], ...changes,
 });
 
 it("loads a saved question into a draft and back to the same import item", () => {
@@ -98,19 +98,18 @@ it("keeps only the first correct option when a draft becomes single-answer", () 
 });
 
 it("refuses what the server would, in the server's words", () => {
-  const links = { conceptIds: [] };
-  expect(draftToBody(filled("NUMERIC", { correctValue: "1.234,5" }), links)).toEqual({ error: expect.stringContaining("Točna vrijednost: Koristite ili decimalni zarez") });
-  expect(draftToBody(filled("NUMERIC", { correctValue: "5", relativePercent: "x" }), links)).toEqual({ error: expect.stringContaining("Relativna tolerancija:") });
-  expect(draftToBody(filled("MULTIPLE_SELECT", { options: [{ text: "A", is_correct: false }, { text: "B", is_correct: false }] }), links)).toEqual({ error: "Označite barem jednu točnu opciju." });
-  expect(draftToBody(filled("MATCH"), links)).toEqual({ error: "Svaki par mora imati lijevu i desnu stavku." });
-  expect(draftToBody(filled("TRUE_FALSE"), links)).toEqual({ error: "Odaberite točno ili netočno." });
+  expect(draftToBody(filled("NUMERIC", { correctValue: "1.234,5" }))).toEqual({ error: expect.stringContaining("Točna vrijednost: Koristite ili decimalni zarez") });
+  expect(draftToBody(filled("NUMERIC", { correctValue: "5", relativePercent: "x" }))).toEqual({ error: expect.stringContaining("Relativna tolerancija:") });
+  expect(draftToBody(filled("MULTIPLE_SELECT", { options: [{ text: "A", is_correct: false }, { text: "B", is_correct: false }] }))).toEqual({ error: "Označite barem jednu točnu opciju." });
+  expect(draftToBody(filled("MATCH"))).toEqual({ error: "Svaki par mora imati lijevu i desnu stavku." });
+  expect(draftToBody(filled("TRUE_FALSE"))).toEqual({ error: "Odaberite točno ili netočno." });
 });
 
 it("builds an edit that carries the hint, expression and pairs and only its own answer", () => {
-  const result = draftToBody(filled("MATCH", { hint: "H", expr: "E", pairs: [{ left: " a ", right: "b" }, { left: "c", right: "d" }] }), { conceptIds: ["c1"], unitIds: ["u1"] });
+  const result = draftToBody(filled("MATCH", { hint: "H", expr: "E", pairs: [{ left: " a ", right: "b" }, { left: "c", right: "d" }] }), ["u1"]);
   if (!("body" in result)) throw new Error(result.error);
   expect(toEdit(result.body)).toEqual({
-    stem: "Pitanje?", explanation: null, difficulty: null, hint: "H", expr: "E", concept_ids: ["c1"], unit_ids: ["u1"],
+    stem: "Pitanje?", explanation: null, difficulty: null, hint: "H", expr: "E", unit_ids: ["u1"],
     pairs: [{ left: "a", right: "b" }, { left: "c", right: "d" }],
   });
 });

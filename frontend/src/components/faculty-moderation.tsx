@@ -13,21 +13,7 @@ import { RichText } from "./rich-text";
 
 type QuestionReasonMap = Record<string, string>;
 
-/** Croatian plural forms: one (1), few (2–4, except 12–14), many (everything else). */
-const plural = (count: number, one: string, few: string, many: string) => {
-  const last = count % 10;
-  const lastTwo = count % 100;
-  const form = last === 1 && lastTwo !== 11 ? one : last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? few : many;
-  return `${count} ${form}`;
-};
 const reportReasonLabel = (value: ReportReason) => reportReasons.find(item => item.value === value)?.label ?? value;
-function groundingSummary(question: OwnerQuestion) {
-  const parts = [
-    question.concept_ids.length ? plural(question.concept_ids.length, "pojam", "pojma", "pojmova") : null,
-    question.source_chunks.length ? plural(question.source_chunks.length, "odlomak iz materijala", "odlomka iz materijala", "odlomaka iz materijala") : null,
-  ].filter(Boolean);
-  return `Povezano s ${parts.join(" i ")}.`;
-}
 
 function QuestionReviewCard({
   question,
@@ -70,8 +56,6 @@ function QuestionReviewCard({
       {(question.type === "NUMERIC" || question.type === "MULTIPLE_SELECT" || question.type === "MATCH" || isInteractive(question.type)) && <p className="text-sm text-muted">Točan odgovor: <RichText text={keyText(question) ?? "Nepoznato"} /></p>}
     </div>
     {question.explanation && <p className="text-sm text-muted">Objašnjenje: <RichText text={question.explanation} /></p>}
-    {/* Only concept and chunk IDs reach the queue, so say how much grounds the question instead of printing IDs. */}
-    {(question.concept_ids.length > 0 || question.source_chunks.length > 0) && <p className="text-sm text-muted">{groundingSummary(question)}</p>}
     {selfReview ? <Alert>Pitanje mora pregledati drugi moderator fakulteta.</Alert> : <>
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={onApprove} disabled={busy}>{busyAction === "approve" ? "Odobravanje…" : "Odobri"}</Button>

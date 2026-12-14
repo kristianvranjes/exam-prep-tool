@@ -47,7 +47,7 @@ it("proposes a new short-answer question for a topic and sends it for review", a
   fireEvent.change(within(form).getByLabelText("Točan odgovor i objašnjenje"), { target: { value: "F = A'B'" } });
   fireEvent.click(send);
   await waitFor(() => expect(mock.transitionQuestion).toHaveBeenCalledWith("new-question", "submit"));
-  expect(mock.createQuestion).toHaveBeenCalledWith("course", { type: "SHORT_ANSWER", stem: "Odredite minimalni oblik F = ΠM(1, 3, 5).", reference_answer: "F = A'B'", explanation: null, difficulty: null, concept_ids: [], unit_ids: ["u2"] });
+  expect(mock.createQuestion).toHaveBeenCalledWith("course", { type: "SHORT_ANSWER", stem: "Odredite minimalni oblik F = ΠM(1, 3, 5).", reference_answer: "F = A'B'", explanation: null, difficulty: null, unit_ids: ["u2"] });
   expect(await screen.findByRole("status")).toHaveTextContent("Prijedlog pitanja je poslan na pregled fakulteta.");
 });
 

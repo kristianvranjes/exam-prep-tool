@@ -128,8 +128,7 @@ multiple faculties can switch between them. The default **All courses** view loa
 faculty's course catalog for friendly labels. Questions from inactive or otherwise
 missing catalog courses remain in All courses and show their course id.
 
-Review cards show the question, answer or reference, explanation, source, concepts
-and chunk provenance available in the existing review response. A moderator's own
+Review cards show the question, answer or reference, explanation and source. A moderator's own
 submission shows that another moderator must review it, with no action controls.
 For another creator's submission, Approve or Reject uses the existing question
 transition endpoint. Reject requires a reason of at most 1000 characters. Successful
@@ -152,9 +151,8 @@ someone viewing a public question.
 
 The Question Bank opens within the selected course and loads questions only when
 opened. Its paged list keeps status and type filters, with a selected question detail
-view. Joined members can **Create question** directly: choose a type, enter its answer,
-and optionally link up to five approved course concepts. Saving creates a private
-USER/DRAFT without AI, embeddings or material provenance. Success selects the draft,
+view. Joined members can **Create question** directly: choose a type and enter its answer.
+Saving creates a private USER/DRAFT. Success selects the draft,
 switches to the DRAFT filter, clears the type filter and returns to page one without
 submitting it; failure keeps the form and its values for retry. Changing course
 clears an unfinished form. Imported JSON also creates private DRAFTs and selects an
@@ -183,12 +181,11 @@ OWNER membership alone does not grant moderation. MEMBER views of approved
 questions omit answer keys, correctness, explanations, reference answers,
 provenance, version history and privileged actions.
 
-Manual authoring is the primary non-AI in-app contribution path. External JSON import
+Manual authoring is the primary in-app contribution path. External JSON import
 remains a separate bulk/staging workflow: users can copy the prompt
 for an external AI tool, download an example, check a selected `.json` file locally,
 and send its raw JSON to the existing import API for server validation. Imported
-questions remain private drafts until reviewed. The separate internal AI generation
-control remains an optional, experimental OWNER feature.
+questions remain private drafts until reviewed.
 
 The list and details refresh on user actions rather than polling or realtime
 updates. The backend remains authoritative for visibility, editing, moderation,
@@ -383,8 +380,7 @@ Napredak leads with graded accuracy; Učenje states each topic's latest result i
 Materials are a tool for the people who run a course. Only a course OWNER or a
 moderator of its faculty sees the **Materijali** part of "Pitanja i materijali" (with the
 materials count) and the way to it from an empty course; for everyone else it is absent and
-`CourseMaterials` is not mounted, so students never see uploads, extracted text or the AI
-source and concept controls. An old `/materials` link takes a student to `/questions` once the
+`CourseMaterials` is not mounted, so students never see uploads or extracted text. An old `/materials` link takes a student to `/questions` once the
 role is known. The upload endpoint enforces the same rule (see [materials](MATERIALS.md)).
 
 `CourseMaterials` owns list/detail reads and upload integration. `MaterialUpload`
@@ -414,32 +410,7 @@ materials or reopen View details to fetch the latest status; there is no polling
 
 Details show size, section/chunk counts and a native Extracted text disclosure. The
 text is rendered as escaped text, preserving whitespace in a bounded, keyboard-
-scrollable, wrapping region, without a PDF viewer or HTML execution. Ready details
-mount `ConceptReview` and semantic source preparation; other statuses do not. Both, and the
-Question Bank's generation form, appear only with `NEXT_PUBLIC_AI_ENABLED=true`: the hosted app
-runs with `AI_PROVIDER=disabled`, where they could only end in an error. MEMBER
-and OWNER see current/stale/total chunk counts and may explicitly prepare or refresh
-semantic sources for optional internal AI generation. Status reads do not run inference;
-there is no automatic embedding or polling. A failed preparation retains the previous
-status for retry. If preparation succeeds but status refresh fails, Retry status only
-repeats the read. Concept review state remains in place. Manual questions and JSON
-import remain available when the optional local embedding model is unavailable.
-
-The owner-only Question Bank generation form links to Materials and explains that
-generation needs approved concepts with current semantic sources. It does not prepare
-sources or imply that a current material guarantees generation.
-
-## Concept extraction and review
-
-Only READY material details mount concept review. MEMBER and OWNER may run
-AI-assisted extraction and inspect concept sources. Extracted drafts require human
-review: only the course OWNER may approve or reject DRAFT concepts, and this UI
-does not reopen reviewed concepts.
-
-Source text is rendered as escaped text. Load, extraction, review and source
-inspection failures stay local and allow explicit retry; concept-list refresh
-failures preserve the displayed rows. There is no polling or automatic retry.
-The backend remains authoritative for permissions, extraction and review.
+scrollable, wrapping region, without a PDF viewer or HTML execution.
 
 ## Theme and tokens
 

@@ -2,7 +2,6 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,11 +12,6 @@ from app.api.auth import logout, set_session_cookie
 from app.config import Settings
 from app.models import User
 from app.origin_guard import OriginGuard
-from app.schemas.concept import ConceptExtractionResult
-from app.services.ai.base import AIError
-from app.services.ai.providers.openai_compatible import OpenAICompatibleProvider, validate_https_url
-from app.services.ai.router import get_ai_provider
-from app.services.ai.service import generate_validated
 from app.services.auth import read_session
 
 
@@ -30,10 +24,6 @@ def hosted(**changes):
         session_cookie_samesite="none",
         database_url="postgres://user:password@db.example.com/app?sslmode=require",
         material_storage_dir=Path.cwd() / "data" / "materials",
-        ai_provider="openai_compatible",
-        openai_compatible_url="https://ai.example.com/v1",
-        openai_compatible_model="configured-model",
-        openai_compatible_api_key="private-test-key",
     )
     return Settings(_env_file=None, **(values | changes))
 
@@ -42,28 +32,7 @@ def test_hosted_database_url_and_secret_redaction():
     settings = hosted()
     assert settings.database_url.startswith("postgresql+psycopg://")
     assert settings.database_url.endswith("?sslmode=require")
-    assert "password" not in repr(settings) and "private-test-key" not in repr(settings)
-
-
-def test_openai_compatible_prefixed_v1_base_url_is_accepted():
-    url = "https://openrouter.ai/api/v1/"
-    assert validate_https_url(url) == "https://openrouter.ai/api/v1"
-    assert hosted(openai_compatible_url=url).openai_compatible_url == url
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        "https://ai.example.com/v2",
-        "https://ai.example.com/v1/chat/completions",
-        "https://ai.example.com/api/v1?token=secret",
-        "https://user:password@ai.example.com/api/v1",
-        "https://127.0.0.1/api/v1",
-    ],
-)
-def test_openai_compatible_unsafe_or_non_base_urls_are_rejected(url):
-    with pytest.raises(ValueError):
-        validate_https_url(url)
+    assert "password" not in repr(settings)
 
 
 @pytest.mark.parametrize(
@@ -75,10 +44,6 @@ def test_openai_compatible_unsafe_or_non_base_urls_are_rejected(url):
         ("session_cookie_secure", False),
         ("session_secret", "replace-with-a-long-random-secret"),
         ("database_url", "postgresql://user:secret@db.example.com/db"),
-        ("ai_provider", "ollama"),
-        ("openai_compatible_url", "http://ai.example.com/v1"),
-        ("openai_compatible_url", "https://127.0.0.1/v1"),
-        ("openai_compatible_api_key", ""),
         ("material_storage_dir", "data/materials"),
     ],
 )
@@ -147,44 +112,6 @@ def test_staging_cookies_origin_guard_and_cors():
         assert "Max-Age=0" in response.headers["set-cookie"]
         assert "SameSite=none" in response.headers["set-cookie"]
         assert not client.cookies.get(settings.session_cookie_name)
-
-
-@pytest.mark.parametrize("mode", ["valid", "invalid", "key", "timeout", "failure"])
-def test_https_provider_mocked_and_validated(monkeypatch, mode):
-    settings = hosted()
-    monkeypatch.setattr("app.services.ai.router.Settings", lambda: settings)
-    provider = get_ai_provider()
-    assert isinstance(provider, OpenAICompatibleProvider) and provider.name == "openai_compatible"
-    original = httpx.Client
-
-    def handler(request):
-        import json
-
-        assert str(request.url) == "https://ai.example.com/v1/chat/completions"
-        assert request.headers["authorization"] == "Bearer private-test-key"
-        payload = json.loads(request.content)
-        assert payload["stream"] is False and payload["max_tokens"] == 2048
-        if mode == "timeout":
-            raise httpx.ReadTimeout("private-test-key internal url")
-        if mode == "failure":
-            return httpx.Response(500, text="private-test-key")
-        content = {
-            "valid": '{"concepts":[]}',
-            "invalid": '{"untrusted":1}',
-            "key": "private-test-key",
-        }[mode]
-        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
-
-    monkeypatch.setattr(
-        httpx, "Client", lambda **kwargs: original(transport=httpx.MockTransport(handler), **kwargs)
-    )
-    if mode == "valid":
-        envelope = provider.generate_structured("system", "context", ConceptExtractionResult)
-        assert envelope.prompt_tokens is None
-    else:
-        with pytest.raises(AIError) as failure:
-            generate_validated(provider, "system", "context", ConceptExtractionResult)
-        assert "private-test-key" not in str(failure.value)
 
 
 def test_start_uses_port_without_reload(monkeypatch):
