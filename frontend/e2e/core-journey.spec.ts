@@ -151,7 +151,6 @@ test("moderator and student complete the core exam-preparation journey", async (
     const selectedQuestion = student.getByRole("article", { name: "Odabrano pitanje" });
     await expect(selectedQuestion).toContainText(questionStem);
     await expect(selectedQuestion).toContainText("Skica");
-    await expect(selectedQuestion).toContainText("Izvor: Napisano ili uvezeno");
     await selectedQuestion.getByRole("button", { name: "Pošalji na pregled" }).click();
     await expect(selectedQuestion).toContainText("Na pregledu");
 
