@@ -35,7 +35,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[dev]"
+      - run: python -m pip install -c requirements.txt -e ".[dev]"
+      - name: requirements.txt lists every installed version (README, "Library versions")
+        run: pip freeze --exclude-editable | diff requirements.txt -
       - run: ruff format --check .
       - run: ruff check .
       - run: mypy app
