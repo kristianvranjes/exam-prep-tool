@@ -13,7 +13,7 @@ from app.models.course_unit import CourseUnit, QuestionUnit
 from app.models.question import Question
 from app.models.question_edit_suggestion import QuestionEditSuggestion
 from app.models.question_report import QuestionReport
-from app.models.quiz import Answer, QuizAttempt, QuizQuestion
+from app.models.quiz import Answer, Quiz, QuizAttempt, QuizQuestion
 from app.schemas.course_unit import CourseUnitResponse, UnitStatus
 from app.schemas.unit_moderation import (
     ModerationCounts,
@@ -225,7 +225,9 @@ def question_table(
         )
         .join(Answer, Answer.quiz_question_id == QuizQuestion.id)
         .join(QuizAttempt, QuizAttempt.id == Answer.attempt_id)
+        .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
         .where(
+            Quiz.course_id == course_id,
             QuizAttempt.status == "SUBMITTED",
             Answer.grading_status.in_(["CORRECT", "INCORRECT"]),
         )

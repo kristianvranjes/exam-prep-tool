@@ -10,7 +10,7 @@ from app.schemas.question import QuestionStatus
 from app.schemas.unit_moderation import ReviewQuestion
 from app.services.course_units import people
 from app.services.moderation import require_moderator
-from app.services.questions.service import owner_view
+from app.services.questions.service import owner_views
 
 
 def review_queue(
@@ -55,11 +55,11 @@ def review_queue(
 
     return [
         ReviewQuestion.model_validate(
-            owner_view(db, row).model_dump()
+            view.model_dump()
             | {
                 "author_name": name(row.created_by_user_id),
                 "reviewer_name": name(row.reviewed_by_user_id),
             }
         )
-        for row in rows
+        for row, view in zip(rows, owner_views(db, rows), strict=True)
     ]

@@ -163,8 +163,9 @@ class Answer(Base):
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     attempt_id: Mapped[UUID] = mapped_column(ForeignKey("quiz_attempts.id", ondelete="CASCADE"))
+    # The index is for deleting: without it each deleted session question reads every answer.
     quiz_question_id: Mapped[UUID] = mapped_column(
-        ForeignKey("quiz_questions.id", ondelete="CASCADE")
+        ForeignKey("quiz_questions.id", ondelete="CASCADE"), index=True
     )
     payload: Mapped[dict[str, object]] = mapped_column(JSONB)
     grading_status: Mapped[str] = mapped_column(String(20), default="PENDING")

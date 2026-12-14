@@ -56,7 +56,7 @@ def client() -> Iterator[TestClient]:
     service.include_router(auth_router)
     service.dependency_overrides[get_db] = lambda: FakeDb()
     with (
-        patch("app.dependencies.Settings", return_value=SETTINGS),
+        patch("app.dependencies.get_settings", return_value=SETTINGS),
         patch("app.api.auth.Settings", return_value=SETTINGS),
         TestClient(service) as test_client,
     ):
