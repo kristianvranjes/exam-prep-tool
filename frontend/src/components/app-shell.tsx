@@ -185,10 +185,14 @@ export function AppShell() {
     catch (e) { setError(e instanceof Error ? e.message : "Kolegij nije izrađen"); } finally { setBusy(false); }
   }
 
+  function signedOut() {
+    setUser(null); setCourses([]); setFaculties([]); setSelected(null); setSelectedRole(null); setMembershipError(""); setDeletedNotice(""); setAdaptiveReviewRequest(0); setMountedAttempt(null); setAnswerEdited(false); setManagementVisited(false); setWorkspaceEdited(false); setManagementEdited(false); setMode("login"); navigate("/", true, true);
+  }
+
   async function logout() {
     if ((workspaceEdited || managementEdited) && !window.confirm("Odjaviti se i zatvoriti otvorene kolegije? Nespremljeni odgovori i izmjene bit će izgubljeni.")) return;
     setLoggingOut(true); setError("");
-    try { await api.logout(); setUser(null); setCourses([]); setFaculties([]); setSelected(null); setSelectedRole(null); setMembershipError(""); setDeletedNotice(""); setAdaptiveReviewRequest(0); setMountedAttempt(null); setAnswerEdited(false); setManagementVisited(false); setWorkspaceEdited(false); setManagementEdited(false); setMode("login"); navigate("/", true, true); }
+    try { await api.logout(); signedOut(); }
     catch (e) { setError(e instanceof Error ? e.message : "Odjava nije uspjela. Pokušajte ponovno."); }
     finally { setLoggingOut(false); }
   }
@@ -282,7 +286,7 @@ export function AppShell() {
     {view === "progress" && <ProgressHome courses={activeCourses} loading={loadingCourses} onEnrol={() => navigate("/enrol")}
       onStartAttempt={attempt => { const course = courses.find(item => item.id === attempt.course_id); if (navigate(attemptPath(attempt.course_id, attempt.id)) && course && selected?.id !== course.id) activateCourse(course); }}
       onOpen={course => { if (navigate(coursePath(course.id, "progress")) && selected?.id !== course.id) activateCourse(course); }} />}
-    {view === "settings" && <SettingsPage />}
+    {view === "settings" && <SettingsPage email={user.email} onAccountDeleted={signedOut} />}
     {view === "course" && (loadingCourses || !courses.some(course => course.id === routeCourseId) || selectedId !== routeCourseId) && <section>
       {loadingCourses || courses.some(course => course.id === routeCourseId) ? <LoadingState>Učitavam kolegij…</LoadingState> : <>
         <h1 className="text-2xl font-semibold">Kolegij nije dostupan</h1>

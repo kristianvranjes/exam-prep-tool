@@ -181,6 +181,8 @@ uploaded again.
 Vercel → project `exam-prep-tool` → **Settings** → **Environment Variables** → set
 `NEXT_PUBLIC_API_URL` (Production) to the `url` from step 5 → **Deployments** →
 redeploy the latest production deployment (the value is built into the frontend).
+Set `CONTACT_EMAIL` the same way: the address the privacy page gives for questions about
+personal data. It is public. Without it that line is left out.
 
 Check on the student site: log in (everyone is logged out after the secret change),
 open a course, start and submit a short practice session, and open a past paper.

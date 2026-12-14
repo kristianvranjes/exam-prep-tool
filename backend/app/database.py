@@ -25,6 +25,7 @@ from app.models import (  # noqa: E402,F401
     quiz,
     study_plan,
     user,
+    user_preferences,
     user_question_progress,
 )
 

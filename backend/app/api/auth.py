@@ -7,6 +7,7 @@ from app.config import Settings
 from app.dependencies import get_current_user, get_db, write_session_cookie
 from app.models import User
 from app.schemas.user import AuthConfig, GoogleLoginRequest, LoginRequest, UserCreate, UserResponse
+from app.services.accounts import delete_account
 from app.services.auth import hash_password, normalize_email, verify_password
 from app.services.google_auth import (
     AccountDisabledError,
@@ -120,3 +121,12 @@ def logout(response: Response) -> None:
 @router.get("/me", response_model=UserResponse)
 def me(user: User = Depends(get_current_user)) -> User:
     return user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(
+    response: Response, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> None:
+    """Delete the caller's account for good and sign them out everywhere."""
+    delete_account(db, user)
+    logout(response)
