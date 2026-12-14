@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models import User
 from app.models.course_unit import CourseUnit, QuestionUnit
@@ -359,9 +360,9 @@ def review_decks(db: Session, user: User, course_id: UUID) -> ReviewDecks:
     get_member_course(db, user, course_id)
     as_of = datetime.now(UTC)
     progress = UserQuestionProgress
-    interval = case(
-        (progress.scheduling_version == SRS_VERSION, progress.interval_minutes),
-        else_=case(
+    interval: ColumnElement[int] = func.coalesce(
+        case((progress.scheduling_version == SRS_VERSION, progress.interval_minutes)),
+        case(
             {stage: int(delay.total_seconds() // 60) for stage, delay in enumerate(DELAYS)},
             value=progress.review_stage,
         ),
