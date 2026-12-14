@@ -160,6 +160,11 @@ missing explanations (warnings). See [API](API.md#course-units-r2) for the optio
 real import: `duplicates` (`REJECT`, `SKIP`, `REPLACE`), `import_as` (`DRAFT`,
 `PENDING_REVIEW`) and `skip_invalid`.
 
+The import screen asks for this report for every chosen file and shows it in Croatian, question by
+question, before anything is saved. It then imports with `duplicates=SKIP`, so questions you
+already have are left out and counted. If the report cannot be fetched, the preview falls back to
+the browser's own check and says that units and existing questions were not compared.
+
 All content is validated before writes. Questions, options and initial history are
 committed together. Duplicate normalized stems within a file are rejected; an active
 stem already owned by the same creator in the course causes 409 and rolls back the entire import. Repeated
