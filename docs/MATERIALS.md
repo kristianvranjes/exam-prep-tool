@@ -109,8 +109,9 @@ Scanned/image-only or encrypted PDFs may fail; this phase does not add OCR.
 PDF visual headings may be plain text in extraction, yielding one logical section.
 The parser runs synchronously in the API worker and is not a sandbox; the size
 limit is not a CPU/memory/time limit for malformed compressed PDFs. Keep this
-local development stack private. Process termination can leave PROCESSING rows
-and a crash between file save and metadata commit can leave an orphan file.
+local development stack private. Process termination can leave UPLOADED or PROCESSING
+rows; the server marks them FAILED when it starts (`app.start`), which is safe while
+one server runs. A crash between file save and metadata commit can leave an orphan file.
 There is still no automatic retry, reprocess endpoint, standalone READY-material
 deletion lifecycle or garbage collector. FAILED uploader-owned cleanup exists via
 `DELETE /materials/{material_id}`; OWNER course deletion removes all course sources.

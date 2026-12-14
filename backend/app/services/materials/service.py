@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
@@ -162,6 +162,21 @@ def process_material(
         db.commit()
     db.refresh(material)
     return material
+
+
+def fail_unfinished(db: Session) -> int:
+    """Mark uploads that never finished as FAILED. Only for when no server is reading one. During a
+    rollout the old server may be; it then still writes its own result over this one."""
+    failed = db.scalars(
+        update(Material)
+        .where(
+            Material.status.in_((MaterialStatus.UPLOADED.value, MaterialStatus.PROCESSING.value))
+        )
+        .values(status=MaterialStatus.FAILED.value)
+        .returning(Material.id)
+    ).all()
+    db.commit()
+    return len(failed)
 
 
 def upload_material(

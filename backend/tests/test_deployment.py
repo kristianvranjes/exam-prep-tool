@@ -191,9 +191,10 @@ def test_start_uses_port_without_reload(monkeypatch):
     from app.start import main
 
     monkeypatch.setenv("PORT", "9123")
-    with patch("os.execv") as execute:
+    with patch("os.execv") as execute, patch("app.start.recover_uploads") as recover:
         main()
     args = execute.call_args.args[1]
+    recover.assert_called_once_with()
     assert args[args.index("--port") + 1] == "9123"
     assert "--reload" not in args and "--no-access-log" in args
 
@@ -212,7 +213,7 @@ def test_start_defaults_to_local_port(monkeypatch):
     from app.start import main
 
     monkeypatch.delenv("PORT", raising=False)
-    with patch("os.execv") as execute:
+    with patch("os.execv") as execute, patch("app.start.recover_uploads"):
         main()
     args = execute.call_args.args[1]
     assert args[args.index("--port") + 1] == "8000"

@@ -31,8 +31,10 @@ from app.schemas.study_plan import (
     Work,
 )
 from app.services.course_dashboard import course_dashboard
+from app.services.course_summaries import next_exams, zagreb_today
 from app.services.courses import get_member_course
 from app.services.exam_estimate import scope_estimate
+from app.services.practice_eligibility import practice_eligible
 
 # How many weeks of the plan are returned; the plan itself always runs to the exam.
 MAX_WEEKS = 12
@@ -148,21 +150,14 @@ def _settings(row: StudyPlan | None) -> PlanSettings:
 
 
 def _scope(db: Session, course_id: UUID, chosen: UUID | None, today: date) -> ExamScope | None:
-    """The chosen cycle when it has a date; otherwise the next dated one (as on Danas)."""
+    """The chosen cycle until its last day has passed; otherwise the next exam (as on Danas)."""
     if chosen is not None:
         scope = db.get(ExamScope, chosen)
         if scope is not None and scope.course_id == course_id and scope.starts_on is not None:
-            return scope
-    return db.scalar(
-        select(ExamScope)
-        .where(
-            ExamScope.course_id == course_id,
-            ExamScope.starts_on.is_not(None),
-            func.coalesce(ExamScope.ends_on, ExamScope.starts_on) >= today,
-        )
-        .order_by(ExamScope.starts_on, ExamScope.name)
-        .limit(1)
-    )
+            if (scope.ends_on or scope.starts_on) >= today:
+                return scope
+    exam = next_exams(db, [course_id], today).get(course_id)
+    return db.get(ExamScope, exam.scope_id) if exam else None
 
 
 def update_settings(
@@ -198,8 +193,7 @@ def study_plan(db: Session, user: User, course_id: UUID) -> StudyPlanResponse:
     settings = _settings(db.get(StudyPlan, (user.id, course_id)))
     if not settings.plan_enabled:
         return _without_plan(settings)
-    now = datetime.now(UTC)
-    today = now.date()
+    today = zagreb_today()
     scope = _scope(db, course_id, settings.exam_scope_id, today)
     if scope is None or scope.starts_on is None:
         return _without_plan(settings)
@@ -235,7 +229,8 @@ def study_plan(db: Session, user: User, course_id: UUID) -> StudyPlanResponse:
         .where(
             UserQuestionProgress.user_id == user.id,
             Question.course_id == course_id,
-            UserQuestionProgress.due_at <= now,
+            practice_eligible(user.id),
+            UserQuestionProgress.due_at <= datetime.now(UTC),
         )
     )
     weeks, today_plan, covered_by, after = build_plan(
@@ -247,7 +242,7 @@ def study_plan(db: Session, user: User, course_id: UUID) -> StudyPlanResponse:
             scope_id=scope.id,
             name=scope.name,
             starts_on=scope.starts_on,
-            days=(scope.starts_on - today).days,
+            days=max(0, (scope.starts_on - today).days),
             estimate=estimate.estimate,
             max_points=estimate.max_points,
         ),
