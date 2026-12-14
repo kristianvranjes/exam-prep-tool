@@ -441,6 +441,12 @@ inspection failures stay local and allow explicit retry; concept-list refresh
 failures preserve the displayed rows. There is no polling or automatic retry.
 The backend remains authoritative for permissions, extraction and review.
 
+## When a page crashes
+
+`app/error.tsx` replaces a crashed page with a Croatian screen: reload, or go to the home page. The
+technical message goes to the browser console only. `app/global-error.tsx` shows the same screen
+when the root layout itself crashes.
+
 ## Theme and tokens
 
 `ThemeProvider` (`components/theme.tsx`) wraps the application through `next-themes`.
