@@ -275,7 +275,11 @@ unit at a time.
 `studio push` does the import through the application's API instead. It needs an
 `[app]` table in `studio.toml` (API address, the frontend origin the API trusts,
 course id, owner email); the password is read from `EXAMPREP_PASSWORD` (or the variable
-named by `password_env`) or typed when asked, and never stored. Per unit it imports only
+named by `password_env`) or typed when asked, and never stored. Where the application signs
+in with Google only, the same variable or prompt takes the value of the `examprep_session`
+cookie from a browser signed in as the owner (F12, Application, Cookies, on the application's
+address); it works for up to four hours and gives full access to the account, so treat it like
+the password. Per unit it imports only
 accepted questions not pushed before, so pushing again after reviewing more questions
 never duplicates the bank. Each unit is linked to the application's course unit named in
 `app_unit` in `course.yaml`, or else to the one active unit with the same title
