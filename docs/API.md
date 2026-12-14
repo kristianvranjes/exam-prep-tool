@@ -239,8 +239,8 @@ question they have already answered in the course (404 otherwise, also for non-m
 returns `{question_id, rating, interval_minutes, due_at, repetitions, lapses,
 scheduling_version}`. Scheduling is `srs-v2`: `AGAIN` makes the card due in 10 minutes, resets
 `repetitions` and adds a lapse; the other ratings multiply the previous gap (at least one day)
-by 1.2, 2.5 or 3.3, up to a year. `due_at` never passes the start (Zagreb time) of the course's
-next exam day while that is still ahead, but `interval_minutes` stays the uncapped gap. A
+by 1.2, 2.5 or 3.3, up to a year; a card no rating has touched starts from the delay of its stage.
+`due_at` never passes the start (Zagreb time) of the course's next exam day while that is still ahead, but `interval_minutes` stays the uncapped gap. A
 rating changes only these schedule fields and appends a `review_rating_events` row; answer
 counts, `review_stage` and `last_result` stay as grading left them. A graded answer on a card
 already on `srs-v2` counts as `GOOD` or `AGAIN` with the same rules; cards no rating has
@@ -254,7 +254,8 @@ attempt, whose questions carry `rating`. Nothing is scheduled by the call: submi
 session reschedules each rated card from its rating alone, instead of from the graded answer, and
 appends the `review_rating_events` row at submission time. A rating on a short answer that is
 still pending is dropped with its result, as no card exists for it. Rating through
-`/review-progress/ratings` after submission still applies on top of the schedule grading left.
+`/review-progress/ratings` after submission still applies on top of the schedule grading left, so the
+app rates only inside the session.
 
 `GET /courses/{course_id}/review-progress/decks` returns `{as_of, mature_after_days, total, decks}`:
 one deck per active unit in unit order with `unit_id`, `title`, `position` and counts of the

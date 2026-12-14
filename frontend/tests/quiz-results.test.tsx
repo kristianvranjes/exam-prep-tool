@@ -384,17 +384,10 @@ it("steps through the answers with Prethodno and Sljedeće, naming the mistakes 
   expect(screen.getByRole("button", { name: "Sljedeće" })).toBeEnabled();
 });
 
-it("offers a rating only for graded questions from the bank in results that can change", () => {
-  const attempt = submitted([{ ...mistake, source_question_id: "bank-1" }, { ...correct, source_question_id: "bank-2" }, short]);
-  const { unmount } = render(<QuizResults attempt={attempt} onUpdate={vi.fn()} onPracticeAgain={vi.fn()} onBackToHistory={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Svi odgovori" }));
-  expect(screen.getAllByRole("group", { name: "Koliko ste dobro znali ovo pitanje?" })).toHaveLength(1);
-  show(2);
-  expect(screen.getAllByRole("group", { name: "Koliko ste dobro znali ovo pitanje?" })).toHaveLength(1);
-  show(3);
-  expect(screen.queryByRole("group", { name: "Koliko ste dobro znali ovo pitanje?" })).not.toBeInTheDocument();
-  unmount();
-  render(<QuizResults attempt={attempt} onPracticeAgain={vi.fn()} onBackToHistory={vi.fn()} />);
+it("offers no rating after the session, as handing it in has already scheduled the questions", () => {
+  const attempt = submitted([{ ...mistake, source_question_id: "bank-1" }]);
+  render(<QuizResults attempt={attempt} onUpdate={vi.fn()} onPracticeAgain={vi.fn()} onBackToHistory={vi.fn()} />);
+  expect(screen.getByRole("article", { name: "Rezultat pitanja 1" })).toBeVisible();
   expect(screen.queryByRole("group", { name: "Koliko ste dobro znali ovo pitanje?" })).not.toBeInTheDocument();
 });
 

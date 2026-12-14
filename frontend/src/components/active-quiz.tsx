@@ -5,12 +5,14 @@ import { ArrowLeft, Flag, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { paperItemMeta, penaltyText, pointsLabel } from "../lib/points";
 import { QUESTIONS, plural } from "../lib/plural";
 import { numberProblem } from "../lib/question-types";
+import type { ReviewRating } from "../lib/api";
 import { practiceApi, type Attempt, type Confidence, type PracticeAnswer, type SelfReview } from "../lib/practice-api";
 import { Alert, Button, SegmentBars } from "./ui";
 import { QuizAnswerEditor } from "./quiz-answer-editor";
 import { ExamTimer } from "./exam-timer";
 import { FavoriteToggle, useFavorites } from "./favorite-toggle";
 import { CheckedFeedback, ConfidencePicker } from "./quiz-feedback";
+import { ReviewRatingRow } from "./review-rating";
 import { QuestionUnits } from "./question-units";
 import { QuizNavigator, type QuizExperience } from "./quiz-navigation";
 import { Sheet } from "./sheet";
@@ -145,6 +147,13 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
   // Saved on its own like a favorite, so it never waits for or blocks an answer save.
   async function selfReview(verdict: SelfReview | null) {
     update(await practiceApi.selfReview(attempt.course_id, attempt.id, question.id, verdict));
+  }
+  // Submission schedules the card from this rating, so handing in has to wait until it is saved.
+  async function rate(rating: ReviewRating | null) {
+    if (pending.current) throw new Error("Another request is running");
+    pending.current = true; setBusy(true);
+    try { update(await practiceApi.rateAnswer(attempt.course_id, attempt.id, question.id, rating)); }
+    finally { pending.current = false; setBusy(false); }
   }
   // At the deadline the server freezes answers, so hand in what was saved.
   function handInAtDeadline() {
@@ -343,6 +352,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
         <QuizAnswerEditor question={question} answer={answer} change={changeAnswer} disabled={busy} feedback={feedback} shortcuts />
         {immediate && !feedback && <ConfidencePicker name={question.id} value={confidence} onChange={setConfidence} disabled={busy} />}
         <div aria-live="polite">{feedback && <CheckedFeedback question={question} feedback={feedback} headingRef={feedbackHeading} onSelfReview={selfReview} />}</div>
+        {feedback && feedback.grading_status !== "PENDING" && question.source_question_id && <ReviewRatingRow key={question.id} value={question.rating ?? null} save={rate} />}
         {/* The bar is a direct child of the form: a sticky element cannot leave its parent, so inside a small wrapper it never reached the bottom of the window. */}
           {!valid && <p id="answer-help" className="-mb-3 text-sm text-muted">{paper ? "Odgovorite ili preskočite i ostavite pitanje prazno." : question.type === "SHORT_ANSWER" || question.type === "NUMERIC" ? "Upišite odgovor za nastavak." : "Odaberite odgovor za nastavak."}</p>}
           <div className="sticky bottom-0 z-20 -mx-1 flex flex-wrap justify-between gap-3 border-t-2 border-line bg-background px-1 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-4 sm:px-4">
