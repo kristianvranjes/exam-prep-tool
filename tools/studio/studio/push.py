@@ -1,9 +1,10 @@
 """`studio push`: import accepted questions into the application through its own API.
 
-Signs in as the course owner (the password is asked for or read from an environment
-variable, and never stored), then per unit imports the accepted questions that have
-not been pushed before, linked to the matching course unit, and with `--approve`
-approves them in batches of 50. That last step works for an owner who is also a
+Signs in as the course owner (with the password or, where the application offers only
+Google sign-in, the session cookie copied from the browser; either is asked for or read
+from an environment variable, and never stored), then per unit imports the accepted
+questions that have not been pushed before, linked to the matching course unit, and with
+`--approve` approves them in batches of 50. That last step works for an owner who is also a
 faculty moderator, the rule the application already has; anyone else gets drafts.
 
 `out/pushed-<course>.json` records every pushed question by a hash of its final
@@ -13,9 +14,11 @@ and never duplicates the bank. The import uses the same `quiz-import-v2` documen
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Literal
 
 import httpx
@@ -30,6 +33,7 @@ from studio.sources import fold
 from studio.store import write_json
 
 APPROVE_BATCH = 50
+SESSION_COOKIE = "examprep_session"
 
 
 class Strict(BaseModel):
@@ -141,10 +145,16 @@ class AppClient:
             raise StudioError(f"{what} failed: {type(exc).__name__}") from None
         return self._check(response, what)
 
-    def login(self, password: str) -> None:
-        self._send(
-            "POST", "/auth/login", "sign-in", json={"email": self.app.email, "password": password}
-        )
+    def login(self, credential: Callable[[bool], str]) -> None:
+        """Sign in with what `credential` returns: the password when the application accepts
+        passwords (it is called with True), otherwise the value of a browser's session cookie."""
+        config = self._send("GET", "/auth/config", "reading the sign-in methods")
+        if config["password_login"]:
+            body = {"email": self.app.email, "password": credential(True)}
+            self._send("POST", "/auth/login", "sign-in", json=body)
+        else:
+            self.client.cookies.set(SESSION_COOKIE, credential(False).strip())
+            self._send("GET", "/auth/me", "sign-in with the session cookie")
 
     def units(self) -> list[dict[str, Any]]:
         found = self._send("GET", f"/courses/{self.app.course_id}/units", "listing course units")
@@ -232,14 +242,16 @@ def create_missing_units(
 
 
 def map_imported(sent: list[Accepted], imported: list[Any]) -> list[PushedQuestion]:
-    """Pair imported questions with what was sent by stem (stems are unique per import)."""
-    normalize = question_module().normalize
-    ids = {
-        normalize(str(q.get("stem", ""))): str(q.get("id")) for q in imported if isinstance(q, dict)
-    }
+    """Pair imported questions with what was sent by the application's own duplicate key, which is
+    unique per import. Stems alone are not: table questions may share one."""
+
+    def key(question: dict[str, Any]) -> str:
+        return str(question_module().stem_key(SimpleNamespace(**{"expr": None} | question)))
+
+    ids = {key(q): str(q["id"]) for q in imported}
     pushed = []
     for question in sent:
-        app_id = ids.get(normalize(str(question.content["stem"])))
+        app_id = ids.get(key(question.content))
         if app_id:
             pushed.append(
                 PushedQuestion(
@@ -253,7 +265,7 @@ def push(
     studio_dir: Path,
     app: App,
     units: list[Unit],
-    password: str,
+    credential: Callable[[bool], str],
     *,
     approve: bool,
     create_units: bool = False,
@@ -270,7 +282,7 @@ def push(
     results = []
     client = AppClient(app, transport)
     try:
-        client.login(password)
+        client.login(credential)
         app_units = client.units()
         created_ids: set[str] = set()
         if create_units:
@@ -293,7 +305,7 @@ def push(
             write_json(ledger_path(studio_dir, app), ledger)
             note = None
             if len(pushed) != len(p.new):
-                note = f"{len(p.new) - len(pushed)} imported questions could not be matched by stem"
+                note = f"{len(p.new) - len(pushed)} imported questions could not be matched"
             if approve and pushed:
                 try:
                     record.approved = client.approve([q.app_id for q in pushed])

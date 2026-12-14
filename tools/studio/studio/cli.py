@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -59,8 +60,8 @@ from studio.ocr import ocr_pages
 from studio.prompts import QUESTIONS_SYSTEM
 from studio.proposal import proposal_header, propose
 from studio.publish import publish
+from studio.push import SESSION_COOKIE, push
 from studio.push import plan as push_plan
-from studio.push import push
 from studio.review import make_server
 from studio.rewrite import rewrite
 from studio.sources import references
@@ -573,13 +574,18 @@ def cmd_publish(args: argparse.Namespace) -> int:
     return 0
 
 
-def password_for(app: App) -> str:
-    password = os.environ.get(app.password_env, "")
-    if password:
-        return password
+def credential_for(app: App, password_login: bool) -> str:
+    """The password, or the session cookie when the application offers only Google sign-in."""
+    if value := os.environ.get(app.password_env, ""):
+        return value
+    what = "the password" if password_login else f"the {SESSION_COOKIE} cookie"
     if not sys.stdin.isatty():
-        raise StudioError(f"set {app.password_env} or run push in a terminal to type the password")
-    return getpass.getpass(f"ExamPrep password for {app.email}: ")
+        raise StudioError(f"set {app.password_env} or run push in a terminal to type {what}")
+    if password_login:
+        return getpass.getpass(f"ExamPrep password for {app.email}: ")
+    print(f"The app signs in with Google only. Open {app.origin} signed in as {app.email}, press")
+    print(f"F12, open Application (Storage in Firefox) > Cookies and copy {SESSION_COOKIE}.")
+    return getpass.getpass(f"{SESSION_COOKIE}: ")
 
 
 def cmd_push(args: argparse.Namespace) -> int:
@@ -605,7 +611,7 @@ def cmd_push(args: argparse.Namespace) -> int:
         studio_dir,
         config.app,
         units,
-        password_for(config.app),
+        partial(credential_for, config.app),
         approve=args.approve,
         create_units=args.create_units,
     )

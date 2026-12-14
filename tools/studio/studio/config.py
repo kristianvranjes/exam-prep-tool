@@ -161,7 +161,7 @@ def app_url(url: str, *, origin: bool) -> str:
 
 
 class App(Strict):
-    """Where `studio push` imports accepted questions. The password is never stored."""
+    """Where `studio push` imports accepted questions. The credential is never stored."""
 
     api_url: str
     # The frontend address the API trusts for writes (its Origin check).
@@ -274,8 +274,9 @@ existing = []
 # [exams]
 # pdfs = ["../ispiti/**/*.pdf"]
 
-# Uncomment for `studio push`. The password is asked for at push time (or read from the
-# environment variable named by password_env) and never stored.
+# Uncomment for `studio push`. The password, or the session cookie where the app signs in with
+# Google only, is asked for at push time (or read from the environment variable named by
+# password_env) and never stored.
 # [app]
 # api_url = "https://api.example.org"
 # origin = "https://examprep.example.org"

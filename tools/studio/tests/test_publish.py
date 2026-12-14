@@ -12,8 +12,8 @@ from studio.appschema import import_error
 from studio.config import App, StudioError
 from studio.course import CourseFile, Unit
 from studio.generate import load_questions, questions_path
-from studio.publish import load_manifest, publish
-from studio.push import PushResult, load_ledger, match_unit, plan, push
+from studio.publish import Accepted, load_manifest, publish
+from studio.push import PushResult, load_ledger, map_imported, match_unit, plan, push
 from studio.review import decide
 
 COURSE_ID = "11111111-2222-3333-4444-555555555555"
@@ -94,9 +94,14 @@ class FakeApp:
     """The ExamPrep API as far as `studio push` uses it."""
 
     def __init__(
-        self, *, moderator: bool = True, units: list[dict[str, Any]] | None = None
+        self,
+        *,
+        moderator: bool = True,
+        units: list[dict[str, Any]] | None = None,
+        google_only: bool = False,
     ) -> None:
         self.moderator = moderator
+        self.google_only = google_only
         self.units = units or [
             {"id": APP_UNIT, "title": "K", "is_archived": False},
             {"id": str(uuid.uuid4()), "title": "Drugo", "is_archived": False},
@@ -108,7 +113,10 @@ class FakeApp:
         path = request.url.path
         if request.method == "POST" and request.headers.get("Origin") != APP.origin:
             return httpx.Response(403, json={"detail": "Trusted Origin required"})
+        if path == "/auth/config":
+            return httpx.Response(200, json={"password_login": not self.google_only})
         if path == "/auth/login":
+            assert not self.google_only
             body = json.loads(request.content)
             if (body["email"], body["password"]) != (APP.email, "tajna"):
                 return httpx.Response(401, json={"detail": "Invalid email or password"})
@@ -116,6 +124,8 @@ class FakeApp:
             return httpx.Response(200, json={}, headers=cookie)
         if request.headers.get("Cookie") != "examprep_session=s1":
             return httpx.Response(401, json={"detail": "Not authenticated"})
+        if path == "/auth/me":
+            return httpx.Response(200, json={})
         if path == f"/courses/{COURSE_ID}/units":
             return httpx.Response(200, json=self.units)
         if path == f"/courses/{COURSE_ID}/questions/import":
@@ -123,7 +133,7 @@ class FakeApp:
             document = json.loads(request.content)
             self.imports.append((request.url.params.get_list("unit_ids"), document))
             created = [
-                {"id": str(uuid.uuid4()), "stem": q["stem"].strip(), "status": "DRAFT"}
+                q | {"id": str(uuid.uuid4()), "stem": q["stem"].strip(), "status": "DRAFT"}
                 for q in document["questions"]
             ]
             return httpx.Response(201, json=created)
@@ -141,7 +151,7 @@ def push_with(
     app: FakeApp, studio_dir: Path, *, approve: bool = False, password: str = "tajna"
 ) -> list[PushResult]:
     transport = httpx.MockTransport(app)
-    return push(studio_dir, APP, [UNIT], password, approve=approve, transport=transport)
+    return push(studio_dir, APP, [UNIT], lambda _: password, approve=approve, transport=transport)
 
 
 def test_push_imports_only_questions_not_pushed_before(studio_dir: Path) -> None:
@@ -184,6 +194,29 @@ def test_a_wrong_password_imports_nothing(studio_dir: Path) -> None:
     with pytest.raises(StudioError, match="sign-in failed: HTTP 401 Invalid email or password"):
         push_with(api, studio_dir, password="kriva")
     assert api.imports == [] and not load_ledger(studio_dir, APP).pushes
+
+
+def test_a_google_only_app_takes_the_browsers_session(studio_dir: Path) -> None:
+    decide(studio_dir, "01", ids(studio_dir)[0], "accept")
+    api = FakeApp(google_only=True)
+    with pytest.raises(StudioError, match="session cookie failed: HTTP 401"):
+        push_with(api, studio_dir, password="istekla")
+    assert api.imports == []
+    [result] = push_with(api, studio_dir, password="s1")
+    assert result.imported == 1
+
+
+def test_table_questions_sharing_a_stem_keep_their_own_app_ids() -> None:
+    def table(number: int, expr: str) -> Accepted:
+        content = {"type": "TABLE", "stem": "Popunite tablicu istine.", "expr": expr, "n": number}
+        return Accepted(str(number), "accept", content, None, None)
+
+    sent = [table(1, "Y = AB"), table(2, "Y = A + B")]
+    imported = [{**q.content, "id": f"app-{q.id}"} for q in reversed(sent)]
+    assert [(q.id, q.app_id) for q in map_imported(sent, imported)] == [
+        ("1", "app-1"),
+        ("2", "app-2"),
+    ]
 
 
 def test_units_are_matched_by_app_unit_or_a_unique_title() -> None:
