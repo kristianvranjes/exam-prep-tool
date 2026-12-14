@@ -4,7 +4,6 @@ from threading import Barrier
 from uuid import UUID, uuid4
 
 import pytest
-import test_questions
 from community_helpers import provision
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, text
@@ -12,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 from test_community_database import community as community
 from test_community_database import contribute
-from test_manual_questions_database import add_concept, body
+from test_manual_questions_database import body
 from test_materials import clients as clients
 from test_practice_database import save_all, start
 from test_question_reports_database import BODY, approved, question_history, register
@@ -20,14 +19,12 @@ from test_question_reports_database import BODY, approved, question_history, reg
 from app.database import SessionLocal, engine
 from app.main import app
 from app.models import User
-from app.models.question import Question, QuestionConcept
+from app.models.question import Question
 from app.models.question_edit_suggestion import QuestionEditSuggestion
 from app.services.questions import service as questions
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")
 PROPOSAL = {"changes": {"difficulty": 3}, "note": "  Please review this difficulty  "}
-ai_questions = test_questions.questions
-retrieval_data = test_questions.retrieval_data
 
 
 def submit(client, path, changes=None):
@@ -170,9 +167,6 @@ def test_sparse_validation_bounds_and_server_fields(community):
             "course_id",
             "created_by_user_id",
             "source",
-            "ai_job_id",
-            "concept_ids",
-            "source_chunks",
             "status",
             "reviewed_at",
             "reviewed_by_user_id",
@@ -248,9 +242,6 @@ def test_answer_proposals_have_no_equality_oracle_and_apply_exactly(community, t
         "type",
         "created_by_user_id",
         "source",
-        "ai_job_id",
-        "concept_ids",
-        "source_chunks",
         "created_at",
     ):
         assert live[field] == before[field]
@@ -345,13 +336,9 @@ def test_reject_isolated_then_new_suggestion_is_allowed(community):
     assert submit(creator, path)["base_version_number"] == row["base_version_number"]
 
 
-def test_apply_provenance_reports_siblings_and_frozen_attempts(community):
+def test_apply_reports_siblings_and_frozen_attempts(community):
     owner, creator, moderator, course, faculty, _ = community
     path = approved(creator, moderator, course)
-    concept = add_concept(course)
-    with SessionLocal() as db:
-        db.add(QuestionConcept(question_id=UUID(path.split("/")[2]), concept_id=UUID(concept)))
-        db.commit()
     attempt = start(owner, course, 1)
     attempt_path = save_all(owner, course, attempt)
     result = owner.post(attempt_path + "/submit").json()
@@ -375,7 +362,6 @@ def test_apply_provenance_reports_siblings_and_frozen_attempts(community):
     applied = decide(moderator, row)
     assert applied.status_code == 200, applied.text
     live = creator.get(path).json()
-    assert live["concept_ids"] == [concept]
     assert live["difficulty"] == 5 and live["correct_boolean"] is False
     assert live["explanation"] == "New explanation"
     assert rows_for(path.split("/")[2], "question_reports") == reports
@@ -392,40 +378,16 @@ def test_apply_provenance_reports_siblings_and_frozen_attempts(community):
     assert owner.get(attempt_path).json() == result
 
 
-def test_sparse_option_text_apply_preserves_populated_ai_provenance(ai_questions):
-    d = ai_questions
-    created = next(row for row in test_questions.generated(d) if row["type"] == "MULTIPLE_CHOICE")
+def test_changing_one_option_text_keeps_the_rest(community):
+    _, creator, moderator, course, _, _ = community
+    created = creator.post(f"/courses/{course}/questions", json=body("MULTIPLE_CHOICE")).json()
     path = f"/questions/{created['id']}"
-    faculty = d.owner.get(f"/courses/{d.course}").json()["faculty_id"]
-    provision(d.outsider, faculty)
-    assert d.owner.post(path + "/submit").status_code == 200
-    assert d.outsider.post(path + "/approve").status_code == 200
-    before = d.owner.get(path).json()
-    assert before["ai_job_id"] and before["concept_ids"] and before["source_chunks"]
-    row = submit(
-        d.member, path, {"changes": {"options": [{"position": 0, "text": "Revised first option"}]}}
-    )
-    assert decide(d.outsider, row).status_code == 200
-    live = d.owner.get(path).json()
-    assert live["options"][0]["text"] == "Revised first option"
-    assert live["options"][1:] == before["options"][1:]
-    assert [option["is_correct"] for option in live["options"]] == [
-        option["is_correct"] for option in before["options"]
-    ]
-    for field in (
-        "id",
-        "course_id",
-        "type",
-        "created_by_user_id",
-        "source",
-        "ai_job_id",
-        "concept_ids",
-        "source_chunks",
-        "created_at",
-    ):
-        assert live[field] == before[field]
-    assert len(d.generator.calls) == 1
-    assert d.owner.get(path + "/versions").json()[-1]["snapshot"] == live
+    assert creator.post(path + "/submit").status_code == 200
+    assert moderator.post(path + "/approve").status_code == 200
+    before = creator.get(path).json()["options"]
+    row = submit(creator, path, {"changes": {"options": [{"position": 0, "text": "Revised"}]}})
+    assert decide(moderator, row).status_code == 200
+    assert creator.get(path).json()["options"] == [before[0] | {"text": "Revised"}, *before[1:]]
 
 
 def test_approval_commit_failure_rolls_back_all_completed_writes(community, monkeypatch):

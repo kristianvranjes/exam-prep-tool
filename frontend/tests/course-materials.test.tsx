@@ -3,9 +3,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { CourseMaterials } from "../src/components/course-materials";
 import { formatFileSize } from "../src/components/material-format";
 import type { Material, MaterialDetail } from "../src/lib/api";
-vi.mock("../src/components/concept-review", () => ({ ConceptReview: ({ materialId }: { materialId: string }) => <section aria-label="Concept review">Concepts for {materialId}</section> }));
 
-const mock = vi.hoisted(() => ({ materials: vi.fn(), material: vi.fn(), uploadMaterial: vi.fn(), deleteMaterial: vi.fn(), materialEmbeddingStatus: vi.fn(), embedMaterial: vi.fn() }));
+const mock = vi.hoisted(() => ({ materials: vi.fn(), material: vi.fn(), uploadMaterial: vi.fn(), deleteMaterial: vi.fn() }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 const material: Material = { id: "m1", course_id: "course-1", uploaded_by_user_id: "user", original_filename: "notes.pdf", media_type: "application/pdf", file_size_bytes: 1400, status: "READY", processing_error: null, created_at: "2026-01-01", updated_at: "2026-01-01" };
 const detail: MaterialDetail = { ...material, sections: [], chunk_count: 2, extracted_markdown: "<script>untrusted</script>\n  keep spacing" };
@@ -26,12 +25,9 @@ function choose(file = pdf()) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "true");
   mock.materials.mockResolvedValue([]);
   mock.uploadMaterial.mockResolvedValue(material);
   mock.material.mockResolvedValue(detail);
-  mock.materialEmbeddingStatus.mockResolvedValue({ material_id: "m1", total_chunks: 2, current_chunks: 0, stale_chunks: 2, is_current: false });
-  mock.embedMaterial.mockResolvedValue({ material_id: "m1", embedded: 2, skipped: 0, signature: "private" });
 });
 
 it("shares the existing list and local upload/removal changes with Overview without extra list requests", async () => {
@@ -56,7 +52,7 @@ it("reports a failed materials load as an error rather than an empty summary", a
   await waitFor(() => expect(onSummaryChange).toHaveBeenLastCalledWith({ materials: [], loading: false, error: true }));
 });
 
-it("uploads a chosen PDF, resets selection and opens safe extracted text with concepts", async () => {
+it("uploads a chosen PDF, resets selection and opens safe extracted text", async () => {
   await ready();
   expect(screen.getByText("Još nema materijala.")).toBeInTheDocument();
   const file = choose();
@@ -80,10 +76,6 @@ it("uploads a chosen PDF, resets selection and opens safe extracted text with co
   expect(text).toHaveClass("whitespace-pre-wrap", "max-h-80", "overflow-auto");
   expect(text).toHaveAttribute("tabindex", "0");
   expect(document.querySelector("script")).toBeNull();
-  expect(screen.getByRole("region", { name: "Concept review" })).toHaveTextContent("m1");
-  expect(await screen.findByText("0 aktualnih · 2 zastarjelih · 2 isječaka ukupno")).toBeInTheDocument();
-  expect(screen.getByText("0 aktualnih · 2 zastarjelih · 2 isječaka ukupno")).not.toBeVisible();
-  expect(mock.embedMaterial).not.toHaveBeenCalled();
 });
 
 it("accepts a dropped PDF while keeping explicit upload and keyboard file input", async () => {
@@ -99,21 +91,6 @@ it("accepts a dropped PDF while keeping explicit upload and keyboard file input"
   fireEvent.click(screen.getByRole("button", { name: "Učitaj PDF" }));
   await within(list()).findByText("notes.pdf");
   expect(mock.uploadMaterial).toHaveBeenCalledWith("course-1", file);
-});
-
-it("prepares a READY material without remounting concept review or reloading details", async () => {
-  mock.materials.mockResolvedValue([material]);
-  mock.materialEmbeddingStatus.mockResolvedValueOnce({ material_id: "m1", total_chunks: 2, current_chunks: 0, stale_chunks: 2, is_current: false })
-    .mockResolvedValueOnce({ material_id: "m1", total_chunks: 2, current_chunks: 2, stale_chunks: 0, is_current: true });
-  await ready();
-  fireEvent.click(screen.getByRole("button", { name: "Prikaži detalje: notes.pdf" }));
-  const concepts = await screen.findByRole("region", { name: "Concept review" });
-  fireEvent.click(screen.getByText("Napredno: priprema izvora za AI"));
-  fireEvent.click(await screen.findByRole("button", { name: "Pripremi semantičke izvore" }));
-  expect(await screen.findByText("Aktualno")).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Concept review" })).toBe(concepts);
-  expect(mock.material).toHaveBeenCalledTimes(1);
-  expect(mock.embedMaterial).toHaveBeenCalledWith("m1");
 });
 
 it.each([
@@ -204,18 +181,7 @@ it("shows loading, retries list failures, and retains rows on refresh failure", 
   expect(mock.materials).toHaveBeenCalledTimes(3);
 });
 
-it("leaves the internal AI's screens out where the AI is off", async () => {
-  vi.stubEnv("NEXT_PUBLIC_AI_ENABLED", "");
-  mock.materials.mockResolvedValue([material]);
-  await ready();
-  fireEvent.click(screen.getByRole("button", { name: "Prikaži detalje: notes.pdf" }));
-  await screen.findByRole("article", { name: "Detalji materijala: notes.pdf" });
-  expect(screen.queryByRole("region", { name: "Concept review" })).not.toBeInTheDocument();
-  expect(screen.queryByText("Napredno: priprema izvora za AI")).not.toBeInTheDocument();
-  expect(mock.materialEmbeddingStatus).not.toHaveBeenCalled();
-});
-
-it.each(["UPLOADED", "PROCESSING", "READY", "FAILED"] as const)("renders readable %s status and detail; concepts only for READY", async status => {
+it.each(["UPLOADED", "PROCESSING", "READY", "FAILED"] as const)("renders readable %s status and detail", async status => {
   mock.materials.mockResolvedValue([{ ...material, status }]);
   mock.material.mockResolvedValue({ ...detail, status });
   await ready();
@@ -223,15 +189,6 @@ it.each(["UPLOADED", "PROCESSING", "READY", "FAILED"] as const)("renders readabl
   expect(within(list()).getByText("1.4 KB")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Prikaži detalje: notes.pdf" }));
   await screen.findByRole("article", { name: "Detalji materijala: notes.pdf" });
-  expect(!!screen.queryByRole("region", { name: "Concept review" })).toBe(status === "READY");
-  if (status === "READY") {
-    expect(screen.getByRole("region", { name: "Semantički izvori" })).not.toBeVisible();
-    fireEvent.click(screen.getByText("Napredno: priprema izvora za AI"));
-    expect(screen.getByRole("region", { name: "Semantički izvori" })).toBeVisible();
-  } else {
-    expect(screen.queryByRole("region", { name: "Semantički izvori" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Napredno: priprema izvora za AI")).not.toBeInTheDocument();
-  }
 });
 
 it("keeps the previous detail and list while a new detail loads or fails, then retries", async () => {

@@ -1,5 +1,5 @@
 import os
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from community_helpers import provision
@@ -9,14 +9,7 @@ from test_materials import clients as clients
 
 from app.database import SessionLocal
 from app.main import app
-from app.models.concept import Concept
-from app.models.question import (
-    Question,
-    QuestionChunk,
-    QuestionConcept,
-    QuestionOption,
-    QuestionVersion,
-)
+from app.models.question import Question, QuestionOption, QuestionVersion
 from app.services.questions import service
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")
@@ -40,29 +33,12 @@ def counts() -> tuple[int, ...]:
     with SessionLocal() as db:
         return tuple(
             db.scalar(select(func.count()).select_from(model)) or 0
-            for model in (Question, QuestionOption, QuestionConcept, QuestionChunk, QuestionVersion)
+            for model in (Question, QuestionOption, QuestionVersion)
         )
 
 
-def add_concept(course_id: str, status: str = "APPROVED") -> str:
-    with SessionLocal() as db:
-        concept = Concept(
-            course_id=UUID(course_id),
-            name=f"Concept {uuid4().hex}",
-            normalized_name=uuid4().hex,
-            status=status,
-            created_by="USER",
-            importance="HIGH",
-        )
-        db.add(concept)
-        db.commit()
-        return str(concept.id)
-
-
-def test_manual_create_membership_privacy_and_submission(clients, monkeypatch):
+def test_manual_create_membership_privacy_and_submission(clients):
     owner, member, outsider, course = clients
-    monkeypatch.setenv("AI_PROVIDER", "disabled")
-    monkeypatch.setenv("EMBEDDING_PROVIDER", "disabled")
     path = f"/courses/{course}/questions"
     with TestClient(app) as anonymous:
         assert anonymous.post(path, json=body()).status_code == 401
@@ -79,8 +55,6 @@ def test_manual_create_membership_privacy_and_submission(clients, monkeypatch):
     assert row["course_id"] == course
     assert row["created_by_user_id"] == member.get("/auth/me").json()["id"]
     assert row["source"] == "USER" and row["status"] == "DRAFT"
-    assert row["ai_job_id"] is None
-    assert row["concept_ids"] == [] and row["source_chunks"] == []
     assert row["options"][0]["is_correct"] is True
     with TestClient(app) as peer:
         assert (
@@ -100,7 +74,7 @@ def test_manual_create_membership_privacy_and_submission(clients, monkeypatch):
     assert member.get(f"/questions/{row['id']}").json() == row
     edited = member.patch(f"/questions/{row['id']}", json={"stem": "A revised manual question?"})
     assert edited.status_code == 200, edited.text
-    assert edited.json()["source"] == "USER" and edited.json()["concept_ids"] == []
+    assert edited.json()["source"] == "USER"
     assert [v["reason"] for v in member.get(f"/questions/{row['id']}/versions").json()] == [
         "CREATED",
         "EDITED",
@@ -120,8 +94,7 @@ def test_manual_create_types_and_version(clients, type_):
     assert response.status_code == 201, response.text
     row = response.json()
     assert row["type"] == type_ and row["status"] == "DRAFT"
-    assert row["source"] == "USER" and row["ai_job_id"] is None
-    assert row["source_chunks"] == [] and row["concept_ids"] == []
+    assert row["source"] == "USER"
     if type_ == "TRUE_FALSE":
         assert row["correct_boolean"] is False and row["options"] == []
     elif type_ == "SHORT_ANSWER":
@@ -133,30 +106,6 @@ def test_manual_create_types_and_version(clients, type_):
     assert versions[0]["version_number"] == 1 and versions[0]["reason"] == "CREATED"
     assert versions[0]["changed_by_user_id"] == row["created_by_user_id"]
     assert versions[0]["snapshot"] == row
-
-
-def test_manual_create_optional_approved_concepts(clients):
-    owner, member, _, course = clients
-    approved = [add_concept(course) for _ in range(5)]
-    draft = add_concept(course, "DRAFT")
-    rejected = add_concept(course, "REJECTED")
-    faculty = owner.get(f"/courses/{course}").json()["faculty_id"]
-    foreign_course = owner.post("/courses", json={"name": "Another", "faculty_id": faculty}).json()[
-        "id"
-    ]
-    foreign = add_concept(foreign_course)
-    path = f"/courses/{course}/questions"
-    for ids in ([approved[0]] * 2, [draft], [rejected], [foreign], [str(uuid4())]):
-        assert member.post(path, json=body() | {"concept_ids": ids}).status_code == 422
-        assert counts() == (0, 0, 0, 0, 0)
-    assert member.post(path, json=body() | {"concept_ids": ["invalid-uuid"]}).status_code == 422
-    too_many = member.post(path, json=body() | {"concept_ids": approved + [str(uuid4())]})
-    assert too_many.status_code == 422
-    assert counts() == (0, 0, 0, 0, 0)
-    created = member.post(path, json=body() | {"concept_ids": approved})
-    assert created.status_code == 201, created.text
-    assert set(created.json()["concept_ids"]) == set(approved)
-    assert created.json()["source_chunks"] == []
 
 
 @pytest.mark.parametrize(
@@ -177,9 +126,7 @@ def test_manual_create_optional_approved_concepts(clients):
         {"created_by_user_id": str(uuid4())},
         {"status": "APPROVED"},
         {"source": "AI"},
-        {"ai_job_id": str(uuid4())},
         {"reviewed_by_user_id": str(uuid4())},
-        {"source_chunks": []},
         {"version_number": 2},
         {"unexpected": "field"},
     ],
@@ -187,7 +134,7 @@ def test_manual_create_optional_approved_concepts(clients):
 def test_manual_create_rejects_invalid_mcq_and_server_fields(clients, change):
     owner, _, _, course = clients
     assert owner.post(f"/courses/{course}/questions", json=body() | change).status_code == 422
-    assert counts() == (0, 0, 0, 0, 0)
+    assert counts() == (0, 0, 0)
 
 
 @pytest.mark.parametrize(
@@ -204,7 +151,7 @@ def test_manual_create_rejects_invalid_mcq_and_server_fields(clients, change):
 def test_manual_create_rejects_invalid_other_types(clients, type_, change):
     owner, _, _, course = clients
     assert owner.post(f"/courses/{course}/questions", json=body(type_) | change).status_code == 422
-    assert counts() == (0, 0, 0, 0, 0)
+    assert counts() == (0, 0, 0)
 
 
 def test_manual_create_duplicate_and_persistence_rollback(clients, monkeypatch):

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.schemas.question import GenerationRequest, OwnerQuestion, QuizImport, content_adapter
+from app.schemas.question import OwnerQuestion, QuizImport, content_adapter
 from app.schemas.quiz import AnswerPayload
 from app.services.grading import NUMERIC_VERSION, PARTIAL_SET_VERSION, grade
 
@@ -31,7 +31,6 @@ def snapshot(content: dict) -> OwnerQuestion:
             "id": "00000000-0000-0000-0000-000000000001",
             "course_id": "00000000-0000-0000-0000-000000000002",
             "created_by_user_id": "00000000-0000-0000-0000-000000000003",
-            "ai_job_id": None,
             "status": "APPROVED",
             "source": "USER",
             "correct_boolean": None,
@@ -149,12 +148,8 @@ def test_multiple_select_grade_needs_the_exact_set_and_scores_half_for_an_incomp
         grade(key, answers.validate_python({"type": "MULTIPLE_SELECT", "option_positions": [5]}))
 
 
-def test_import_versions_and_generation_keep_their_types():
+def test_import_versions_keep_their_types():
     v2 = QuizImport.model_validate({"version": "quiz-import-v2", "questions": [NUMERIC, SELECT]})
     assert [q.type for q in v2.questions] == ["NUMERIC", "MULTIPLE_SELECT"]
     with pytest.raises(ValidationError, match="quiz-import-v2"):
         QuizImport.model_validate({"version": "quiz-import-v1", "questions": [NUMERIC]})
-    with pytest.raises(ValidationError):
-        GenerationRequest.model_validate(
-            {"concept_ids": ["00000000-0000-0000-0000-000000000001"], "question_types": ["NUMERIC"]}
-        )

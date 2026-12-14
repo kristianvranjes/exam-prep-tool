@@ -1,24 +1,17 @@
 import os
 
 import pytest
-from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from migration_helpers import schema_differences
 from sqlalchemy import inspect
 
-from app.database import Base, engine
+from app.database import engine
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")
 
 
 def test_question_migration_parity():
-    tables = {
-        "questions",
-        "question_options",
-        "question_concepts",
-        "question_chunks",
-        "question_versions",
-        "ai_jobs",
-    }
+    tables = {"questions", "question_options", "question_versions", "material_chunks"}
     with engine.connect() as conn:
         context = MigrationContext.configure(
             conn,
@@ -28,7 +21,7 @@ def test_question_migration_parity():
                 )
             },
         )
-        assert compare_metadata(context, Base.metadata) == []
+        assert schema_differences(context) == []
         assert "uq_question_creator_active_stem" in {
             i["name"] for i in inspect(conn).get_indexes("questions")
         }

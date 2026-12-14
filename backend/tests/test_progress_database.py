@@ -62,7 +62,6 @@ def stored():
 def test_progression_counters_reset_and_frozen_repeat(bank):
     _, member, _, course, rows = bank
     source = next(q for q in rows if q["type"] == "TRUE_FALSE")
-    assert source["concept_ids"] == []
     for count, (correct, stage, delay) in enumerate(
         [
             (True, 1, timedelta(days=1)),

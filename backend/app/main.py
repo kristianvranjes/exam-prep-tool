@@ -5,7 +5,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
-from app.api.concepts import router as concepts_router
 from app.api.course_units import router as course_units_router
 from app.api.courses import router as courses_router
 from app.api.dashboard import router as dashboard_router
@@ -24,7 +23,6 @@ from app.api.questions import router as questions_router
 from app.api.quizzes import availability_router, mock_router
 from app.api.quizzes import router as quizzes_router
 from app.api.reports import router as reports_router
-from app.api.retrieval import router as retrieval_router
 from app.api.study_plan import router as study_plan_router
 from app.api.suggestions import router as suggestions_router
 from app.auth_limit import AuthRequestLimit
@@ -69,8 +67,6 @@ app.include_router(exam_papers_router)
 app.include_router(faculties_router)
 app.include_router(moderation_router)
 app.include_router(materials_router)
-app.include_router(concepts_router)
-app.include_router(retrieval_router)
 app.include_router(questions_router)
 app.include_router(reports_router)
 app.include_router(suggestions_router)

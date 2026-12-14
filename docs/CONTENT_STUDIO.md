@@ -101,7 +101,7 @@ faks/<course>/studio/
   terms that may allow training on prompts. Stages are therefore resumable and cached,
   calls are paced, and only material the course staff permits may be sent.
 - Every call records provider, model, prompt version and token counts in the unit's
-  build folder, mirroring the app's `AIJob` audit idea.
+  build folder.
 - Agreement between two models is not proof of correctness. The owner's review stays
   the gate, as for every imported question.
 

@@ -253,9 +253,6 @@ def decide_suggestion(
                 raise HTTPException(
                     409, "Proposed content no longer matches the question structure"
                 )
-            questions.validate_provenance(
-                db, question, questions.owner_view(db, question).concept_ids
-            )
             questions.save_content(db, question, content)
             question.reviewed_by_user_id = user.id
             question.reviewed_at = decision_time

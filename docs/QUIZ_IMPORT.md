@@ -3,13 +3,7 @@
 PDF/study material → external AI using our prompt → `quiz-import-v2` JSON →
 application import → DRAFT → human review → APPROVED.
 
-This is a temporary staging bypass. The internal provider-based AI architecture,
-concept extraction, embeddings and retrieval remain intact for future production-quality
-integration. Import never calls a provider or requires concepts, PDFs or embeddings
-in the application. Set `AI_PROVIDER=disabled` to start locally or in staging without
-AI credentials; internal AI endpoints then return 503. Other hosted security settings
-(HTTPS, secure cookies, trusted Origin, database TLS and persistent storage) still apply.
-To restore internal generation, explicitly select and configure an existing provider.
+The application calls no AI itself; it only validates and imports the JSON.
 
 ## Using the Question Bank
 
@@ -73,12 +67,10 @@ write each backslash twice (`"$\\frac{1}{2}$"`) and line breaks as `\n`. The pro
 asks the external AI for exactly this.
 
 Only the answer fields for the selected type are allowed. There is no free-form
-source/reference field in either version: existing source references identify verified database
-chunks, which an external AI cannot supply. Human-readable page references may appear
-in explanation, but are not verified provenance. Imports use the existing `USER`
-source (user-supplied content, even if externally AI-assisted), no AI job, and empty
-concept/source associations. A CREATED history snapshot records the importing user.
-Internally generated `AI` questions retain mandatory concept/source validation.
+source/reference field in either version. Human-readable page references may appear
+in explanation, but are not verified. Imports use the `USER`
+source (user-supplied content, even if externally AI-assisted). A CREATED history snapshot
+records the importing user.
 
 ## Interactive questions: TABLE, CIRCUIT, WAVEFORM
 

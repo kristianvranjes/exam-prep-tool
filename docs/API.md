@@ -323,58 +323,6 @@ initial metadata persistence. Failed extraction has a fixed safe message and no
 partial sections/chunks. No raw exceptions or executable HTML are rendered.
 See [materials](MATERIALS.md) for defaults and exact processing semantics.
 
-## Concept proposals and AI audit
-
-- `POST /materials/{material_id}/concept-extraction`: MEMBER/OWNER may extract from
-  a READY material. Synchronous HTTP 200 returns the completed job with SUCCEEDED
-  or FAILED status, safe error_message/error_code and per-batch usage. Provider
-  unavailability or invalid output returns a persisted FAILED job, not a fallback.
-  409 indicates non-READY material or an active extraction in that course; 422
-  indicates exceeded chunk/batch bounds. No concepts are partially written.
-- `GET /courses/{course_id}/concepts?material_id={optional_uuid}`: list course or
-  material-linked concepts with description, aliases, importance and review status.
-- `GET /concepts/{concept_id}`: concept metadata and source_chunks containing
-  chunk IDs, material IDs, ordinals and text for inspection.
-- `PATCH /concepts/{concept_id}/status`: OWNER-only body
-  `{"status":"APPROVED"}` or `{"status":"REJECTED"}`. Only DRAFTs can transition;
-  other states return 409 and MEMBER review attempts return 403.
-- `GET /ai/jobs/{job_id}`: job metadata, input chunk IDs and per-batch usage.
-
-Every operation requires the auth cookie (401 otherwise). Non-members receive 404
-for inaccessible concepts/materials/courses/jobs. AI output starts DRAFT. Reruns
-merge normalized-name AI DRAFTs and union provenance; APPROVED/REJECTED/USER concepts
-are untouched. See [AI](AI.md) for configuration, audit fields and review semantics.
-
-Provider selection is deployment configuration, not an API request parameter.
-The same concept endpoints support explicit Ollama or development-only FreeLLMAPI
-selection. FAILED jobs retain available measured usage without rejected output text;
-clients should inspect job status even when extraction returns HTTP 200.
-
-
-## Embeddings and semantic retrieval (Phase 5)
-
-These endpoints require authentication (401) and OWNER or MEMBER course access;
-outsiders and missing resources return 404. MEMBER has the same permissions as
-OWNER here, so there is no separate owner-only 403 operation in this phase.
-
-- `GET /materials/{material_id}/embeddings`: read READY material freshness without
-  running inference. Returns `{material_id, total_chunks, current_chunks,
-  stale_chunks, is_current}`. Current means a stored vector, timestamp, matching
-  provider signature and exact UTF-8 content hash. An empty READY material returns
-  zero counts and `is_current: false`; non-READY returns 409.
-- `POST /materials/{material_id}/embeddings`: explicitly refresh persisted READY chunks.
-  Returns `{material_id, embedded, skipped, signature}`. Non-READY or busy refresh:
-  409. Empty/oversized material or tokenizer/input limit: 422. Model/output/storage
-  failure: safe 503, with the entire refresh rolled back.
-- `POST /courses/{course_id}/retrieval/search`: accepts `{query, top_k: 5}`.
-  Query must be a nonblank string of at most 1000 characters; top_k is an integer
-  from 1 to 20. Returns a list of `{material_id, chunk_id, ordinal, content, distance,
-  similarity}`. Only current vectors for READY materials in that course qualify.
-  No current vectors produces an empty list (with a working embedding provider).
-  Invalid requests return 422; unavailable/invalid model output returns safe 503.
-
-These endpoints do not invoke text generation, reparse PDFs, or construct RAG prompts.
-
 ## Question bank
 
 All routes require a session (401 otherwise). Outsiders/missing resources return
@@ -385,13 +333,12 @@ See [community permissions](COMMUNITY.md) for the creator/moderator action matri
 
 | Method/path | Contract |
 | --- | --- |
-| POST `/courses/{course_id}/questions` | Joined MEMBER/OWNER creates one private USER/DRAFT question; HTTP 201 `OwnerQuestion`. Flat strict body discriminated by `type`, with content fields and optional `concept_ids` (default `[]`, at most five unique APPROVED concepts from this course). Optional `unit_ids` (default `[]`, at most five unique active units of this course). Creator/course/status/source and provenance are server-owned. No AI, embeddings or material source is needed. Question, options/concepts and version 1 `CREATED` are atomic. |
-| POST `/courses/{course_id}/questions/generate` | OWNER, `{concept_ids, question_types, count, retrieval_top_k}`. Unique approved concept IDs (1–5), unique types (1–3), count/top-k (1–10). Returns completed JobDetail, HTTP 200 for SUCCEEDED or FAILED. |
+| POST `/courses/{course_id}/questions` | Joined MEMBER/OWNER creates one private USER/DRAFT question; HTTP 201 `OwnerQuestion`. Flat strict body discriminated by `type`, with content fields and optional `unit_ids` (default `[]`, at most five unique active units of this course). Creator/course/status/source are server-owned. Question, options and version 1 `CREATED` are atomic. |
 | GET `/courses/{course_id}/questions` | `status`, `type`, optional `unit_id` or `unassigned=true` (not both, 422), `limit` (default 20, 1–50), `offset` (default 0, 0–10000). Stable created_at descending then ID. Status filters intersect visible content; no filter reveals another creator's private question. |
 | GET `/questions/{question_id}` | OWNER/review or MEMBER/public representation. |
 | GET `/questions/{question_id}/similar` | Course OWNER or faculty moderator (403 for other members, 404 for strangers and unknown questions). Up to three APPROVED questions of the same course whose stems share most words with this one (23d, before accepting a proposal): `id`, `stem`, `similarity` (Jaccard overlap of lower-cased words without diacritics, one-letter tokens and common stop words; 0..1), highest first; questions sharing no word are left out. Deterministic, no AI. |
 | PATCH `/questions/{question_id}/units` | Course OWNER or faculty moderator (or the creator of a DRAFT/REJECTED question): strict `{unit_ids}` replaces the question's units (at most five unique active units of its course; links it already has to archived units may stay). No version, review or suggestion change. ARCHIVED questions are 409. |
-| PATCH `/questions/{question_id}` | Creator, DRAFT/REJECTED only. Partial stem/explanation/difficulty, options, correct_answer, reference_answer, concept_ids. Full merged content is validated; source chunks/type/status/source are not editable. |
+| PATCH `/questions/{question_id}` | Creator, DRAFT/REJECTED only. Partial stem/explanation/difficulty, options, correct_answer, reference_answer. Full merged content is validated; source chunks/type/status/source are not editable. |
 | POST `/questions/{question_id}/submit` | Creator only: DRAFT → PENDING_REVIEW. |
 | POST `/questions/{question_id}/approve` | Non-creator faculty moderator: PENDING_REVIEW → APPROVED with reviewer/time. A faculty moderator who is also the course OWNER may approve their own question from DRAFT or PENDING_REVIEW. |
 | POST `/questions/{question_id}/reject` | Non-creator faculty moderator: PENDING_REVIEW → REJECTED; `{reason}` must be nonblank, at most 1000 characters. |
@@ -687,7 +634,7 @@ positions), TRUE_FALSE `correct_answer` (strict boolean), SHORT_ANSWER
 `relative_tolerance` and `unit` (the last three nullable to clear them). Option positions
 are zero-based, unique and bounded by the existing option count. Omitted fields are
 merged internally with current content and validated using the existing full content
-schema. Type, option count/order, concepts, provenance, source, creator, status and
+schema. Type, option count/order, source, creator, status and
 timestamps cannot be proposed. Optional note is trimmed, nonblank and at most 1000.
 
 Anonymous requests return 401; nonmembers/hidden questions 404; nonmoderator and
@@ -709,27 +656,19 @@ display `unit` of up to 20 characters; numbers may be sent as JSON numbers or st
 such as `"9,81"`, and responses return them as decimal strings). Public question and
 active-attempt representations include `unit` but never the numeric key or tolerances,
 which appear only in owner/moderator responses, checked feedback and submitted results.
-AI generation still produces only the first three types.
 Stems max 2000 and option texts max 1000 characters; explanation/reference max 2000; optional
 difficulty integer 1–5. MCQ option text must be unique after normalization. Manual
-creation rejects unknown or server-owned fields and accepts zero concepts. Editing
+creation rejects unknown or server-owned fields. Editing
 rejected content returns DRAFT and clears review.
 
 Creator/moderator full responses retain the compatibility tag `visibility: OWNER`, correctness flags, `correct_boolean`,
-reference/explanation, concepts, source_chunks (chunk_id/material_id/ordinal),
-source/ai_job_id and review metadata. MEMBER has `visibility: MEMBER`, id/course_id,
+reference/explanation, source and review metadata. MEMBER has `visibility: MEMBER`, id/course_id,
 type, status APPROVED, stem, difficulty and option position/text **only**. Even
 explanations are omitted to avoid giving away answers. Versions contain the full
-owner snapshot and actor/reason/time. `GET /ai/jobs/{id}` is OWNER-only for question
-jobs; it includes input_concept_ids and existing usage/provenance fields.
+owner snapshot and actor/reason/time.
 
-Invalid content/bounds return 422; invalid lifecycle, duplicates, no current
-embedded sources or an active course AI job return 409. Unavailable embedding
-provider returns safe 503 before generation. Model/output or final persistence
-failures return a persisted FAILED job, with no partial questions. Clients must
-inspect job.status even on HTTP 200. Failed owner persistence returns safe 503.
-No raw provider response, internal URL, key or exception is returned.
-Manual create returns 422 for invalid/foreign/unapproved concepts, safe 409 for a
+Invalid content/bounds return 422; invalid lifecycle and duplicates return 409. Failed
+owner persistence returns safe 503. Manual create returns safe 409 for a
 duplicate active normalized stem, and safe 503 with full rollback on unexpected
 persistence failure. Faculty moderator status alone does not grant creation access.
 See [question design and examples](QUESTIONS.md).

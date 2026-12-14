@@ -3,8 +3,7 @@
 Open a course, then **Open practice quizzes**. Choose how many questions (at least 1, at most
 500 in one request; the questions that exist are the real limit) and one or more types. The
 candidates are APPROVED questions plus the caller's own DRAFT/PENDING_REVIEW questions in this
-course, filtered by requested types. There is no concept requirement, embedding lookup or AI
-call. If the bank has fewer eligible questions than requested, creation returns 409 with the
+course, filtered by requested types. If the bank has fewer eligible questions than requested, creation returns 409 with the
 available count; it creates no partial quiz. How the questions are chosen depends on the mode,
 see [Adaptive quiz selection](#adaptive-quiz-selection-phase-9b): `STANDARD` and `ADAPTIVE` draw at
 random, so repeated starts do not return the same questions.
@@ -77,7 +76,7 @@ treats ungraded answers as wrong. Answer mutations after submission or abandonme
 Quiz creation locks selected Question Bank rows using the same locking convention as
 bank edits/transitions. It copies the existing owner-view content into an independent
 JSONB snapshot, preserving source question UUID and version number, options, answer
-keys, explanation, difficulty, concept IDs and source references. No live source FK
+keys, explanation and difficulty. No live source FK
 can null/delete a snapshot when a source question is removed. Reads and grading use
 only that copy; subsequent edits, rejection, archival or deletion cannot change it.
 The application has no snapshot-update endpoint. Course/user deletion intentionally
@@ -293,8 +292,7 @@ retained for the existing database constraint, not as a queued grading job.
 Provenance is not exposed in API responses. Semantic/manual grading is future work;
 there is no provider, job, regrading endpoint or background work in this flow.
 Repeated submission and reads return persisted results without invoking the grader.
-AI stays disabled/off the critical grading path in staging, including with
-`AI_PROVIDER=disabled` and no credentials or embeddings.
+No AI is involved in grading.
 
 ## Verification and migration
 
@@ -337,9 +335,7 @@ future Phase 9B work; mastery, analytics and AI grading are still out of scope.
 ## Question review progress (Phase 9A)
 
 New resolved submissions maintain private state per user and canonical
-`source_question_id` from each immutable quiz snapshot. Concepts are optional
-metadata: imported USER questions with zero concepts work identically. AI,
-embeddings and semantic grading remain outside the scheduling path.
+`source_question_id` from each immutable quiz snapshot.
 
 The pure `leitner-v1` transition advances CORRECT from stage 0 through stages
 1–5 (capped at 5), with delays of 1, 3, 7, 14 and 30 days respectively.
@@ -380,7 +376,7 @@ does not change oldest-first quiz selection or add mastery, analytics or reminde
 
 ### Staging smoke
 
-Use an approved true/false question (no concepts required). Submit its correct
+Use an approved true/false question. Submit its correct
 answer and open Review progress: stage 1, one resolved/correct review, due one day
 after submission. Repeat in a new attempt to reach stage 2 (+3 days). Submit an
 incorrect answer in a new attempt: stage 0, incorrect counter +1, due +10 minutes.
@@ -449,8 +445,7 @@ atomicity and idempotency. Archived/deleted sources are ineligible for new quizz
 while historical snapshots and results remain frozen and readable.
 
 Select **Standard practice** or **Adaptive review** in the existing launcher.
-Adaptive review requires no concepts, embeddings or AI; imported zero-concept
-questions work identically. No migration, selection-mode persistence, randomized
+No migration, selection-mode persistence, randomized
 selection or scheduling-interval changes are introduced.
 
 Staging smoke: prepare one overdue reviewed question, one never-presented question,

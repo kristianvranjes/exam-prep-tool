@@ -14,16 +14,7 @@ Material reads reuse course membership authorization for both OWNER and MEMBER;
 uploads are limited to the course OWNER and moderators of its faculty.
 The material service orchestrates local storage, MarkItDown PDF extraction and pure
 deterministic section/chunk functions. Processing is synchronous; original sources
-live in private storage and derived content lives in PostgreSQL. No queue or AI
-service is introduced by the material pipeline. See [materials](MATERIALS.md) for boundaries.
-
-Concept extraction reads persisted chunks through a provider-neutral AIProvider and
-Pydantic validation service. Provider HTTP protocols stay in the Ollama, FreeLLMAPI and OpenAI-compatible adapters;
-only the AI router selects an adapter from configuration (`AI_PROVIDER` may also be
-`disabled`).
-Versioned prompts, bounded batches, atomic draft persistence and per-batch usage
-support review without changing ingestion. Ollama is optional for base app startup;
-there is no cloud fallback. See [AI](AI.md) for failure/rerun/concurrency semantics.
+live in private storage and derived content lives in PostgreSQL. There is no queue. See [materials](MATERIALS.md) for boundaries.
 
 Authentication uses Argon2id password hashes and a signed, timed, HttpOnly cookie.
 The cookie is SameSite=Lax and becomes Secure when SESSION_COOKIE_SECURE is enabled.
@@ -34,32 +25,19 @@ readiness check returns 503 without exposing connection details. Compose waits f
 PostgreSQL, applies migrations and waits for backend readiness before frontend start.
 
 Root .env configures local Python and Compose. Next.js uses its own .env.local for
-host development. Only NEXT_PUBLIC_API_URL is public; never expose provider keys or
-SESSION_SECRET through NEXT_PUBLIC variables. Future provider placeholders are unused.
+host development. Only NEXT_PUBLIC_API_URL is public; never expose
+SESSION_SECRET through NEXT_PUBLIC variables.
+
+The application calls no AI service. The built-in one (concept extraction, embeddings,
+semantic search and question generation) was removed in December 2026; questions written with
+AI help arrive as JSON from the [Content Studio](CONTENT_STUDIO.md) or an
+[external tool](QUIZ_IMPORT.md) and go through the same human review.
 
 Development is local-first and requires no cloud accounts. Docker sources are copied
 at build time; native development supports reload. No extra microservices are needed.
 
-Laptop development may explicitly select FreeLLMAPI; home PC development uses
-Ollama/Qwen. FreeLLMAPI is separate development/prototyping infrastructure and may
-route chunk text to external services. Future production/demo deployments must
-explicitly choose a supported provider; FreeLLMAPI is not a production guarantee.
-
-
-Phase 5 uses EmbeddingProvider -> BGEM3Provider for dense embeddings, separately
-from AIProvider -> Ollama/FreeLLMAPI for text generation. Embedding services read
-persisted chunks and validate vectors; RetrievalService uses bound pgvector cosine
-expressions within a course. Only the embedding adapter imports/loads its optional
-model library, lazily and offline. No shared AI framework, vector server, ANN index
-or background worker is introduced. See [retrieval](RETRIEVAL.md).
-
 Question routes delegate to `services/questions/service.py` for reads, validated
-edits, lifecycle and versions, and `generation.py` for orchestration. Generation
-uses approved concepts → existing course-scoped retrieval → bounded context →
-AIProvider → strict Pydantic validation → atomic AI DRAFT questions. Neither
-question module imports provider adapters or duplicates vector SQL. The existing
-active AI-job index protects overlapping operations; inference runs outside the
-short final course lock. Review locks/reloads the individual question. Explicit
+edits, lifecycle and versions. Review locks/reloads the individual question. Explicit
 Full/public schemas prevent answer-key and audit leakage. The legacy OWNER schema
 tag denotes a full view, not a role grant. Creators edit/submit; faculty moderators
 review other creators. See [community boundaries](COMMUNITY.md).

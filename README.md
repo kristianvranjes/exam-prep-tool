@@ -16,28 +16,20 @@ describe the product and its visual system.
 
 See the [roadmap](docs/ROADMAP.md) for what is implemented and what is planned: hosted
 pilot verification, material-based practice, pilot evaluation, and later optional AI
-grading. Milestones have dependencies and completion criteria. Course content is prepared
-offline with the [Content Studio](docs/CONTENT_STUDIO.md) (`tools/studio`).
+grading. The app itself runs no AI. Milestones have dependencies and completion criteria.
+Course content is prepared offline with the [Content Studio](docs/CONTENT_STUDIO.md) (`tools/studio`).
 
 Optional [external AI quiz import](docs/QUIZ_IMPORT.md) accepts versioned JSON as drafts
-for human review. Manual in-app authoring also needs no AI provider or embeddings.
-Set `AI_PROVIDER=disabled` for staging without AI credentials. To enable AI, see
-[docs/AI.md](docs/AI.md).
+for human review.
 
 The frontend is hosted on Vercel and the backend on managed infrastructure with
 PostgreSQL/pgvector. Follow [the staging guide](docs/STAGING.md) for required
-environment variables, HTTPS AI configuration, Secure/SameSite cookies, explicit
-origin/CSRF protection, storage, migrations, smoke tests and recovery (written for
-Railway). To host the backend on Azure Container Apps (paid from the Azure for Students
-credit), see [DEPLOY_CONTAINER_APPS.md](docs/DEPLOY_CONTAINER_APPS.md). A
-complete generation demo needs the optional backend embedding runtime; no models run on
-Vercel.
+environment variables, Secure/SameSite cookies, explicit origin/CSRF protection, storage,
+migrations, smoke tests and recovery (written for Railway). To host the backend on Azure Container Apps (paid from the Azure for Students
+credit), see [DEPLOY_CONTAINER_APPS.md](docs/DEPLOY_CONTAINER_APPS.md).
 
 Stack: Next.js / TypeScript / Tailwind CSS (shadcn/ui-ready), FastAPI / Pydantic /
 SQLAlchemy 2 / Alembic, PostgreSQL 17 with pgvector, Docker Compose and GitHub Actions.
-`AI_PROVIDER` selects `ollama` (the default, no API key), `freellmapi` (a unified gateway
-key), `openai_compatible` (a trusted external HTTPS `/v1` endpoint, see
-[docs/AI.md](docs/AI.md)) or `disabled`.
 
 ## Start with Docker
 
@@ -53,13 +45,6 @@ In PowerShell, `Copy-Item .env.example .env` does the same as `cp`.
 Open http://localhost:3000: register or log in, then create a course.
 Select a course, choose a PDF under Study materials, and click Upload PDF. Open
 the material row to inspect its status, extracted text and section/chunk counts.
-For optional concept extraction, install Ollama and run `ollama pull qwen3:4b`.
-`OLLAMA_MODEL` already defaults to `qwen3:4b` (check that an older `.env` does not set it
-to an empty value), so keep Ollama running and rebuild Compose. Open a READY material and click Extract concepts.
-Only an OWNER can approve/reject DRAFT proposals. The base app works without Ollama.
-For a laptop without local inference, explicitly select `AI_PROVIDER=freellmapi`
-and configure its separately installed gateway and key; see the instructions below.
-See [AI setup and tests](docs/AI.md) for host/container networking and limits.
 API docs: http://localhost:8000/docs.
 
 ```sh
@@ -194,7 +179,6 @@ security limits and exact test instructions.
 - `docs/DATABASE.md`: infrastructure and migrations.
 - `docs/API.md`: authentication, course, question, unit, scope and paper endpoint contracts
   (practice endpoints are in `docs/PRACTICE.md`).
-- `docs/AI.md`: provider architecture, concept review and optional smoke test.
 - [docs/PILOT_METRICS.md](docs/PILOT_METRICS.md): aggregate SQL for the pilot evaluation.
 - [docs/COURSE_UNITS.md](docs/COURSE_UNITS.md): ordered course units (cjeline) and question-unit links.
 - [docs/PAST_EXAMS.md](docs/PAST_EXAMS.md): past exam papers, their items and publishing.
@@ -203,51 +187,10 @@ security limits and exact test instructions.
 - `docs/PRODUCT_VISION.md`: original Croatian product vision, preserved as historical
   planning; its roadmap numbering and tentative stack do not define issue #1 scope.
 
-## Optional FreeLLMAPI development setup
-
-Install and configure [FreeLLMAPI separately](https://github.com/tashfeenahmed/freellmapi/blob/main/docs/install.md).
-Start its OpenAI-compatible gateway on port 3001 and obtain its unified API key.
-Set these values in the untracked root `.env`:
-
-```dotenv
-AI_PROVIDER=freellmapi
-FREELLMAPI_URL=http://localhost:3001/v1
-FREELLMAPI_API_KEY=your-unified-key
-FREELLMAPI_MODEL=auto
-FREELLMAPI_DOCKER_URL=http://host.docker.internal:3001/v1
-```
-
-Restart the native backend, or run `docker compose up --build -d --wait`.
-Compose uses `FREELLMAPI_DOCKER_URL`; the gateway must accept connections from
-Docker's host network. Restrict access to the local machine/container network.
-Open a READY material and select Extract concepts as usual. Do not commit the key.
-The gateway can send chunk text to upstream services; use appropriate development
-materials and review its configured routing and data policies.
-
-Laptop development can use FreeLLMAPI; a home PC can use Ollama/Qwen by explicitly
-setting `AI_PROVIDER=ollama`. Future production/demo deployments must explicitly
-choose a supported provider. There is no application-level fallback between them.
-See [AI details and optional smoke test](docs/AI.md).
-
-## Local embeddings and semantic retrieval
-
-A separate `EmbeddingProvider` produces BGE-M3 dense vectors, independently of the
-`AIProvider` that handles Ollama/FreeLLMAPI text generation. Question draft generation
-reuses retrieval. The base Docker image and CI exclude the optional
-ML stack and model weights; all existing application features start without them.
-Embedding refresh/search requests return a safe 503 until a local embedding model is available;
-the READY material status read works without loading it.
-
-For real CPU embedding, run the backend natively with the optional `embeddings`
-extra and a predownloaded pinned model. See [exact setup, authenticated requests,
-limits and migration commands](docs/RETRIEVAL.md). No paid API or GPU is required.
-The model download and inference are optional manual steps, never part of CI.
-
 ## Question bank and human review
 
 Select a course and **Open question bank**. Any joined member can **Create question** as
-a private USER draft, optionally linked to approved concepts, then edit it and submit it
-for review. A different faculty moderator approves or rejects it with a reason; editing
+a private USER draft, then edit it and submit it for review. A different faculty moderator approves or rejects it with a reason; editing
 rejected content returns it to DRAFT. Approved content accepts moderated edit
 suggestions or archival, and archived content cannot be reopened. AI never approves.
 Members see their own private questions and the answer-free approved questions of
@@ -255,20 +198,6 @@ others. JSON import remains available for bulk contributions. Quiz-taking and
 deterministic grading are described in [practice rules](docs/PRACTICE.md). For the
 lifecycle, API, transactions and limits, see [docs/QUESTIONS.md](docs/QUESTIONS.md) and
 [community moderation](docs/COMMUNITY.md).
-
-OWNER can optionally select 1–5 approved concepts and generate 1–10 experimental AI
-drafts. Each selected concept needs current embedded READY sources: open a READY material
-in the course Materials section, prepare or refresh its semantic sources, then extract
-and approve concepts. Generation needs the AIProvider (see the provider notes above) and
-the optional local embedding setup, so the base Compose image serves the bank but cannot
-generate. Start with 1–3 questions and a small source count; see
-[retrieval details](docs/RETRIEVAL.md). Manual creation and JSON import need neither
-model.
-
-The five `QUESTION_GENERATION_*` settings in `.env.example` bound count, concepts,
-retrieval top-k, context chunks and serialized context characters. Compose forwards
-them; restart or rebuild after changes. Limits can be lowered. Requests that exceed
-them fail explicitly.
 
 For migration rollback verification, set `DATABASE_URL` to a **disposable** PostgreSQL
 database and run from `backend/` with the virtual environment activated:

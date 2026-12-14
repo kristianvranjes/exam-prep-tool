@@ -1,11 +1,11 @@
 "use client";
 
 import { isInteractive } from "../lib/interactive";
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { api, Concept, type CourseUnit, OwnerQuestion, Question, QuestionAction, QuestionCreate, QuestionStatus, QuestionType, QuestionVersion } from "../lib/api";
+import { useEffect, useRef, useState } from "react";
+import { api, type CourseUnit, OwnerQuestion, Question, QuestionAction, QuestionCreate, QuestionStatus, QuestionType, QuestionVersion } from "../lib/api";
 
 import { toEdit } from "../lib/question-draft";
-import { CLASSIC_TYPES, keyText, QUESTION_TYPES, sourceLabels, statusLabels, typeLabels } from "../lib/question-types";
+import { keyText, QUESTION_TYPES, sourceLabels, statusLabels, typeLabels } from "../lib/question-types";
 import { plural, QUESTIONS } from "../lib/plural";
 import { QuestionBadges } from "./question-badges";
 import { QuestionEditor } from "./question-editor";
@@ -23,7 +23,6 @@ const statuses: QuestionStatus[] = ["DRAFT", "PENDING_REVIEW", "APPROVED", "REJE
 const versionReasons: Record<string, string> = { CREATED: "Stvoreno", EDITED: "Uređeno", SUBMITTED: "Poslano na pregled", APPROVED: "Odobreno", REJECTED: "Odbijeno", ARCHIVED: "Arhivirano" };
 const reasonLabel = (value: string) => versionReasons[value] ?? value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 /** A disclosure that is itself one sheet; its content is ruled, never another box. */
-const SHEET_DISCLOSURE = "min-w-0 rounded-card border border-line bg-surface px-card py-3 sm:px-card-lg";
 const UNPUBLISHED: QuestionStatus[] = ["DRAFT", "PENDING_REVIEW", "REJECTED"];
 const DONE: Record<QuestionAction, { status: QuestionStatus; verb: string }> = {
   submit: { status: "PENDING_REVIEW", verb: "Poslano na pregled" }, approve: { status: "APPROVED", verb: "Odobreno" },
@@ -41,8 +40,8 @@ export type QuestionFocus = { id: string; request: number };
 /** The bank's unit filter: "" for every unit, "none" for questions without one, or a unit ID. */
 export type UnitFilter = string;
 
-export function QuestionBank({ courseId, onOpenMaterials, focus, alwaysOpen = false, unitFilter, onUnitFilter }: {
-  courseId: string; onOpenMaterials?: () => void; focus?: QuestionFocus | null;
+export function QuestionBank({ courseId, focus, alwaysOpen = false, unitFilter, onUnitFilter }: {
+  courseId: string; focus?: QuestionFocus | null;
   /** In the course's "Pitanja i materijali" tab the bank is the page itself, so it opens without a toggle. */
   alwaysOpen?: boolean;
   /** Given together, the unit filter belongs to the caller (the tab's topic sidebar) and the bank's own unit select is left out. */
@@ -66,19 +65,18 @@ export function QuestionBank({ courseId, onOpenMaterials, focus, alwaysOpen = fa
       </div>
       {!alwaysOpen && <Button type="button" variant="secondary" aria-expanded={open} onClick={() => { setOpen(!open); setTarget(null); }}>{open ? "Zatvori bazu pitanja" : "Otvori bazu pitanja"}</Button>}
     </div>
-    {open && <BankContents key={courseId} courseId={courseId} onOpenMaterials={onOpenMaterials} focus={target} controlled={controlled} />}
+    {open && <BankContents key={courseId} courseId={courseId} focus={target} controlled={controlled} />}
   </section>;
 }
 
-function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
-  courseId: string; onOpenMaterials?: () => void; focus: QuestionFocus | null;
+function BankContents({ courseId, focus, controlled }: {
+  courseId: string; focus: QuestionFocus | null;
   controlled?: { unit: UnitFilter; setUnit: (unit: UnitFilter) => void };
 }) {
   const [joined, setJoined] = useState(false);
   const [owner, setOwner] = useState(false);
   const [userId, setUserId] = useState("");
   const [moderator, setModerator] = useState(false);
-  const [concepts, setConcepts] = useState<Concept[]>([]);
   // Includes archived units so existing links keep readable names.
   const [units, setUnits] = useState<CourseUnit[]>([]);
   const [ownUnit, setOwnUnit] = useState<UnitFilter>("");
@@ -98,7 +96,6 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [listError, setListError] = useState("");
-  const [notice, setNotice] = useState("");
   // The full-page editor: a new question (null) or one of the user's own; `session` remounts it for each question opened.
   const [editor, setEditor] = useState<{ session: number; question: OwnerQuestion | null } | null>(null);
   const sessions = useRef(0);
@@ -117,8 +114,6 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
     }).catch(() => { if (active) setError("Ovlasti za bazu pitanja nije moguće učitati"); });
     api.membership(courseId).then(async (membership) => {
       if (active) { setJoined(true); setOwner(membership.role === "OWNER"); }
-      try { const available = await api.concepts(courseId); if (active) setConcepts(available); }
-      catch { /* Manual creation, import and review remain available without concepts. */ }
       try { const available = await api.units(courseId, true); if (active) setUnits(available ?? []); }
       catch { /* Questions remain usable without course units. */ }
     }).catch(() => { if (active) setError("Ovlasti za bazu pitanja nije moguće učitati"); });
@@ -177,24 +172,6 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
   // The creator may edit a draft or a rejected question; the server stays authoritative.
   const canEditRow = (q: Question): q is OwnerQuestion => q.visibility === "OWNER" && own(q) && (q.status === "DRAFT" || q.status === "REJECTED");
 
-  async function generate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const conceptIds = data.getAll("concept").map(String);
-    const questionTypes = data.getAll("questionType") as QuestionType[];
-    if (!conceptIds.length || conceptIds.length > 5 || !questionTypes.length) {
-      setError("Odaberite 1–5 odobrenih pojmova i barem jednu vrstu pitanja."); return;
-    }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const job = await api.generateQuestions(courseId, { concept_ids: conceptIds, question_types: questionTypes, count: Number(data.get("count")), retrieval_top_k: Number(data.get("topK")) });
-      if (job.status === "FAILED") setError(job.error_message || "Generiranje pitanja nije uspjelo. Nijedno pitanje nije spremljeno.");
-      else setNotice(`Generiranje ${job.status} · ${job.model}. Generirana pitanja zahtijevaju ljudski pregled.`);
-      setStatus(""); setOffset(0); refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : "Generiranje pitanja nije uspjelo"); }
-    finally { setBusy(false); }
-  }
-
   async function saveUnits(questionId: string, unitIds: string[]) {
     setBusy(true); setError("");
     try { setSelected(await api.setQuestionUnits(questionId, unitIds)); refresh(); }
@@ -240,7 +217,7 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
     finally { setBusy(false); }
   }
 
-  if (editor) return <QuestionEditor key={editor.session} question={editor.question} rows={rows} offset={offset} canEdit={canEditRow} concepts={concepts} units={units}
+  if (editor) return <QuestionEditor key={editor.session} question={editor.question} rows={rows} offset={offset} canEdit={canEditRow} units={units}
     save={saveQuestion} openQuestion={openEditor} startNew={() => openEditor(null)} close={() => setEditor(null)} />;
 
   return <div className="mt-5 min-w-0 space-y-6">
@@ -255,40 +232,6 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
     <QuizImport courseId={courseId} disabled={busy} units={units.filter((u) => !u.is_archived)} onImported={(imported) => {
       setStatus("DRAFT"); setType(""); setUnit(""); setOffset(0); setSelected(imported[0] ?? null); refresh();
     }} />
-
-    {owner && process.env.NEXT_PUBLIC_AI_ENABLED === "true" && <details className={SHEET_DISCLOSURE}>
-      <summary className="text-sm font-medium">Napredno: generiranje pitanja pomoću AI-ja</summary>
-      <div className="mt-3 space-y-4 border-t border-line pt-4">
-      <div>
-        <h4 className="text-lg font-semibold">Generiranje nacrta pitanja (eksperimentalni interni AI)</h4>
-        <p className="mt-1 text-sm text-muted">Neobavezno generiranje iz odobrenih pojmova. Pregledajte svaki nacrt prije dijeljenja.</p>
-        <p className="mt-1 text-sm text-muted">Generiranje zahtijeva odobrene pojmove i aktualne semantičke izvore. {onOpenMaterials ? <button type="button" className="min-h-11 font-medium text-accent underline" onClick={onOpenMaterials}>Otvorite materijal sa statusom Spremno u Materijalima</button> : <a className="font-medium text-accent underline" href="#materials">Otvorite materijal sa statusom Spremno u Materijalima</a>} kako biste prethodno pripremili ili osvježili njegove izvore.</p>
-      </div>
-      <form onSubmit={generate} className="space-y-4">
-        <fieldset disabled={busy || loading} className="space-y-4">
-          <fieldset>
-            <legend className="font-medium">Odobreni pojmovi (odaberite 1–5)</legend>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-              {concepts.filter((c) => c.status === "APPROVED").map((c) => <label key={c.id} className="text-sm"><input type="checkbox" name="concept" value={c.id} />{c.name}</label>)}
-            </div>
-            {!concepts.some((c) => c.status === "APPROVED") && <p className="mt-2 text-sm text-muted">Odobrite pojmove prije generiranja pitanja.</p>}
-          </fieldset>
-          <fieldset>
-            <legend className="font-medium">Vrste pitanja</legend>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-              {CLASSIC_TYPES.map((t) => <label key={t} className="text-sm"><input type="checkbox" name="questionType" value={t} defaultChecked />{typeLabels[t]}</label>)}
-            </div>
-          </fieldset>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium">Broj pitanja<Input className="mt-1" name="count" type="number" min={1} max={10} defaultValue={3} required /></label>
-            <label className="block text-sm font-medium">Izvora po pojmu<Input className="mt-1" name="topK" type="number" min={1} max={10} defaultValue={3} required /></label>
-          </div>
-          <Button type="submit" variant="secondary" disabled={busy}>{busy ? "Rad u tijeku…" : "Generiraj nacrte"}</Button>
-        </fieldset>
-      </form>
-      {notice && <Alert tone="info">{notice}</Alert>}
-      </div>
-    </details>}
 
     {error && <Alert>{error}</Alert>}
 
@@ -379,7 +322,7 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
       <div className="flex flex-wrap items-center gap-2"><QuestionBadges type={selected.type} status={selected.status} />{selected.difficulty && <span className="text-sm text-muted">Težina {selected.difficulty}/5</span>}</div>
       {units.length > 0 && <p className="break-words text-sm [overflow-wrap:anywhere]"><span className="font-medium">Cjeline:</span> {unitNames(selected.unit_ids, units).join(", ") || "Nema"}</p>}
       <ul className="list-inside list-disc space-y-1 text-sm">{selected.options.map((option) => <li key={option.position} className="break-words [overflow-wrap:anywhere]"><RichText text={option.text} />{selected.visibility === "OWNER" && selected.options.find((o) => o.position === option.position)?.is_correct ? " (točno)" : ""}</li>)}</ul>
-      {selected.visibility === "OWNER" && <OwnerReview key={selected.id + ":" + selected.updated_at} question={selected} creator={selected.created_by_user_id === userId} moderator={moderator} owner={owner} concepts={concepts} busy={busy} mutate={mutate} edit={() => openEditor(selected)} />}
+      {selected.visibility === "OWNER" && <OwnerReview key={selected.id + ":" + selected.updated_at} question={selected} creator={selected.created_by_user_id === userId} moderator={moderator} owner={owner} busy={busy} mutate={mutate} edit={() => openEditor(selected)} />}
       {(owner || moderator) && selected.status !== "ARCHIVED" && units.some((u) => !u.is_archived) && <QuestionUnitsEditor key={selected.id + ":" + (selected.unit_ids ?? []).join(",")} question={selected} units={units} busy={busy} save={(ids) => saveUnits(selected.id, ids)} />}
       {joined && selected.status === "APPROVED" && <ReportIssue key={"report:" + selected.id} questionId={selected.id} courseId={courseId}
         units={units.filter(unit => selected.unit_ids?.includes(unit.id)).map(unit => ({ id: unit.id, title: unit.title }))} />}
@@ -407,7 +350,7 @@ function QuestionUnitsEditor({ question, units, busy, save }: { question: Questi
   </section>;
 }
 
-function OwnerReview({ question: q, creator, moderator, owner, concepts, busy, mutate, edit }: { creator: boolean; moderator: boolean; owner: boolean; question: OwnerQuestion; concepts: Concept[]; busy: boolean; mutate: (operation: () => Promise<OwnerQuestion>) => Promise<void>; edit: () => void }) {
+function OwnerReview({ question: q, creator, moderator, owner, busy, mutate, edit }: { creator: boolean; moderator: boolean; owner: boolean; question: OwnerQuestion; busy: boolean; mutate: (operation: () => Promise<OwnerQuestion>) => Promise<void>; edit: () => void }) {
   const [versions, setVersions] = useState<QuestionVersion[]>([]);
   const [versionError, setVersionError] = useState("");
   const [versionBusy, setVersionBusy] = useState(false);
@@ -430,13 +373,6 @@ function OwnerReview({ question: q, creator, moderator, owner, concepts, busy, m
       {q.rejection_reason && <p className="rounded-control border border-danger/30 bg-danger-surface p-3 text-danger">Razlog odbijanja: {q.rejection_reason}</p>}
       {q.reviewed_at && <p className="text-muted">Pregledano {new Date(q.reviewed_at).toLocaleString("hr-HR")}</p>}
     </div>
-
-    <details className="min-w-0 border-t border-line pt-2">
-      <summary className="font-semibold">Detalji izvora</summary>
-      <p className="mt-2 break-words [overflow-wrap:anywhere]">Pojmovi: {q.concept_ids.map((id) => concepts.find((c) => c.id === id)?.name || id).join(", ")}</p>
-      <ul className="mt-2 space-y-1">{q.source_chunks.map((s) => <li key={s.chunk_id} className="break-words [overflow-wrap:anywhere]">Materijal {s.material_id} · isječak {s.ordinal + 1} ({s.chunk_id})</li>)}</ul>
-      <p className="mt-2 break-words [overflow-wrap:anywhere]">Izvor: {sourceLabels[q.source]}{q.ai_job_id && " · Zadatak generiranja " + q.ai_job_id}</p>
-    </details>
 
     <div className="flex flex-wrap gap-2">
       {creator && ["DRAFT", "REJECTED"].includes(q.status) && <Button type="button" variant="secondary" disabled={busy} onClick={edit}>Uredi pitanje</Button>}
@@ -466,9 +402,7 @@ function OwnerReview({ question: q, creator, moderator, owner, concepts, busy, m
             {v.snapshot.type === "TRUE_FALSE" && <p>Odgovor: {v.snapshot.correct_boolean ? "Točno" : "Netočno"}</p>}
             {v.snapshot.type === "NUMERIC" && <p>Odgovor: <RichText text={keyText(v.snapshot) ?? ""} /></p>}
             {v.snapshot.reference_answer && <p>Referentni odgovor: <RichText text={v.snapshot.reference_answer} /></p>}
-            {v.snapshot.concept_ids.length > 0 && <p>Pojmovi: {v.snapshot.concept_ids.map((id) => concepts.find((c) => c.id === id)?.name || id).join(", ")}</p>}
             <p>Izvor: {sourceLabels[v.snapshot.source]}</p>
-            <p>Izvori: {v.snapshot.source_chunks.map((s) => s.chunk_id).join(", ")}</p>
           </div>
         </details>
       </li>)}</ol>}

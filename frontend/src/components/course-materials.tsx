@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Material, type MaterialDetail } from "../lib/api";
-import { ConceptReview } from "./concept-review";
 import { MaterialUpload } from "./material-upload";
-import { MaterialEmbedding } from "./material-embedding";
 import { formatFileSize, materialStatus } from "./material-format";
 import { pluralForm } from "../lib/plural";
 import { Alert, Badge, Button, EmptyState, LoadingState, Surface } from "./ui";
@@ -95,8 +93,6 @@ export function CourseMaterials({ courseId, currentUserId, onSummaryChange }: {
     setLoading(true); setListError(""); setListRevision(value => value + 1);
   }
 
-  // The hosted app runs with AI_PROVIDER=disabled, where these screens can only end in an error.
-  const aiEnabled = process.env.NEXT_PUBLIC_AI_ENABLED === "true";
   return <section className="mt-6 flex min-w-0 flex-col gap-5 border-t border-line pt-6" aria-label="Materijali kolegija">
     <div><h2 className="text-xl font-semibold">Materijali za učenje</h2><p className="mt-2 text-muted">Na jednom mjestu čuvajte PDF-ove kolegija i izdvojeni tekst za učenje. Učitavanje i obrada PDF-a ne stvaraju pitanja za vježbu. Vježba koristi zajednička odobrena pitanja ili Vaše nacrte u bazi pitanja.</p></div>
     <MaterialUpload disabled={loading} busy={uploading} upload={upload} />
@@ -138,8 +134,6 @@ export function CourseMaterials({ courseId, currentUserId, onSummaryChange }: {
         <summary className="rounded-control py-2 font-medium">Izdvojeni tekst</summary>
         <pre role="region" aria-label="Izdvojeni tekst materijala" tabIndex={0} className="mt-3 max-h-80 max-w-full overflow-auto rounded-control bg-subtle p-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{detail.extracted_markdown || "Nema izdvojenog teksta."}</pre>
       </details>
-      {aiEnabled && detail.status === "READY" && detail.id === selected?.id && <MaterialEmbedding materialId={detail.id} />}
-      {aiEnabled && detail.status === "READY" && <ConceptReview key={detail.id} courseId={courseId} materialId={detail.id} />}
     </article>}
   </section>;
 }

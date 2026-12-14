@@ -226,7 +226,6 @@ def test_hosted_mode_enables_throttling_by_default(mode, expected):
         session_cookie_secure=True,
         database_url="postgresql://test:test@db.example.com/test?sslmode=require",
         material_storage_dir=Path.cwd() / "data",
-        ai_provider="disabled",
     )
     app, _ = service(config, lambda: 0.0)
     with TestClient(app) as client:

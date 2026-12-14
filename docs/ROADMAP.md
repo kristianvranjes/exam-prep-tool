@@ -25,7 +25,8 @@ completed verification. R7–R11 and the rest of R3, R6 and R14 are planned.
 **Already implemented in the repository:**
 
 - Authentication, faculty/course discovery, enrollment, and course management.
-- PDF ingestion, stored sections/chunks, optional concept extraction and semantic retrieval.
+- PDF ingestion and stored sections/chunks. (The built-in AI, with concept extraction, semantic
+  retrieval and question generation, was removed in December 2026.)
 - Manual question authoring, JSON draft import, question versions, and human approval.
 - Multiple-choice, true/false, and short-answer practice, plus numeric answers with
   tolerances, multiple-select questions (R4) and matching questions (R8).
@@ -82,7 +83,6 @@ historical; this document is the canonical future roadmap.
 Faculty
 └── Course
     ├── Course units (ordered)            ← R2
-    │   └── Concepts (optional finer tags, existing)
     ├── Exam scopes per academic year     ← R2
     │   (MIDTERM = units 1–5, FINAL = units 6–10, FULL_EXAM = all)
     ├── Materials (kind: lecture, slides, past exam, solutions, other)  ← R3
@@ -251,11 +251,9 @@ cycle (MI, ZI, or full exam term), and see progress per unit, without requiring 
    - Add ordered course units: course, position, title, optional description.
    - Course owners create, rename, reorder, and archive units; archived units stay
      attached to historical data but are hidden from new practice setup.
-   - Questions link to one or more units (many-to-many, like concepts). Authors pick
+   - Questions link to one or more units (many-to-many). Authors pick
      units while drafting; moderators can adjust them during review.
    - Provide bulk unit assignment in the question bank for owners and moderators.
-   - Keep existing concepts as optional finer-grained tags. Do not convert concepts into
-     units automatically; an owner may map them manually.
 
 2. **Exam scopes (ispitni ciklusi)**
    - Add exam scopes per course and academic year (for example `2025/26`): kind
@@ -298,7 +296,7 @@ cycle (MI, ZI, or full exam term), and see progress per unit, without requiring 
 **Completion criteria**
 
 - A course owner can model a real FER course: ordered units plus MI/ZI/full-exam scopes
-  for one academic year, without AI or embeddings.
+  for one academic year.
 - Unit and scope filters return consistent bank lists, availability counts, and sessions.
 - Availability works for banks larger than 50 questions.
 - Unlinked questions remain usable in unfiltered practice.
@@ -581,7 +579,7 @@ evaluated.
 | **R11: Wider rollout and measured scale** | Evaluate AAI@EduHr sign-in, self-service account recovery, operational administration, retention/export/deletion policies, and capacity improvements. The interface is Croatian only (no language switch); English localization is out of scope unless a non-Croatian audience appears. | Recovery, moderation, and content permissions are sustainable. Add workers, storage changes, indexes, or replicas only when measurements show the need. |
 | **R12: Tutor practice** | A feedback mode chosen at session start and stored with the quiz: immediate mode grades one saved answer on request, locks it, and reveals that question's key and explanation (or reference answer); end mode keeps today's behavior. Optional answer confidence. Scheduling still updates once, at submission. | Hidden-answer protection holds for every unchecked question; abandonment still leaves review progress unchanged. Confidence affects scheduling only with FSRS. |
 | **R13: UI foundations** | Written design brief, typography and spacing scale, palette tokens with semantic result colors and dark variants, then the practice, results and course home screens. | Frontend only. Keyboard, contrast, touch targets and reduced motion checked at 375, 768 and 1280 px in light and dark themes. |
-| **R14: Community quality at scale** | Automatic contribution checks (explanation, unit, source, duplicate candidates via existing embeddings), anonymous review by three peers who did well in the unit, trust levels for authors and reviewers, 1–5 quality ratings and comments, item analysis, automatic quarantine on repeated wrong-key reports or negative discrimination, and moderator spot checks. | Moderators keep every final decision for disputed items; thresholds (for example 10 approved questions, under 5 % reports) are calibrated on the pilot. Reputation comes from quality and use, never from submission counts. Any authorization change is its own reviewed issue. |
+| **R14: Community quality at scale** | Automatic contribution checks (explanation, unit, source, duplicate candidates), anonymous review by three peers who did well in the unit, trust levels for authors and reviewers, 1–5 quality ratings and comments, item analysis, automatic quarantine on repeated wrong-key reports or negative discrimination, and moderator spot checks. | Moderators keep every final decision for disputed items; thresholds (for example 10 approved questions, under 5 % reports) are calibrated on the pilot. Reputation comes from quality and use, never from submission counts. Any authorization change is its own reviewed issue. |
 
 **AI grading architecture guardrails**
 

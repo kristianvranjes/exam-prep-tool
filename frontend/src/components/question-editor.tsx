@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import type { Concept, CourseUnit, OwnerQuestion, Question, QuestionCreate, QuestionType } from "../lib/api";
+import type { CourseUnit, OwnerQuestion, Question, QuestionCreate, QuestionType } from "../lib/api";
 import type { ActiveQuestion, PracticeAnswer } from "../lib/practice-api";
 import { draftFromQuestion, draftToBody, emptyDraft, type EditorDraft, MAX_OPTIONS, MAX_PAIRS, parseSpec, withType } from "../lib/question-draft";
 import { isInteractive, publicSpec, type CircuitSpec, type InteractiveSpec, type InteractiveType, type TableSpec, type WaveformSpec } from "../lib/interactive";
@@ -29,7 +29,6 @@ export type QuestionEditorProps = {
   offset: number;
   /** Whether the signed-in user may edit this row. */
   canEdit: (question: Question) => question is OwnerQuestion;
-  concepts: Concept[];
   units: CourseUnit[];
   /** Creates or edits; resolves with the saved question and rejects with the server's message. */
   save: (body: QuestionCreate, question: OwnerQuestion | null) => Promise<OwnerQuestion>;
@@ -43,9 +42,8 @@ export type QuestionEditorProps = {
  * the middle and, on the right, how a student sees the question and the same question as a
  * `quiz-import-v2` item. Saving is explicit. Remount it (`key`) to open another question.
  */
-export function QuestionEditor({ question, rows, offset, canEdit, concepts, units, save, openQuestion, startNew, close }: QuestionEditorProps) {
+export function QuestionEditor({ question, rows, offset, canEdit, units, save, openQuestion, startNew, close }: QuestionEditorProps) {
   const [draft, setDraft] = useState<EditorDraft>(() => question ? draftFromQuestion(question) : emptyDraft());
-  const [conceptIds, setConceptIds] = useState<string[]>(question?.concept_ids ?? []);
   const [unitIds, setUnitIds] = useState<string[]>(question?.unit_ids ?? []);
   const [view, setView] = useState<"preview" | "json">("preview");
   const [formError, setFormError] = useState("");
@@ -58,7 +56,7 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
   const formattingHelp = useId();
 
   // Unsaved changes: whatever differs from what was last loaded or saved.
-  const current = JSON.stringify([draft, conceptIds, unitIds]);
+  const current = JSON.stringify([draft, unitIds]);
   const [baseline, setBaseline] = useState(current);
   const dirty = current !== baseline;
   useUnsavedChanges(dirty);
@@ -69,11 +67,6 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
   const multiple = type === "MULTIPLE_SELECT";
   const patch = (changes: Partial<EditorDraft>) => setDraft((value) => ({ ...value, ...changes }));
 
-  const approved = concepts.filter((concept) => concept.status === "APPROVED");
-  const approvedIds = new Set(approved.map((concept) => concept.id));
-  // Keep associations that are not currently offered, including when concepts fail to load.
-  const retained = question?.concept_ids.filter((id) => !approvedIds.has(id)) ?? [];
-  const chosen = conceptIds.filter((id) => approvedIds.has(id));
   const unitTitle = unitIds.length === 1 ? units.find((unit) => unit.id === unitIds[0])?.title ?? null : null;
   const json = useMemo(() => importJsonText(draft, unitTitle), [draft, unitTitle]);
   const specProblem = isInteractive(type) ? (() => { const spec = parseSpec(draft.spec); return typeof spec === "string" ? spec : null; })() : null;
@@ -83,7 +76,7 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current) return;
-    const result = draftToBody(draft, { conceptIds: [...retained, ...chosen], ...(units.length ? { unitIds } : {}) });
+    const result = draftToBody(draft, units.length ? unitIds : undefined);
     if ("error" in result) { setFormError(result.error); return; }
     setFormError(""); setSaveError(""); setNotice("");
     const submitted = current;
@@ -238,11 +231,6 @@ export function QuestionEditor({ question, rows, offset, canEdit, concepts, unit
             <Input className="mt-1 sm:w-24 tabular-nums" name="difficulty" type="number" min={1} max={5} value={draft.difficulty} onChange={(e) => patch({ difficulty: e.target.value })} />
           </label>
 
-          <fieldset>
-            <legend className="font-medium">Povezani pojmovi (neobavezno, najviše 5)</legend>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">{approved.map((concept) => <label key={concept.id}><input type="checkbox" checked={chosen.includes(concept.id)} disabled={!chosen.includes(concept.id) && retained.length + chosen.length >= 5} onChange={(e) => setConceptIds((ids) => e.target.checked ? [...ids, concept.id] : ids.filter((id) => id !== concept.id))} />{concept.name}</label>)}</div>
-            {approved.length === 0 && <p className="mt-2 text-sm text-muted">Nema dostupnih odobrenih pojmova. Možete spremiti i bez njih.</p>}
-          </fieldset>
           {units.length > 0 && <fieldset>
             <legend className="font-medium">Cjeline kolegija (neobavezno, najviše {MAX_QUESTION_UNITS})</legend>
             <UnitChoices units={units} linked={question?.unit_ids ?? []} chosen={unitIds} setChosen={setUnitIds} />

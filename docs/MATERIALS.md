@@ -53,7 +53,6 @@ boundaries in the latter portion of the target window, falling back to character
 cuts. The next window starts overlap characters before the previous end; trimming
 outer chunk whitespace may reduce visible overlap. No empty chunks are stored.
 Character counts measure Python Unicode characters and are checked by PostgreSQL.
-No embeddings or vector columns are added.
 
 Sections, chunks, extracted Markdown and READY status commit atomically. If parsing
 or derived-row persistence fails, those writes roll back and status becomes FAILED

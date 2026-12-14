@@ -1,164 +1,43 @@
 import json
 import os
-from uuid import UUID, uuid4
+from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
-import test_retrieval
-from community_helpers import create_course, provision, review_question
-from fake_questions import FakeQuestions
-from fastapi.testclient import TestClient
+from community_helpers import provision, review_question
 from sqlalchemy import func, select
+from test_manual_questions_database import body
+from test_materials import clients as clients
 
 from app.database import SessionLocal
-from app.main import app
-from app.models.concept import Concept
-from app.models.question import (
-    Question,
-    QuestionChunk,
-    QuestionConcept,
-    QuestionOption,
-    QuestionVersion,
-)
-from app.services.ai.router import get_ai_provider
+from app.models.question import Question, QuestionOption, QuestionVersion
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")
-retrieval_data = test_retrieval.data
 
 
 @pytest.fixture
-def questions(retrieval_data):
-    d = retrieval_data
-    with SessionLocal() as db:
-        concept = Concept(
-            course_id=UUID(d.course),
-            name="Alpha",
-            normalized_name="alpha",
-            description="Supported concept",
-            status="APPROVED",
-            created_by="USER",
-            importance="HIGH",
-        )
-        db.add(concept)
-        db.commit()
-        d.concept = str(concept.id)
-    assert d.member.post(d.embed).status_code == 200
-    d.generator = FakeQuestions()
-    app.dependency_overrides[get_ai_provider] = lambda: d.generator
-    d.generate = f"/courses/{d.course}/questions/generate"
-    d.bank = f"/courses/{d.course}/questions"
-    d.body = {
-        "concept_ids": [d.concept],
-        "question_types": ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER"],
-        "count": 3,
-        "retrieval_top_k": 2,
-    }
-    try:
-        yield d
-    finally:
-        app.dependency_overrides.pop(get_ai_provider, None)
-
-
-def generated(d):
-    response = d.owner.post(d.generate, json=d.body)
-    assert response.status_code == 200, response.text
-    assert response.json()["status"] == "SUCCEEDED", response.text
-    return d.owner.get(d.bank).json()
-
-
-def test_generation_audit_provenance_and_secure_reads(questions):
-    d = questions
-    rows = generated(d)
-    assert len(rows) == 3
-    assert {r["type"] for r in rows} == set(d.body["question_types"])
-    for row in rows:
-        assert row["status"] == "DRAFT" and row["source"] == "AI"
-        assert row["concept_ids"] == [d.concept]
-        assert row["source_chunks"]
-        assert d.member.get(f"/questions/{row['id']}").status_code == 404
-        assert d.outsider.get(f"/questions/{row['id']}").status_code == 404
-        versions = d.owner.get(f"/questions/{row['id']}/versions").json()
-        assert len(versions) == 1 and versions[0]["reason"] == "CREATED"
-        assert versions[0]["snapshot"] == row
-    job = d.owner.get(f"/ai/jobs/{rows[0]['ai_job_id']}").json()
-    assert job["operation"] == "QUESTION_GENERATION"
-    assert job["input_concept_ids"] == [d.concept]
-    assert job["prompt_version"] == "questions-v1"
-    assert job["usage"][0]["total_tokens"] == 50
-    assert d.member.get(f"/ai/jobs/{job['id']}").status_code == 403
-    assert d.member.get(d.bank + "?status=DRAFT").json() == []
-    assert len(d.generator.calls) == 1
-    system, prompt = d.generator.calls[0]
-    payload = json.loads(prompt)
-    assert len(payload["sources"]) == len({s["ref"] for s in payload["sources"]})
-    assert d.concept not in prompt and d.material not in prompt
-    assert "untrusted" in system
-
-
-@pytest.mark.parametrize(
-    "mode,code",
-    [
-        ("failure", "PROVIDER_FAILURE"),
-        ("invalid", "INVALID_OUTPUT"),
-        ("json", "INVALID_OUTPUT"),
-        ("type", "INVALID_OUTPUT"),
-        ("concept", "INVALID_PROVENANCE"),
-        ("source", "INVALID_PROVENANCE"),
-        ("duplicate", "DUPLICATE_QUESTION"),
-        ("count", "INVALID_COUNT"),
-    ],
-)
-def test_atomic_generation_failures(questions, mode, code):
-    d = questions
-    d.generator.mode = mode
-    response = d.owner.post(d.generate, json=d.body)
-    job = response.json()
-    assert job["status"] == "FAILED", response.text
-    assert job["error_code"] == code
-    assert job["usage"][0]["total_tokens"] == (None if mode == "failure" else 50)
-    assert "secret" not in response.text and "raw" not in response.text
-    with SessionLocal() as db:
-        for model in [Question, QuestionOption, QuestionConcept, QuestionChunk, QuestionVersion]:
-            assert db.scalar(select(func.count()).select_from(model)) == 0
-
-
-def test_generation_permissions_concepts_and_no_sources(questions):
-    d = questions
-    assert d.member.post(d.generate, json=d.body).status_code == 403
-    assert d.outsider.post(d.generate, json=d.body).status_code == 404
-    with TestClient(app) as anon:
-        assert anon.post(d.generate, json=d.body).status_code == 401
-    assert (
-        d.owner.post(d.generate, json=d.body | {"concept_ids": [str(uuid4())]}).status_code == 422
+def questions(clients):
+    owner, member, outsider, course = clients
+    return SimpleNamespace(
+        owner=owner,
+        member=member,
+        outsider=outsider,
+        course=course,
+        bank=f"/courses/{course}/questions",
     )
-    with SessionLocal() as db:
-        concept = db.get(Concept, UUID(d.concept))
-        concept.status = "DRAFT"
-        db.commit()
-    assert d.owner.post(d.generate, json=d.body).status_code == 422
-    with SessionLocal() as db:
-        db.get(Concept, UUID(d.concept)).status = "APPROVED"
-        db.commit()
-    d.provider.signature = "b" * 64
-    assert d.owner.post(d.generate, json=d.body).status_code == 409
-    assert d.generator.calls == []
 
 
-def test_bounds_and_duplicates(questions, monkeypatch):
-    d = questions
-    monkeypatch.setenv("QUESTION_GENERATION_MAX_CONTEXT_CHARS", "1000")
-    monkeypatch.setenv("QUESTION_GENERATION_MAX_CONTEXT_CHUNKS", "1")
-    assert d.owner.post(d.generate, json=d.body).status_code == 422
-    assert d.generator.calls == []
-    monkeypatch.setenv("QUESTION_GENERATION_MAX_CONTEXT_CHUNKS", "12")
-    rows = generated(d)
-    job = d.owner.post(d.generate, json=d.body).json()
-    assert job["error_code"] == "DUPLICATE_QUESTION"
-    assert d.owner.get(d.bank).json() == rows
+def created(d):
+    """One draft of each classic type, by the course owner."""
+    for type_ in ("MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER"):
+        response = d.owner.post(d.bank, json=body(type_))
+        assert response.status_code == 201, response.text
+    return d.owner.get(d.bank).json()
 
 
 def test_full_lifecycle_versions_and_member_redaction(questions):
     d = questions
-    rows = generated(d)
+    rows = created(d)
     for row in rows:
         path = f"/questions/{row['id']}"
         assert review_question(d.owner, path + "/approve").status_code == 409
@@ -179,7 +58,6 @@ def test_full_lifecycle_versions_and_member_redaction(questions):
         edited = d.owner.patch(path, json={"stem": row["stem"] + " Revised"}).json()
         assert edited["status"] == "DRAFT" and edited["reviewed_at"] is None
         assert edited["rejection_reason"] is None and edited["reviewed_by_user_id"] is None
-        assert edited["source_chunks"] == row["source_chunks"]
         d.owner.post(path + "/submit")
         approved = review_question(d.owner, path + "/approve").json()
         assert approved["status"] == "APPROVED" and approved["reviewed_at"]
@@ -190,7 +68,6 @@ def test_full_lifecycle_versions_and_member_redaction(questions):
             "correct_boolean",
             "reference_answer",
             "explanation",
-            "ai_job_id",
             "reviewed_at",
             "rejection_reason",
         ]:
@@ -227,27 +104,11 @@ def test_full_lifecycle_versions_and_member_redaction(questions):
     assert len(d.owner.get(d.bank + "?status=ARCHIVED&limit=2").json()) == 2
 
 
-def test_persistence_and_transition_rollback(questions, monkeypatch):
-    from app.services.questions import generation, service
+def test_transition_rollback(questions, monkeypatch):
+    from app.services.questions import service
 
     d = questions
-    original = generation.add_version
-    calls = []
-
-    def fail(db, question, user, reason):
-        calls.append(question.id)
-        original(db, question, user, reason)
-        if len(calls) == 2:
-            raise RuntimeError("private database failure")
-
-    monkeypatch.setattr(generation, "add_version", fail)
-    assert d.owner.post(d.generate, json=d.body).json()["status"] == "FAILED"
-    assert d.owner.get(d.bank).json() == []
-    with SessionLocal() as db:
-        for model in [Question, QuestionOption, QuestionConcept, QuestionChunk, QuestionVersion]:
-            assert db.scalar(select(func.count()).select_from(model)) == 0
-    monkeypatch.setattr(generation, "add_version", original)
-    row = generated(d)[0]
+    row = created(d)[0]
 
     def fail_version(*args):
         raise RuntimeError("secret")
@@ -261,7 +122,7 @@ def test_persistence_and_transition_rollback(questions, monkeypatch):
 @pytest.mark.parametrize("status", ["DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "ARCHIVED"])
 def test_complete_transition_matrix(questions, status):
     d = questions
-    row = generated(d)[0]
+    row = created(d)[0]
     path = f"/questions/{row['id']}"
     allowed = {
         ("DRAFT", "submit"),
@@ -304,7 +165,7 @@ def test_concurrent_review_reloads_stale_question(questions):
     from app.services.questions.service import transition
 
     d = questions
-    row = generated(d)[0]
+    row = created(d)[0]
     path = f"/questions/{row['id']}"
     d.owner.post(path + "/submit")
     faculty = d.owner.get(f"/courses/{d.course}").json()["faculty_id"]
@@ -334,117 +195,14 @@ def test_concurrent_review_reloads_stale_question(questions):
     assert d.owner.get(path).json()["status"] == "APPROVED"
 
 
-def test_active_generation_conflict_and_changed_source(questions, monkeypatch):
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-
-    from app.models.material_chunk import MaterialChunk
-
+def test_edits_validate_whole_content(questions):
     d = questions
-    entered, release = Event(), Event()
-    original = d.generator.generate_structured
-
-    def paused(*args):
-        entered.set()
-        assert release.wait(15)
-        return original(*args)
-
-    monkeypatch.setattr(d.generator, "generate_structured", paused)
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(d.owner.post, d.generate, json=d.body)
-        try:
-            assert entered.wait(10)
-            assert d.owner.post(d.generate, json=d.body).status_code == 409
-            assert d.member.post(f"/materials/{d.material}/concept-extraction").status_code == 409
-            with SessionLocal() as db:
-                for chunk in db.scalars(select(MaterialChunk)):
-                    chunk.content = "changed"
-                    chunk.char_count = len(chunk.content)
-                db.commit()
-        finally:
-            release.set()
-        job = future.result(timeout=15).json()
-    assert job["error_code"] == "STALE_SOURCES"
-    assert len(d.generator.calls) == 1
-    assert d.owner.get(d.bank).json() == []
-
-
-def test_foreign_provenance_and_deterministic_dedup(questions, monkeypatch):
-    from app.models.material_chunk import MaterialChunk
-    from app.schemas.retrieval import SearchHit
-    from app.services import retrieval
-
-    d = questions
-    foreign = create_course(
-        d.outsider,
-        json={"name": "Private", "faculty_id": d.outsider.get("/faculties").json()[0]["id"]},
-    ).json()["id"]
-    with SessionLocal() as db:
-        concept = Concept(
-            course_id=UUID(foreign),
-            name="Private",
-            normalized_name="private",
-            status="APPROVED",
-            created_by="USER",
-            importance="HIGH",
-        )
-        db.add(concept)
-        db.commit()
-        foreign_concept = str(concept.id)
-    assert (
-        d.owner.post(d.generate, json=d.body | {"concept_ids": [foreign_concept]}).status_code
-        == 422
-    )
-    foreign_material = test_retrieval.add_material(
-        foreign, d.outsider.get("/auth/me").json()["id"], ["Private text"]
-    )
-    with SessionLocal() as db:
-        chunk = db.scalar(
-            select(MaterialChunk).where(MaterialChunk.material_id == UUID(foreign_material))
-        )
-        foreign_hit = SearchHit(
-            chunk_id=chunk.id,
-            material_id=chunk.material_id,
-            ordinal=0,
-            content=chunk.content,
-            distance=0,
-            similarity=1,
-        )
-    original = retrieval.search
-    monkeypatch.setattr(retrieval, "search", lambda *args: [foreign_hit])
-    assert d.owner.post(d.generate, json=d.body).status_code == 409
-    assert d.generator.calls == []
-    monkeypatch.setattr(retrieval, "search", original)
-    with SessionLocal() as db:
-        second = Concept(
-            course_id=UUID(d.course),
-            name="Alpha too",
-            normalized_name="alpha too",
-            status="APPROVED",
-            created_by="USER",
-            importance="HIGH",
-        )
-        db.add(second)
-        db.commit()
-        d.body["concept_ids"].append(str(second.id))
-    generated(d)
-    prompt = d.generator.calls[0][1]
-    assert len(json.loads(prompt)["sources"]) == 2
-    d.body["concept_ids"].reverse()
-    assert d.owner.post(d.generate, json=d.body).json()["error_code"] == "DUPLICATE_QUESTION"
-    assert d.generator.calls[1][1] == prompt
-
-
-def test_edits_validate_whole_content_and_protect_provenance(questions):
-    d = questions
-    rows = generated(d)
+    rows = created(d)
     row = next(r for r in rows if r["type"] == "MULTIPLE_CHOICE")
     path = f"/questions/{row['id']}"
     for patch in [
         {"options": [{"text": "only", "is_correct": True}]},
         {"correct_answer": True},
-        {"concept_ids": [str(uuid4())]},
-        {"source_chunks": []},
         {"status": "APPROVED"},
         {"stem": None},
     ]:
@@ -458,11 +216,9 @@ def test_edits_validate_whole_content_and_protect_provenance(questions):
         "options": [{"text": "First", "is_correct": False}, {"text": "Second", "is_correct": True}],
         "difficulty": 5,
         "explanation": "Reviewed explanation",
-        "concept_ids": [d.concept],
     }
     edited = d.owner.patch(path, json=patch).json()
     assert edited["options"][1]["is_correct"] and edited["difficulty"] == 5
-    assert edited["source_chunks"] == row["source_chunks"]
     for item in rows:
         p = f"/questions/{item['id']}"
         d.owner.post(p + "/submit")
@@ -476,81 +232,8 @@ def test_edits_validate_whole_content_and_protect_provenance(questions):
     }
     for item in rows:
         review_question(d.owner, f"/questions/{item['id']}/archive")
-    assert d.owner.post(d.generate, json=d.body).json()["status"] == "SUCCEEDED"
-
-
-@pytest.mark.parametrize("change", ["concept_status", "concept_text", "material_status"])
-def test_generation_rechecks_state_after_inference(questions, monkeypatch, change):
-    from app.models.material import Material
-
-    d = questions
-    original = d.generator.generate_structured
-
-    def changed(*args):
-        result = original(*args)
-        with SessionLocal() as db:
-            if change == "material_status":
-                db.get(Material, UUID(d.material)).status = "FAILED"
-            else:
-                concept = db.get(Concept, UUID(d.concept))
-                if change == "concept_status":
-                    concept.status = "REJECTED"
-                else:
-                    concept.description = "A different meaning"
-            db.commit()
-        return result
-
-    monkeypatch.setattr(d.generator, "generate_structured", changed)
-    job = d.owner.post(d.generate, json=d.body).json()
-    assert job["status"] == "FAILED" and job["usage"][0]["total_tokens"] == 50
-    assert d.owner.get(d.bank).json() == []
-
-
-def test_request_and_character_bounds(questions, monkeypatch):
-    d = questions
-    for patch in [
-        {"concept_ids": [d.concept] * 2},
-        {"question_types": ["TRUE_FALSE"] * 2},
-        {"count": 11},
-        {"count": True},
-        {"retrieval_top_k": 11},
-        {"status": "APPROVED"},
-    ]:
-        assert d.owner.post(d.generate, json=d.body | patch).status_code == 422
-    monkeypatch.setenv("QUESTION_GENERATION_MAX_COUNT", "2")
-    assert d.owner.post(d.generate, json=d.body).status_code == 422
-    monkeypatch.setenv("QUESTION_GENERATION_MAX_COUNT", "10")
-    monkeypatch.setenv("QUESTION_GENERATION_MAX_CONTEXT_CHARS", "1000")
-    with SessionLocal() as db:
-        db.get(Concept, UUID(d.concept)).description = "Long concept " * 150
-        db.commit()
-    assert d.owner.post(d.generate, json=d.body).status_code == 422
-    assert d.generator.calls == []
-
-
-def test_unrequested_valid_type_and_nullable_usage(questions, monkeypatch):
-    from dataclasses import replace
-
-    d = questions
-    original = d.generator.generate_structured
-
-    def wrong_type(*args):
-        result = original(*args)
-        content = json.loads(result.content)
-        content["questions"][0]["type"] = "SHORT_ANSWER"
-        content["questions"][0].pop("correct_answer")
-        content["questions"][0]["reference_answer"] = "Answer"
-        return replace(
-            result, content=json.dumps(content), prompt_tokens=None, completion_tokens=None
-        )
-
-    monkeypatch.setattr(d.generator, "generate_structured", wrong_type)
-    job = d.owner.post(
-        d.generate, json=d.body | {"count": 1, "question_types": ["TRUE_FALSE"]}
-    ).json()
-    assert job["error_code"] == "INVALID_TYPE"
-    assert job["usage"][0]["total_tokens"] is None
-    assert d.owner.get(d.bank).json() == []
+    # Archived questions free their text for new ones.
+    assert len(created(d)) == 6
 
 
 def test_database_constraints_and_cascades(questions):
@@ -558,7 +241,7 @@ def test_database_constraints_and_cascades(questions):
     from sqlalchemy.exc import IntegrityError
 
     d = questions
-    rows = generated(d)
+    rows = created(d)
     row = next(r for r in rows if r["type"] == "MULTIPLE_CHOICE")
     qid, user = UUID(row["id"]), UUID(row["created_by_user_id"])
     invalid = [
@@ -573,11 +256,6 @@ def test_database_constraints_and_cascades(questions):
         update(Question).where(Question.id == qid).values(type="TRUE_FALSE"),
         insert(QuestionOption).values(question_id=qid, position=-1, text="a", is_correct=False),
         insert(QuestionOption).values(question_id=qid, position=0, text="a", is_correct=False),
-        insert(QuestionConcept).values(question_id=qid, concept_id=UUID(d.concept)),
-        insert(QuestionChunk).values(
-            question_id=qid, chunk_id=UUID(row["source_chunks"][0]["chunk_id"])
-        ),
-        insert(QuestionChunk).values(question_id=qid, chunk_id=uuid4()),
         insert(QuestionVersion).values(
             question_id=qid,
             version_number=1,
@@ -607,7 +285,7 @@ def test_database_constraints_and_cascades(questions):
     with SessionLocal() as db:
         db.execute(delete(Question).where(Question.id == qid))
         db.commit()
-        for model in [QuestionOption, QuestionConcept, QuestionChunk, QuestionVersion]:
+        for model in [QuestionOption, QuestionVersion]:
             assert (
                 db.scalar(select(func.count()).select_from(model).where(model.question_id == qid))
                 == 0
@@ -624,13 +302,13 @@ def test_database_concurrent_duplicate_guard(questions):
     from app.database import engine
 
     d = questions
-    row = generated(d)[0]
+    row = created(d)[0]
     values = dict(
         course_id=UUID(d.course),
         created_by_user_id=UUID(row["created_by_user_id"]),
         type="TRUE_FALSE",
         correct_boolean=True,
-        source="AI",
+        source="USER",
         status="DRAFT",
         stem="Concurrent stem",
         normalized_stem="concurrent stem",

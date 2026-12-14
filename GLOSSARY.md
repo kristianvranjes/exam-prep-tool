@@ -97,12 +97,8 @@ A batch of prepared questions from outside the app (for example from the Content
 _Avoid_: Quiz import, quiz JSON, imported quiz
 
 **Material**:
-A PDF a Course manager uploads for a Course, which questions and Concepts can cite as their source.
+A PDF a Course manager uploads for a Course, read and kept as text for the Course.
 _Avoid_: Source file, document
-
-**Concept**:
-A named topic extracted from a Course's Materials and approved before it is used to ground generated questions. Not a Unit.
-_Avoid_: Keyword, tag
 
 **Lesson**:
 The short teaching text written for one Unit: key ideas, definitions, a worked example and common traps. It is not another word for a Unit.

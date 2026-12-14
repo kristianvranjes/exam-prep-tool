@@ -355,8 +355,7 @@ components. Only their colours changed: they now come from the palette tokens ab
   and archived are neutral, awaiting faculty review is pending, approved is success,
   rejected is danger. A past exam's published state is success and draft neutral.
   Question type and origin always go through `typeLabels` / `sourceLabels`; raw enum values
-  (`TRUE_FALSE`, `USER`) and IDs never reach the screen. Where only concept or chunk IDs are
-  available, say how many there are instead.
+  (`TRUE_FALSE`, `USER`) and IDs never reach the screen.
 - **Alert** confirmations such as "Podaci o kolegiju spremljeni." use `tone="info"` (or
   `success` for a moderation decision), not a hand-made tinted paragraph.
 - **Destructive actions** sit apart from the forward action, on the other edge of the row,
@@ -414,7 +413,7 @@ components. Only their colours changed: they now come from the palette tokens ab
 - **Practice setup** (`practice-setup.tsx`) asks what to practice, then how. A choice with
   nothing to select is left out, not shown faded, unless it is already selected and has to
   explain itself.
-- **Question bank** keeps one level of cards. Create, Import, AI generation, Browse and the
+- **Question bank** keeps one level of cards. Create, Import, Browse and the
   selected question are sibling cards; inside them, rows are separated by rules (`divide-y`,
   `border-t border-line`), never boxes inside the card.
 - **Tab titles**: most specific first, then the course, then the product ("Vježba · Formalni
@@ -433,10 +432,6 @@ components. Only their colours changed: they now come from the palette tokens ab
 
 - Results open with three bare counts. Lead with "n od N točno", the weakest unit and a
   "vježbaj pogreške" action (results redesign 2d/2e).
-- Concept review (`concept-review.tsx`) shows concept status as a lowercase neutral badge;
-  it should share the status tones above.
-- The question bank's owner-only "Source details" and version history still list material and
-  chunk IDs; they need material names from the API.
 - A moderation card shows the course ID when the faculty course list fails to load.
 - Moderation and faculty screens are still in English; they are converted with their own PR.
 

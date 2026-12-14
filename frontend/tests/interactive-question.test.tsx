@@ -105,11 +105,11 @@ it("reads answers and keys back as text", () => {
 
 it("edits the spec as JSON and sends it under the type's own field", () => {
   const draft = { ...emptyDraft("TABLE"), stem: "Popunite tablicu." };
-  const result = draftToBody(draft, { conceptIds: [] });
+  const result = draftToBody(draft);
   expect("body" in result && result.body.type === "TABLE" && result.body.table.columns).toEqual(["A", "B", "Y"]);
   if ("body" in result) expect(toEdit(result.body).table).toEqual(specTemplates.TABLE);
   expect(toImportJson(draft).table).toEqual(specTemplates.TABLE);
-  expect(draftToBody({ ...draft, spec: "{ nije json" }, { conceptIds: [] })).toEqual({ error: expect.stringMatching(/^Specifikacija nije ispravan JSON/) });
+  expect(draftToBody({ ...draft, spec: "{ nije json" })).toEqual({ error: expect.stringMatching(/^Specifikacija nije ispravan JSON/) });
 });
 
 it("previews import rows of the new types and flags a missing spec", () => {
