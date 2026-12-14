@@ -574,6 +574,15 @@ reads, submission and abandonment still work.
 Submitted paper sessions add `score` and each question's `earned_points`; blank
 questions have `grading_status: "UNANSWERED"`. See [past exams](PAST_EXAMS.md#taking-a-paper).
 
+### Course statistics
+
+`GET /courses/{course_id}/statistics`, for the same managers and with the same errors as the item analysis below,
+returns `{min_students, students, active_students, answers, percent, weeks, topics}` for the last eight weeks. Only
+students count (role `MEMBER`), not owners, and only submitted sessions. `weeks` holds `{week, sessions}` per Monday in
+Zagreb time, oldest first. `topics` holds `{unit_id, title, approved_questions, answers, percent}` per active unit,
+weakest first; a question linked to two units counts in both. `percent` is null while fewer than `min_students` (5)
+students answered, and `active_students` is null for one to four, so no figure points at one student.
+
 ### Item analysis (R14)
 
 Managers only: the course owner and the faculty's moderators (no enrollment needed).

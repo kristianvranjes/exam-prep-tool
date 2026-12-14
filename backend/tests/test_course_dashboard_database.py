@@ -2,11 +2,13 @@ import os
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 from test_exam_scopes_database import unit
 from test_materials import clients as clients
 from test_practice_database import bank as bank
 from test_practice_database import start
 
+from app.main import app
 from app.services.course_dashboard import week_start
 from app.services.course_summaries import zagreb_today
 
@@ -148,3 +150,62 @@ def test_each_unit_counts_the_distinct_questions_answered_in_it(bank):
     }
     # Answering the same question twice still counts it once.
     assert after == {"Logika": 1, "Skupovi": 0}
+
+
+def statistics(client, course):
+    response = client.get(f"/courses/{course}/statistics")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_statistics_hide_small_groups_and_leave_the_owner_out(bank):
+    owner, member, stranger, course, rows = bank
+    hard, empty = unit(owner, course, "Logika"), unit(owner, course, "Skupovi")
+    link(owner, true_false(rows)["id"], hard)
+    assert member.get(f"/courses/{course}/statistics").status_code == 403
+    assert stranger.get(f"/courses/{course}/statistics").status_code == 404
+    start_data = statistics(owner, course)
+    assert (start_data["students"], start_data["active_students"], start_data["percent"]) == (
+        1,
+        0,
+        None,
+    )
+
+    # The owner's own try-out is not a student's result.
+    submit_true_false(owner, course)
+    submit_true_false(member, course, value=False)
+    data = statistics(owner, course)
+    assert (data["active_students"], data["answers"], data["percent"]) == (None, 1, None)
+    assert data["weeks"][-1] == {"week": this_monday().isoformat(), "sessions": 1}
+    assert len(data["weeks"]) == 8 and sum(week["sessions"] for week in data["weeks"]) == 1
+
+    for number in range(4):
+        with TestClient(app) as student:
+            account = {"email": f"s{number}@example.com", "password": "correct horse"}
+            assert (
+                student.post("/auth/register", json=account | {"display_name": "S"}).status_code
+                == 201
+            )
+            assert student.post(f"/courses/{course}/join").status_code == 200
+            submit_true_false(student, course, value=number == 0)
+            if number == 2:
+                assert statistics(owner, course)["percent"] is None
+    data = statistics(owner, course)
+    assert (data["students"], data["active_students"], data["answers"]) == (5, 5, 5)
+    assert data["percent"] in (20, 80)
+    assert data["topics"] == [
+        {
+            "unit_id": hard,
+            "title": "Logika",
+            "approved_questions": 1,
+            "answers": 5,
+            "percent": data["percent"],
+        },
+        {
+            "unit_id": empty,
+            "title": "Skupovi",
+            "approved_questions": 0,
+            "answers": 0,
+            "percent": None,
+        },
+    ]

@@ -13,6 +13,12 @@ export function shortDate(iso: string) {
   return `${day}. ${month}. ${year}.`;
 }
 
+/** "7. 9.": a week named by its Monday. */
+export function weekLabel(iso: string) {
+  const [, month, day] = iso.split("-");
+  return `${Number(day)}. ${Number(month)}.`;
+}
+
 function utcDay(iso: string) {
   const [year, month, day] = iso.split("-").map(Number);
   return Date.UTC(year, month - 1, day);

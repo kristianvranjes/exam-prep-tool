@@ -139,6 +139,8 @@ export const api = {
   courseDashboard: (courseId: string) => request<CourseDashboard>(`/courses/${courseId}/dashboard`),
   /** Weekly results per unit (Mondays in Zagreb time, oldest first) for the progress heat grid. */
   progressSeries: (courseId: string, weeks = 8) => request<ProgressSeries>(`/courses/${courseId}/progress-series?weeks=${weeks}`),
+  /** Totals for the course's managers: practice per week and the topics students get wrong. */
+  courseStatistics: (courseId: string) => request<CourseStatistics>(`/courses/${courseId}/statistics`),
   membership: (courseId: string) => request<{ role: "OWNER" | "MEMBER" }>(`/courses/${courseId}/membership`),
   questions: (courseId: string, filters: { status?: QuestionStatus; type?: QuestionType; unit_id?: string; unassigned?: boolean; limit?: number; offset?: number } = {}) => {
     const params = new URLSearchParams();
@@ -483,3 +485,9 @@ export type LastMock = { attempt_id: string; title: string; earned: number; max_
 export type WeekCell = { percent: number | null; graded_count: number };
 export type UnitSeries = { unit_id: string; title: string; position: number; cells: WeekCell[] };
 export type ProgressSeries = { weeks: string[]; units: UnitSeries[] };
+/** Null figures come from too few students (`min_students`) to show; topics are weakest first. */
+export type CourseStatistics = {
+  min_students: number; students: number; active_students: number | null; answers: number; percent: number | null;
+  weeks: { week: string; sessions: number }[];
+  topics: { unit_id: string; title: string; approved_questions: number; answers: number; percent: number | null }[];
+};

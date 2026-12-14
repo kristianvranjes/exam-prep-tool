@@ -67,3 +67,35 @@ class ProgressSeries(BaseModel):
 
     weeks: list[date]
     units: list[UnitSeries]
+
+
+class WeekSessions(BaseModel):
+    week: date
+    sessions: int
+
+
+class TopicStatistics(BaseModel):
+    """One unit. `percent` is null while fewer than `min_students` students answered it."""
+
+    unit_id: UUID
+    title: str
+    approved_questions: int
+    answers: int
+    percent: int | None
+
+
+class CourseStatistics(BaseModel):
+    """What the course's managers see about its students (role MEMBER) together, never one of them.
+
+    Everything but `students` and `approved_questions` covers the listed weeks (Mondays in Zagreb
+    time, oldest first). `active_students` submitted a session then; null means at least one, but
+    fewer than `min_students`. Topics come weakest first, those without a percent last.
+    """
+
+    min_students: int
+    students: int
+    active_students: int | None
+    answers: int
+    percent: int | None
+    weeks: list[WeekSessions]
+    topics: list[TopicStatistics]

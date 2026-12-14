@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { weekLabel } from "../lib/exam-dates";
 import { api, type ProgressSeries } from "../lib/api";
 import { cn } from "../lib/utils";
 
@@ -13,11 +14,6 @@ function tone(percent: number | null) {
   if (percent < 70) return "bg-danger-surface text-danger";
   if (percent < 85) return "bg-quiet text-foreground";
   return "bg-success text-background";
-}
-
-function weekLabel(iso: string) {
-  const [, month, day] = iso.split("-");
-  return `${Number(day)}. ${Number(month)}.`;
 }
 
 /**

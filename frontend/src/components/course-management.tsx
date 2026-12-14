@@ -9,9 +9,10 @@ import { QuestionSuggestionsQueue } from "./question-suggestions-queue";
 import { ProposalReview } from "./proposal-review";
 import { ReportReview } from "./report-review";
 import { QuizModeration } from "./quiz-moderation";
+import { CourseStatisticsView } from "./course-statistics";
 import { Badge, Button } from "./ui";
 
-export type ManageTab = "quizzes" | "bank" | "reports" | "suggestions";
+export type ManageTab = "quizzes" | "bank" | "reports" | "suggestions" | "statistics";
 
 /** A page of the queue holds 20 rows, so a full page only says "at least 20". */
 const PAGE = 20;
@@ -71,6 +72,7 @@ export function CourseManagement({ course, currentUserId, isOwner, isModerator, 
       { key: "reports" as const, label: "Prijave grešaka", count: countLabel(counts.reports), tone: "danger" as const },
       { key: "suggestions" as const, label: "Prijedlozi pitanja", count: countLabel(counts.suggestions), tone: "info" as const },
     ] : []),
+    { key: "statistics", label: "Statistika", count: null, tone: "neutral" },
   ];
   const queueTab = tab === "reports" || tab === "suggestions";
   const courses = [course];
@@ -103,6 +105,7 @@ export function CourseManagement({ course, currentUserId, isOwner, isModerator, 
       <ProposalsArea facultyId={course.faculty_id} courseId={course.id} currentUserId={currentUserId} courses={courses} onEditQuestion={onOpenQuestion}
         onChanged={onRefreshCounts ?? (() => setCountRevision(value => value + 1))} />
     </div>}
+    {shown.has("statistics") && <div hidden={tab !== "statistics"}><CourseStatisticsView courseId={course.id} /></div>}
   </section>;
 }
 

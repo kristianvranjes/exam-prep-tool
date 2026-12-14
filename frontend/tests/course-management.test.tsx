@@ -26,10 +26,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it("gives an owner who is not a faculty moderator the quizzes and the bank only, without asking for the queues", () => {
+it("gives an owner who is not a faculty moderator the quizzes, the bank and the statistics only, without asking for the queues", () => {
   render(<Harness isModerator={false} />);
   expect(screen.getByRole("button", { name: "Kvizovi" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Banka pitanja" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Statistika" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /Prijave grešaka/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Prijedlozi pitanja/ })).not.toBeInTheDocument();
   expect(mock.questionReports).not.toHaveBeenCalled();
