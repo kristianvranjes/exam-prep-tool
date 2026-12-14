@@ -70,3 +70,13 @@ def test_browser_preflight_allows_unit_updates(path):
         )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_browser_preflight_allows_every_method_the_api_uses():
+    used = {method.upper() for path in app.openapi()["paths"].values() for method in path}
+    assert "PUT" in used
+    origin = Settings().frontend_url
+    with TestClient(app) as client:
+        for method in used:
+            headers = {"Origin": origin, "Access-Control-Request-Method": method}
+            assert client.options("/courses", headers=headers).status_code == 200, method

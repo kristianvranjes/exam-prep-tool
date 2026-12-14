@@ -4,7 +4,7 @@ import { PracticeQuiz } from "../src/components/practice-quiz";
 import type { QuestionType } from "../src/lib/api";
 import type { Attempt, PracticeAnswer, PracticeAvailability, PracticeFocus } from "../src/lib/practice-api";
 
-const mock = vi.hoisted(() => ({ history: vi.fn(), start: vi.fn(), read: vi.fn(), save: vi.fn(), check: vi.fn(), selfReview: vi.fn(), clear: vi.fn(), submit: vi.fn(), availability: vi.fn(), units: vi.fn(), examScopes: vi.fn() }));
+const mock = vi.hoisted(() => ({ history: vi.fn(), start: vi.fn(), read: vi.fn(), save: vi.fn(), check: vi.fn(), selfReview: vi.fn(), rateAnswer: vi.fn(), clear: vi.fn(), submit: vi.fn(), availability: vi.fn(), units: vi.fn(), examScopes: vi.fn() }));
 vi.mock("../src/lib/practice-api", () => ({ practiceApi: mock }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 let current: Attempt;
@@ -914,6 +914,37 @@ it("shows the course units of the current question while practicing", async () =
   fireEvent.click(screen.getByRole("button", { name: "Spremi i dalje" }));
   await screen.findByText("The sky is green");
   expect(screen.queryByRole("list", { name: "Cjeline kolegija" })).not.toBeInTheDocument();
+});
+
+it("rates a checked bank question inside the session, and only once it is checked", async () => {
+  current.feedback_mode = "IMMEDIATE";
+  current.questions[0].source_question_id = "bank-1";
+  mock.check.mockImplementation(async (_course, _id, question: string) => {
+    current = { ...current, questions: current.questions.map(q => q.id === question ? { ...q, feedback: { options: q.options.map(o => ({ ...o, is_correct: o.position === 0 })), explanation: null, correct_boolean: null, reference_answer: null, grading_status: "CORRECT" } } : q) } as Attempt;
+    return structuredClone(current);
+  });
+  let deliver = () => {};
+  mock.rateAnswer.mockImplementation(async (_course, _id, question: string, rating) => {
+    await new Promise<void>(resolve => { deliver = resolve; });
+    current = { ...current, questions: current.questions.map(q => q.id === question ? { ...q, rating } : q) } as Attempt;
+    return structuredClone(current);
+  });
+  render(<PracticeQuiz courseId="course" />);
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Započni vježbu" }));
+  await screen.findByText("Choose a number");
+  fireEvent.click(screen.getByLabelText("One"));
+  expect(screen.queryByRole("group", { name: "Koliko ste dobro znali ovo pitanje?" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Provjeri odgovor" }));
+  const rating = await screen.findByRole("group", { name: "Koliko ste dobro znali ovo pitanje?" });
+  fireEvent.click(within(rating).getByRole("button", { name: "Teško" }));
+  // Handing in would overtake a rating still being saved, and the rating would be lost.
+  expect(screen.getByRole("button", { name: "Sljedeće pitanje" })).toBeDisabled();
+  await act(async () => deliver());
+  await waitFor(() => expect(within(rating).getByRole("button", { name: "Teško" })).toHaveAttribute("aria-pressed", "true"));
+  expect(mock.rateAnswer).toHaveBeenCalledWith("course", "attempt", "mcq", "HARD");
+  // Rating never replaces the main action.
+  expect(screen.getByRole("button", { name: "Sljedeće pitanje" })).toBeEnabled();
 });
 
 it("checks a guided answer with confidence, reveals only its key, and moves on without re-saving", async () => {

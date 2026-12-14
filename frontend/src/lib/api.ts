@@ -137,8 +137,6 @@ export const api = {
   /** Decks per unit with how mature your cards are (new, learning, mature, due). */
   reviewDecks: (courseId: string) => request<ReviewDecks>(`/courses/${courseId}/review-progress/decks`),
   reviewForecast: (courseId: string, days = 14) => request<ReviewForecast>(`/courses/${courseId}/review-progress/forecast?days=${days}`),
-  /** The student's own rating of a question they answered; it only reschedules the review card. */
-  rateReview: (courseId: string, questionId: string, rating: ReviewRating) => request<ReviewRatingResult>(`/courses/${courseId}/review-progress/ratings`, { method: "POST", body: JSON.stringify({ question_id: questionId, rating }) }),
   /** Results in submitted sessions for the course page: units attempted, the average and the best result per unit. */
   courseDashboard: (courseId: string) => request<CourseDashboard>(`/courses/${courseId}/dashboard`),
   /** Weekly results per unit (Mondays in Zagreb time, oldest first) for the progress heat grid. */
@@ -482,10 +480,6 @@ export type DeckCounts = { new: number; learning: number; mature: number; due: n
 export type Deck = DeckCounts & { unit_id: string; title: string; position: number };
 export type ReviewDecks = { as_of: string; mature_after_days: number; total: DeckCounts; decks: Deck[] };
 export type ReviewRating ="AGAIN" | "HARD" | "GOOD" | "EASY";
-export type ReviewRatingResult = {
-  question_id: string; rating: ReviewRating; interval_minutes: number; due_at: string;
-  repetitions: number; lapses: number; scheduling_version: string;
-};
 
 export type ReviewProgressSummary = {
   as_of: string;

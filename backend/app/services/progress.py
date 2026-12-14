@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models import User
 from app.models.course_unit import CourseUnit, QuestionUnit
@@ -34,6 +35,14 @@ from app.services.scheduling import (
     schedule,
     schedule_rating,
 )
+
+
+def _gap_minutes(row: UserQuestionProgress) -> int | None:
+    """The gap a rating grows. A card no rating has touched has the gap of its stage: grading
+    moves the stage but not `interval_minutes`, so a stored value may be missing or stale."""
+    if row.scheduling_version == SRS_VERSION:
+        return row.interval_minutes
+    return int(DELAYS[row.review_stage].total_seconds() // 60)
 
 
 def apply_reviews(
@@ -79,6 +88,7 @@ def apply_reviews(
         result = resolved[question_id]
         row = existing.get(question_id)
         previous_version = row.scheduling_version if row is not None else None
+        gap = _gap_minutes(row) if row is not None else None
         transition = schedule(row.review_stage if row else 0, result, submitted_at)
         assert transition is not None
         if row is None:
@@ -103,7 +113,7 @@ def apply_reviews(
             assert rating is not None
         if rating is not None:
             rated = schedule_rating(
-                row.interval_minutes,
+                gap,
                 row.repetitions or 0,
                 row.lapses or 0,
                 rating,
@@ -181,7 +191,7 @@ def apply_rating(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No review card for this question")
     rated = schedule_rating(
-        row.interval_minutes,
+        _gap_minutes(row),
         row.repetitions,
         row.lapses,
         rating,
@@ -350,8 +360,8 @@ def review_decks(db: Session, user: User, course_id: UUID) -> ReviewDecks:
     get_member_course(db, user, course_id)
     as_of = datetime.now(UTC)
     progress = UserQuestionProgress
-    interval = func.coalesce(
-        progress.interval_minutes,
+    interval: ColumnElement[int] = func.coalesce(
+        case((progress.scheduling_version == SRS_VERSION, progress.interval_minutes)),
         case(
             {stage: int(delay.total_seconds() // 60) for stage, delay in enumerate(DELAYS)},
             value=progress.review_stage,

@@ -120,6 +120,27 @@ def test_a_rated_card_already_on_srs_v2_is_not_rescheduled_by_its_graded_answer_
     assert [event[0] for event in events(source)] == ["GOOD", "EASY"]
 
 
+def test_a_first_rating_grows_the_gap_of_the_cards_stage(clients):
+    member, course, *_ = stocked(clients, 1)
+    first = immediate_session(member, course)
+    source = first["questions"][0]["source_question_id"]
+    member.post(answer_and_check(member, course, first, True) + "/submit")
+    with SessionLocal() as db:  # well known by now; migration 0029 stored a gap it has outgrown
+        db.execute(
+            update(UserQuestionProgress)
+            .where(UserQuestionProgress.question_id == UUID(source))
+            .values(review_stage=5, interval_minutes=DAY, due_at=datetime.now(UTC))
+        )
+        db.commit()
+    decks = member.get(f"/courses/{course}/review-progress/decks").json()["total"]
+    assert (decks["learning"], decks["mature"]) == (0, 1)
+    second = immediate_session(member, course)
+    path = answer_and_check(member, course, second, True)
+    rate(member, path, second["questions"][0], "GOOD")
+    member.post(path + "/submit")
+    assert card(source)["interval_minutes"] == 75 * DAY
+
+
 def test_without_a_rating_submission_schedules_as_before(clients):
     member, course, *_ = stocked(clients, 1)
     attempt = immediate_session(member, course)

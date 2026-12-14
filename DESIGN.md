@@ -482,7 +482,8 @@ Implemented:
   "Upisano ✓" with the accessible name "Upisano, otvori kolegij: <name>".
 - Review 5a: due today with an estimate and "Započni ponavljanje", learning and mature counts (from the card stage),
   decks by unit and a 14-day outlook from `GET /review-progress/forecast`. 5b: Ponovno / Teško / Dobro / Lako
-  in the answer review (the card exists once the session is submitted), stating when the question returns.
+  under the checked answer in guided practice, so handing the session in schedules the question once; exam-style
+  sessions, whose answers are not checked one by one, have no rating.
 - Course page 2b: the figures strip, the continue and mock-exam cards, and a "Kvizovi po temama" table with filters,
   results and a status in words. Enrolment 8b: back, title and count in one bar, search with icon and year filter in one row.
   Sign-in 2a: split screen (without Google sign-in, which waits for the backend).
