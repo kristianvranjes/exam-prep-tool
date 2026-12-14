@@ -29,6 +29,14 @@ param databaseUrl string
 @description('Session signing secret of at least 32 random characters.')
 param sessionSecret string
 
+// The next two have no default on purpose: running the template again replaces every
+// setting of the app, so a default would silently remove the value in use.
+@description('Google OAuth client ID of the sign-in button (public); empty turns Google sign-in off.')
+param googleClientId string
+
+@description('Comma-separated user IDs (from GET /auth/me) of the accounts that run the platform; may be empty.')
+param platformOwnerUserIds string
+
 // The repository uses GitHub's immutable OIDC subjects, which carry the owner and
 // repository IDs: `gh api repos/OWNER/REPO/actions/oidc/customization/sub` prints it
 // as sub_claim_prefix (or `repo:OWNER/REPO` when use_immutable_subject is false).
@@ -182,6 +190,14 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'SESSION_SECRET'
               secretRef: 'session-secret'
+            }
+            {
+              name: 'GOOGLE_CLIENT_ID'
+              value: googleClientId
+            }
+            {
+              name: 'PLATFORM_OWNER_USER_IDS'
+              value: platformOwnerUserIds
             }
             {
               name: 'SESSION_COOKIE_SECURE'

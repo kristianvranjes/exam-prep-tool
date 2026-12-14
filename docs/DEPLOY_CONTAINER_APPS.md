@@ -111,7 +111,18 @@ az group create --name examprep --location francecentral
 ```
 
 ```bash
-az deployment group create --resource-group examprep --name examprep --template-file main.bicep --parameters ghcrUsername=kristianvranjes frontendUrl=https://exam-prep-tool-gamma.vercel.app
+az deployment group create --resource-group examprep --name examprep --template-file main.bicep --parameters ghcrUsername=kristianvranjes frontendUrl=https://exam-prep-tool-gamma.vercel.app googleClientId='<client ID>' platformOwnerUserIds='<user IDs>'
+```
+
+`googleClientId` is the OAuth client ID of the Google sign-in button. `platformOwnerUserIds` lists,
+separated by commas, the accounts that run the platform (their ID is in `GET /auth/me`); on the first
+run there are none yet, so write `platformOwnerUserIds=`.
+
+**Running the template again replaces every setting of the app.** First print the ones in use, pass
+the same values, and add any setting the template does not have to `main.bicep`:
+
+```bash
+az containerapp show --name examprep-api --resource-group examprep --query "properties.template.containers[0].env" -o table
 ```
 
 The command asks for the three secret values; input is hidden and stays out of the
