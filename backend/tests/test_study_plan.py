@@ -47,6 +47,17 @@ def test_weeks_go_to_review_then_new_then_practice_in_proportion_to_need():
     assert today.questions == 26 and today.due == 3 and not today.mock
 
 
+def test_an_exam_further_than_twelve_weeks_is_planned_to_its_own_week():
+    # Monday 5 Oct 2026, exam on Monday 1 Feb 2027: eighteen weeks, seventeen of them for work.
+    weeks, _, covered_by, after = build_plan(
+        date(2026, 10, 5), date(2027, 2, 1), TOPICS, daily_minutes=40, due_today=0
+    )
+    assert len(weeks) == 12 and not any(week.exam_week for week in weeks)
+    # Every fourth week before the exam week, which is week 17.
+    assert [week.index for week in weeks if week.mock] == [1, 5, 9]
+    assert covered_by == date(2027, 1, 31) and after == []
+
+
 def test_a_short_window_lists_what_does_not_fit_and_the_exam_week_is_for_the_mock():
     weeks, today, covered_by, after = build_plan(
         date(2026, 11, 16), date(2026, 11, 30), TOPICS, daily_minutes=20, due_today=0

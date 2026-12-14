@@ -179,7 +179,7 @@ export function StudyPlanGrid({ plan, onEdit }: { plan: StudyPlan; onEdit: () =>
       <h2 id={`${id}-plan`} className="text-xl font-extrabold">Plan do ispita</h2>
       <Button variant="ghost" onClick={onEdit}>{plan.settings.daily_minutes} min dnevno · Uredi ili isključi</Button>
     </div>
-    <p className="mt-1 text-sm text-muted">{plan.exam.name} · {shortDate(plan.exam.starts_on)}{plan.covered_by ? ` · sve teme prijeđene do ${shortDate(plan.covered_by)}` : ""}</p>
+    <p className="mt-1 text-sm text-muted">{plan.exam.name} · {shortDate(plan.exam.starts_on)}{plan.covered_by ? ` · sve teme prijeđene do ${shortDate(plan.covered_by)}` : ""}{plan.weeks.some(week => week.exam_week) ? "" : ` · prikazano je prvih ${plan.weeks.length} tjedana`}</p>
     <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[40rem] border-collapse text-left text-xs">
         <caption className="sr-only">Plan do ispita po tjednima</caption>
