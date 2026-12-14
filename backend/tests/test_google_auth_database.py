@@ -94,8 +94,11 @@ def test_google_links_an_account_by_email_and_ends_its_older_sessions(google):
             linked = browser.post("/auth/google", json={"credential": "link"})
             assert linked.status_code == 200 and linked.json()["id"] == registered.json()["id"]
             assert browser.get("/auth/me").status_code == 200
-        # The session opened with the password before linking no longer works.
+        # The session opened with the password before linking no longer works, nor does the
+        # password: whoever registered the address may not be its owner.
         assert password.get("/auth/me").status_code == 401
+        again = password.post("/auth/login", json={"email": email, "password": "correct horse"})
+        assert again.status_code == 401
     with TestClient(app) as other:
         google["other"] = claims(email, uuid4().hex)
         assert other.post("/auth/google", json={"credential": "other"}).status_code == 409
