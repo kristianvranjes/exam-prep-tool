@@ -1,9 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
+import { api } from "../lib/api";
 import { AppearanceSettings, PALETTES, useAnswerMarkers, useAppearance } from "./theme";
-import { OPTION_INPUT_CLASS, OptionRow, optionMarker, PageHeader, SegmentBars } from "./ui";
+import { Alert, Button, Input, OPTION_INPUT_CLASS, OptionRow, optionMarker, PageHeader, SegmentBars } from "./ui";
 
 const subscribe = () => () => {};
 
@@ -61,12 +63,43 @@ function Preview() {
   </section>;
 }
 
+function Account({ email, onDeleted }: { email: string; onDeleted: () => void }) {
+  const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function remove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("");
+    try { await api.deleteAccount(); onDeleted(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Račun nije obrisan. Pokušajte ponovno."); setBusy(false); }
+  }
+
+  return <section aria-labelledby="account-heading" className="space-y-4 border-t-2 border-line pt-6">
+    <h2 id="account-heading" className="label-caps">Račun</h2>
+    <p className="text-sm">Koje podatke spremamo i tko ih vidi piše na stranici <Link href="/privacy" className="font-semibold text-accent underline">Privatnost</Link>.</p>
+    <details>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-danger underline">Obriši račun…</summary>
+      <form aria-label="Brisanje računa" onSubmit={event => void remove(event)} className="mt-3 space-y-4 border-2 border-line p-4">
+        <div id="delete-account-loss" className="space-y-2 text-sm">
+          <p>Trajno se brišu vaše ime i e-pošta, odgovori, rezultati, napredak, omiljena pitanja, planovi učenja i ovlasti na kolegijima i fakultetima.</p>
+          <p>Pitanja i drugi sadržaj koji ste dodali ostaju kolegiju, ali bez vašeg imena.</p>
+          <p className="font-semibold">Brisanje se ne može poništiti.</p>
+        </div>
+        <label className="block text-sm font-medium">Za potvrdu upišite svoju e-poštu<Input className="mt-2" type="email" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" aria-describedby="delete-account-email delete-account-loss" disabled={busy} /></label>
+        <p id="delete-account-email" className="break-all text-sm text-muted">Prijavljeni ste kao {email}</p>
+        {error && <Alert>{error}</Alert>}
+        <Button type="submit" variant="danger" disabled={busy || confirmation.trim().toLowerCase() !== email.toLowerCase()}>{busy ? "Brisanje…" : "Trajno obriši račun"}</Button>
+      </form>
+    </details>
+  </section>;
+}
+
 /** Settings (handoff 8c): the controls on the left, a live preview on the right. The interface is Croatian only. */
-export function SettingsPage() {
+export function SettingsPage({ email, onAccountDeleted }: { email: string; onAccountDeleted: () => void }) {
   return <section aria-labelledby="settings-heading">
     <PageHeader title="Postavke" headingId="settings-heading" />
     <div className="mt-8 grid min-w-0 gap-10 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-14">
-      <div className="space-y-8"><PaletteTiles /><AppearanceSettings /></div>
+      <div className="space-y-8"><PaletteTiles /><AppearanceSettings /><Account email={email} onDeleted={onAccountDeleted} /></div>
       <div className="lg:sticky lg:top-24 lg:self-start"><Preview /></div>
     </div>
   </section>;

@@ -233,6 +233,8 @@ export const api = {
   /** Signs in with the ID token Google Identity Services hands the page. */
   googleLogin: (credential: string) => request<User>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
+  /** For good: answers and progress go; questions the person wrote stay without their name. */
+  deleteAccount: () => request<void>("/auth/me", { method: "DELETE" }),
   courses: () => request<MemberCourse[]>("/courses"),
   setMembershipStatus: (courseId: string, status: MembershipStatus) => request<CourseMembership>(`/courses/${courseId}/membership`, { method: "PATCH", body: JSON.stringify({ status }) }),
   preferences: () => request<Preferences>("/users/me/preferences"),

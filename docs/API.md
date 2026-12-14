@@ -44,6 +44,10 @@ kept." (answers already saved stay on the server).
   before it, and replaces its password with an unusable one: whoever registered the address may not own it.
 - `POST /auth/logout` clears the cookie and returns `204`.
 - `GET /auth/me` returns the current user or `401`.
+- `DELETE /auth/me` deletes the caller's account for good, clears the cookie and returns `204`. Their quizzes, answers,
+  progress, memberships, moderator roles, favourites, study plans and preferences are deleted. Questions, units, papers,
+  materials, suggestions and reports they made stay under the name "Izbrisani korisnik", on a disabled account without
+  e-mail, password or Google ID. The same e-mail can register again as a new user.
 
 Emails are trimmed and case-folded before storage. Passwords are hashed with Argon2id
 and are never returned.

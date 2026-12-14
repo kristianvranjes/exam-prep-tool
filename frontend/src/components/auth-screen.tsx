@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { api } from "../lib/api";
 import { ThemeSelect } from "./theme";
 import { Alert, Button, Input, Surface } from "./ui";
@@ -49,6 +50,7 @@ export function AuthScreen({ mode, busy, error, submit, changeMode, onGoogle }: 
           <Button type="submit" disabled={busy} className="w-full">{busy ? "Radim…" : register ? "Registriraj se" : "Prijavi se"}</Button>
         </form>}
         {passwords && <Button variant="ghost" disabled={busy} className="mt-3 w-full" onClick={changeMode}>{register ? "Već imate račun? Prijavite se" : "Izradi račun"}</Button>}
+        <p className="mt-4 text-sm text-muted">Koje podatke spremamo i tko ih vidi piše na stranici <Link href="/privacy" className="underline">Privatnost</Link>.</p>
       </Surface>
       </div>
     </main>

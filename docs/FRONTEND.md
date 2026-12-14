@@ -27,6 +27,10 @@ and `useWorkspaceNavigation` replaces the address with `/exam` (`canonicalWorksp
 student's `/materials` and `/more` go on to `/questions` once the course role is known. Browser
 tests in `e2e/url-routing.spec.ts` cover deep links and history.
 
+`/privacy` is the one page outside the workspace: what the app stores, who sees it and how to delete
+it, readable before signing in. Change its text together with what the app stores or who can see it.
+Postavke has the account section with the deletion form (`DELETE /auth/me`).
+
 ## Today
 
 Today (`/`, "Danas", `today-home.tsx`) is the home page. It lists the active courses (membership status `ACTIVE`)

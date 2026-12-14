@@ -14,6 +14,7 @@ const apiMock = vi.hoisted(() => ({
   register: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
+  deleteAccount: vi.fn(),
   courses: vi.fn(),
   course: vi.fn(),
   membership: vi.fn(),
@@ -491,6 +492,25 @@ it("keeps the signed-in course when logout fails and shows a retryable error", a
   expect(await screen.findByRole("alert")).toHaveTextContent("Odjava nije uspjela");
   expect(screen.getByRole("heading", { name: "Algorithms" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Odjava" })).toBeEnabled();
+});
+
+it("deletes the account only after the typed e-mail, then shows the sign-in screen", async () => {
+  apiMock.me.mockResolvedValue(user); apiMock.courses.mockResolvedValue([course]);
+  apiMock.deleteAccount.mockRejectedValueOnce(new Error("Nema veze s poslužiteljem")).mockResolvedValueOnce(undefined);
+  window.history.replaceState(null, "", "/settings");
+  render(<AppShell />);
+  const form = await screen.findByRole("form", { name: "Brisanje računa", hidden: true });
+  const remove = within(form).getByRole("button", { name: "Trajno obriši račun", hidden: true });
+  const email = within(form).getByLabelText("Za potvrdu upišite svoju e-poštu");
+  expect(remove).toBeDisabled();
+  fireEvent.change(email, { target: { value: "other@example.com" } });
+  expect(remove).toBeDisabled();
+  fireEvent.change(email, { target: { value: "Student@example.com " } });
+  fireEvent.submit(form);
+  expect(await within(form).findByText("Nema veze s poslužiteljem")).toBeInTheDocument();
+  fireEvent.submit(form);
+  expect(await screen.findByRole("form", { name: "Prijava" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/");
 });
 
 it("directs an empty Home to join without showing a permanent catalog", async () => {
