@@ -21,7 +21,8 @@ export function useWorkspaceNavigation(allow: (pathname: string) => boolean) {
     router.replace(canonical, { scroll: false });
   }, [canonical, router]);
   const navigate = useCallback((target: string, replace = false, saved = false) => {
-    if (target === window.location.pathname && target === requestedPath.current) return true;
+    // Correcting the address to the one already shown must not cancel a click that is still on its way elsewhere.
+    if (target === window.location.pathname && (replace || target === requestedPath.current)) return true;
     if (!saved && !guard.current(target)) return false;
     requestedPath.current = target;
     router[replace ? "replace" : "push"](target, { scroll: false });
