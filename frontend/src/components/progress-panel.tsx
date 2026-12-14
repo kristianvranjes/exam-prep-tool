@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, type ProgressSeries, type ReviewProgress, type ReviewProgressSummary, type UnitProgress } from "../lib/api";
-import { localIsoDate, shortDate } from "../lib/exam-dates";
+import { localIsoDate, shortDate, weekLabel } from "../lib/exam-dates";
 import { practiceApi, type Attempt, type AttemptSummary } from "../lib/practice-api";
 import { unitState } from "./course-overview";
 import { FavoritesList, MistakesList } from "./review-lists";
@@ -33,11 +33,6 @@ export function weeklyAccuracy(series: ProgressSeries) {
     }
     return { week, graded, percent: graded ? Math.round(correct / graded * 100) : null };
   });
-}
-
-function weekLabel(iso: string) {
-  const [, month, day] = iso.split("-");
-  return `${Number(day)}. ${Number(month)}.`;
 }
 
 function attemptKind(attempt: AttemptSummary) {

@@ -225,6 +225,9 @@ Upravljanje, with the open reports and suggestions as its badge (`useOpenCounts`
   upload page (`/materials`).
 - **Upravljanje** (`CourseManagement`), with "Cjeline i postavke" (`/more`: units, item analysis,
   owner settings) as a link inside it.
+  "Statistika" (`CourseStatisticsView`, for owners and moderators) shows the last eight weeks: how many students
+  practise, sessions per week and the accuracy per topic, weakest first. Only totals; the number of practising
+  students and any accuracy stay hidden while they come from fewer than five students.
 
 `PracticeSetup` asks **What to practice** (whole course, exam cycle or units) first.
 **How to practice** follows, with Recommended practice, Mistakes and Mock exam. Mock

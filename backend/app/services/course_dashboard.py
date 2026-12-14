@@ -1,5 +1,6 @@
 """Results the course page and the progress screen show: per unit, per session and per week.
 
+Managers get the course's totals (`course_statistics`), everything else is the caller's own.
 Read-only and derived from submitted sessions; no AI is involved. Only automatically graded answers
 count (`CORRECT` / `INCORRECT`): a short answer awaiting review is never a grade, and a self-review
 never changes one. Abandoned and unfinished sessions are ignored.
@@ -15,25 +16,32 @@ from uuid import UUID
 from sqlalchemy import Select, and_, func, select
 from sqlalchemy.orm import Session
 
-from app.models import User
+from app.models import CourseMembership, User
 from app.models.course_unit import CourseUnit, QuestionUnit
 from app.models.question import Question
 from app.models.quiz import Answer, Quiz, QuizAttempt, QuizQuestion
 from app.models.user_question_progress import UserQuestionProgress
 from app.schemas.dashboard import (
     CourseDashboard,
+    CourseStatistics,
     LastMock,
     ProgressSeries,
+    TopicStatistics,
     UnitResult,
     UnitSeries,
     WeekCell,
+    WeekSessions,
 )
 from app.schemas.quiz import Grade
 from app.services.course_summaries import EXAM_TIMEZONE, percent_half_up, zagreb_today
 from app.services.courses import get_member_course
+from app.services.exam_papers import require_manager
 from app.services.paper_scoring import ItemResult, score
 
 GRADED = ("CORRECT", "INCORRECT")
+STATISTICS_WEEKS = 8
+# A figure about fewer people than this could point at one student (docs/PILOT_METRICS.md).
+MIN_STUDENTS = 5
 
 
 def week_start(moment: datetime) -> date:
@@ -42,8 +50,15 @@ def week_start(moment: datetime) -> date:
     return local - timedelta(days=local.weekday())
 
 
-def graded_answers(user: User, course_id: UUID, *columns: Any) -> Select[Any]:
-    """Graded answers of the caller's submitted sessions in a course, with `columns` selected."""
+def week_window(today: date, weeks: int) -> tuple[list[date], datetime]:
+    """The Mondays of the last `weeks` weeks, this one included, and the moment they start."""
+    this_monday = today - timedelta(days=today.weekday())
+    mondays = [this_monday - timedelta(weeks=offset) for offset in range(weeks - 1, -1, -1)]
+    return mondays, datetime.combine(mondays[0], datetime.min.time(), tzinfo=EXAM_TIMEZONE)
+
+
+def course_answers(course_id: UUID, *columns: Any) -> Select[Any]:
+    """Graded answers of everyone's submitted sessions in a course, with `columns` selected."""
     return (
         select(*columns)
         .select_from(Answer)
@@ -51,12 +66,16 @@ def graded_answers(user: User, course_id: UUID, *columns: Any) -> Select[Any]:
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
         .join(QuizQuestion, QuizQuestion.id == Answer.quiz_question_id)
         .where(
-            Quiz.user_id == user.id,
             Quiz.course_id == course_id,
             QuizAttempt.status == "SUBMITTED",
             Answer.grading_status.in_(GRADED),
         )
     )
+
+
+def graded_answers(user: User, course_id: UUID, *columns: Any) -> Select[Any]:
+    """`course_answers` of the caller only."""
+    return course_answers(course_id, *columns).where(Quiz.user_id == user.id)
 
 
 def _in_units(statement: Select[Any]) -> Select[Any]:
@@ -202,10 +221,8 @@ def progress_series(
 ) -> ProgressSeries:
     get_member_course(db, user, course_id)
     today = today or zagreb_today()
-    this_monday = today - timedelta(days=today.weekday())
-    mondays = [this_monday - timedelta(weeks=offset) for offset in range(weeks - 1, -1, -1)]
+    mondays, window_start = week_window(today, weeks)
     index = {monday: position for position, monday in enumerate(mondays)}
-    window_start = datetime.combine(mondays[0], datetime.min.time(), tzinfo=EXAM_TIMEZONE)
 
     rows: Sequence[Any] = db.execute(
         _in_units(
@@ -242,3 +259,82 @@ def progress_series(
             UnitSeries(unit_id=unit.id, title=unit.title, position=unit.position, cells=cells)
         )
     return ProgressSeries(weeks=mondays, units=series)
+
+
+def course_statistics(db: Session, user: User, course_id: UUID) -> CourseStatistics:
+    """How much the course's students practise and which topics they get wrong, for its managers."""
+    require_manager(db, user, course_id)
+    mondays, since = week_window(zagreb_today(), STATISTICS_WEEKS)
+    # Owners try their own questions out, so only students count.
+    member = and_(CourseMembership.course_id == course_id, CourseMembership.role == "MEMBER")
+    students = select(CourseMembership.user_id).where(member)
+    enrolled = db.scalar(select(func.count()).where(member, CourseMembership.status != "HIDDEN"))
+
+    people: set[UUID] = set()
+    sessions = dict.fromkeys(mondays, 0)
+    for student, moment in db.execute(
+        select(Quiz.user_id, QuizAttempt.submitted_at)
+        .join(QuizAttempt, QuizAttempt.quiz_id == Quiz.id)
+        .where(
+            Quiz.course_id == course_id,
+            Quiz.user_id.in_(students),
+            QuizAttempt.status == "SUBMITTED",
+            QuizAttempt.submitted_at >= since,
+        )
+    ).tuples():
+        assert moment is not None
+        people.add(student)
+        week = week_start(moment)
+        if week in sessions:  # not a session submitted after today's week (clock skew)
+            sessions[week] += 1
+
+    def figures(*columns: Any) -> Select[Any]:
+        return course_answers(
+            course_id,
+            *columns,
+            func.count(),
+            func.count().filter(Answer.grading_status == "CORRECT"),
+            func.count(func.distinct(Quiz.user_id)),
+        ).where(Quiz.user_id.in_(students), QuizAttempt.submitted_at >= since)
+
+    def percent(right: int, graded: int, answered_by: int) -> int | None:
+        return percent_half_up(right, graded) if answered_by >= MIN_STUDENTS else None
+
+    graded, right, answered_by = db.execute(figures()).one()
+    by_unit = {
+        row[0]: row[1:]
+        for row in db.execute(
+            _in_units(figures(QuestionUnit.unit_id)).group_by(QuestionUnit.unit_id)
+        )
+    }
+    questions: dict[UUID, int] = {
+        unit_id: count
+        for unit_id, count in db.execute(
+            select(QuestionUnit.unit_id, func.count())
+            .join(Question, Question.id == QuestionUnit.question_id)
+            .where(Question.course_id == course_id, Question.status == "APPROVED")
+            .group_by(QuestionUnit.unit_id)
+        ).tuples()
+    }
+    topics = []
+    for unit in _active_units(db, course_id):
+        unit_graded, unit_right, unit_people = by_unit.get(unit.id, (0, 0, 0))
+        topics.append(
+            TopicStatistics(
+                unit_id=unit.id,
+                title=unit.title,
+                approved_questions=questions.get(unit.id, 0),
+                answers=unit_graded,
+                percent=percent(unit_right, unit_graded, unit_people),
+            )
+        )
+    topics.sort(key=lambda topic: 101 if topic.percent is None else topic.percent)
+    return CourseStatistics(
+        min_students=MIN_STUDENTS,
+        students=enrolled or 0,
+        active_students=len(people) if not people or len(people) >= MIN_STUDENTS else None,
+        answers=graded,
+        percent=percent(right, graded, answered_by),
+        weeks=[WeekSessions(week=week, sessions=count) for week, count in sessions.items()],
+        topics=topics,
+    )
