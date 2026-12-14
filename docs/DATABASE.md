@@ -253,6 +253,12 @@ item and `match_text` its partner. Nothing is backfilled. Downgrade refuses whil
 exists (delete them first), otherwise drops the columns and restores the earlier constraints; a hint or
 expression written meanwhile is lost.
 
+## Answer index migration 0040
+
+Revision **0040** (`down_revision = 0039`) adds the index `ix_answers_quiz_question_id`. Deleting a
+course deletes its session questions, and the database looks up the answers of each one; without the
+index every lookup read the whole `answers` table. Downgrade drops it.
+
 ## Interactive questions migration 0038
 
 Revision **0038** (`down_revision = 0037`) adds `TABLE`, `CIRCUIT` and `WAVEFORM` to `ck_question_type`

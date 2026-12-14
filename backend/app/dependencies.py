@@ -9,6 +9,9 @@ from app.database import SessionLocal
 from app.models import User
 from app.services.auth import create_session, load_session, session_needs_renewal
 
+# Read once: every signed-in request needs it.
+settings = Settings()
+
 
 def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
@@ -32,7 +35,6 @@ def write_session_cookie(response: Response, user_id: UUID, settings: Settings) 
 
 
 def get_current_user(request: Request, response: Response, db: Session = Depends(get_db)) -> User:
-    settings = Settings()
     session = load_session(request.cookies.get(settings.session_cookie_name), settings)
     if session is None:
         raise HTTPException(

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from random import Random, SystemRandom
@@ -57,7 +58,7 @@ from app.services.grading import correct_slots, grade
 from app.services.interactive import blank_key, fits, public_spec
 from app.services.paper_scoring import SCORING_VERSION, ItemResult, item_points, score
 from app.services.progress import apply_reviews
-from app.services.questions.service import owner_view
+from app.services.questions.service import owner_views
 from app.services.quiz_selection import (
     count_by_type,
     count_by_unit,
@@ -392,9 +393,9 @@ def start_generated(
         db.add(quiz)
         db.flush()
         points = None if mock is None else Decimal(1)
-        for position, question in enumerate(questions):
-            # A past paper (below) keeps its answers as printed; practice and mock exams mix them.
-            db.add(snapshot_row(db, quiz, position, question, points, shuffle_options=True))
+        # A past paper (below) keeps its answers as printed; practice and mock exams mix them.
+        items = [(question, points, None) for question in questions]
+        db.add_all(snapshot_rows(db, quiz, items, shuffle_options=True))
         # The single clock reading of this start; only a timed exam needs it as the attempt's start.
         timing: dict[str, datetime] = {}
         if mock is not None and mock.duration_minutes:
@@ -440,10 +441,8 @@ def option_rng() -> Random:
     return SystemRandom()
 
 
-def question_snapshot(
-    db: Session, question: Question, shuffle_options: bool = False
-) -> dict[str, object]:
-    data = owner_view(db, question).model_dump(mode="json")
+def question_snapshot(question: OwnerQuestion, shuffle_options: bool = False) -> dict[str, object]:
+    data = question.model_dump(mode="json")
     if question.type == "MATCH":
         # Fixed for the session, so a reload shows the same order and grading can rely on it.
         data["right_order"] = shuffled_order(len(data["options"]))
@@ -454,31 +453,39 @@ def question_snapshot(
     return data
 
 
-def snapshot_row(
+def snapshot_rows(
     db: Session,
     quiz: Quiz,
-    position: int,
-    question: Question,
-    points: Decimal | None = None,
-    label: str | None = None,
+    items: Sequence[tuple[Question, Decimal | None, str | None]],
     shuffle_options: bool = False,
-) -> QuizQuestion:
-    version = db.scalar(
-        select(func.max(QuestionVersion.version_number)).where(
-            QuestionVersion.question_id == question.id
+) -> list[QuizQuestion]:
+    """The session's questions in this order, each with its points and label."""
+    questions = [question for question, _, _ in items]
+    versions = dict(
+        db.execute(
+            select(QuestionVersion.question_id, func.max(QuestionVersion.version_number))
+            .where(QuestionVersion.question_id.in_([question.id for question in questions]))
+            .group_by(QuestionVersion.question_id)
         )
+        .tuples()
+        .all()
     )
-    if version is None:
+    if any(question.id not in versions for question in questions):
         raise HTTPException(409, "Approved question has no version history")
-    return QuizQuestion(
-        quiz_id=quiz.id,
-        position=position,
-        source_question_id=question.id,
-        source_version=version,
-        snapshot=question_snapshot(db, question, shuffle_options),
-        points=points,
-        label=label,
-    )
+    return [
+        QuizQuestion(
+            quiz_id=quiz.id,
+            position=position,
+            source_question_id=view.id,
+            source_version=versions[view.id],
+            snapshot=question_snapshot(view, shuffle_options),
+            points=points,
+            label=label,
+        )
+        for position, (view, (_, points, label)) in enumerate(
+            zip(owner_views(db, questions), items, strict=True)
+        )
+    ]
 
 
 def start_paper(db: Session, user: User, paper_id: UUID, data: StartPaper) -> AttemptResponse:
@@ -528,8 +535,8 @@ def start_paper(db: Session, user: User, paper_id: UUID, data: StartPaper) -> At
         )
         db.add(quiz)
         db.flush()
-        for position, (item, question) in enumerate(items):
-            db.add(snapshot_row(db, quiz, position, question, item.points, item.label))
+        printed = [(question, item.points, item.label) for item, question in items]
+        db.add_all(snapshot_rows(db, quiz, printed))
         started_at = datetime.now(UTC)
         timed = data.timed and paper.duration_minutes is not None
         attempt = QuizAttempt(

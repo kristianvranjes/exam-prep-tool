@@ -102,31 +102,52 @@ def options(db: Session, question: Question) -> list[QuestionOption]:
 
 
 def owner_view(db: Session, question: Question) -> OwnerQuestion:
-    result = OwnerQuestion.model_validate(question)
-    result.options = [
-        OwnerOption(
-            position=o.position, text=o.text, is_correct=o.is_correct, match_text=o.match_text
+    return owner_views(db, [question])[0]
+
+
+def owner_views(db: Session, questions: Sequence[Question]) -> list[OwnerQuestion]:
+    """The same for many questions: one query per kind of part, however many there are."""
+    views = {question.id: OwnerQuestion.model_validate(question) for question in questions}
+    for option in db.scalars(
+        select(QuestionOption)
+        .where(QuestionOption.question_id.in_(views))
+        .order_by(QuestionOption.position)
+    ):
+        views[option.question_id].options.append(
+            OwnerOption(
+                position=option.position,
+                text=option.text,
+                is_correct=option.is_correct,
+                match_text=option.match_text,
+            )
         )
-        for o in options(db, question)
-    ]
-    result.concept_ids = list(
-        db.scalars(
-            select(QuestionConcept.concept_id)
-            .where(QuestionConcept.question_id == question.id)
-            .order_by(QuestionConcept.concept_id)
+    for question_id, concept_id in db.execute(
+        select(QuestionConcept.question_id, QuestionConcept.concept_id)
+        .where(QuestionConcept.question_id.in_(views))
+        .order_by(QuestionConcept.concept_id)
+    ).tuples():
+        views[question_id].concept_ids.append(concept_id)
+    for question_id, unit_id in db.execute(
+        select(QuestionUnit.question_id, QuestionUnit.unit_id)
+        .where(QuestionUnit.question_id.in_(views))
+        .order_by(QuestionUnit.unit_id)
+    ).tuples():
+        views[question_id].unit_ids.append(unit_id)
+    for question_id, chunk_id, material_id, ordinal in db.execute(
+        select(
+            QuestionChunk.question_id,
+            MaterialChunk.id,
+            MaterialChunk.material_id,
+            MaterialChunk.ordinal,
         )
-    )
-    result.unit_ids = question_unit_ids(db, question.id)
-    result.source_chunks = [
-        SourceReference(chunk_id=r.id, material_id=r.material_id, ordinal=r.ordinal)
-        for r in db.execute(
-            select(MaterialChunk.id, MaterialChunk.material_id, MaterialChunk.ordinal)
-            .join(QuestionChunk, QuestionChunk.chunk_id == MaterialChunk.id)
-            .where(QuestionChunk.question_id == question.id)
-            .order_by(MaterialChunk.material_id, MaterialChunk.ordinal, MaterialChunk.id)
+        .join(MaterialChunk, MaterialChunk.id == QuestionChunk.chunk_id)
+        .where(QuestionChunk.question_id.in_(views))
+        .order_by(MaterialChunk.material_id, MaterialChunk.ordinal, MaterialChunk.id)
+    ).tuples():
+        views[question_id].source_chunks.append(
+            SourceReference(chunk_id=chunk_id, material_id=material_id, ordinal=ordinal)
         )
-    ]
-    return result
+    return [views[question.id] for question in questions]
 
 
 def representation(db: Session, question: Question, owner: bool) -> QuestionResponse:

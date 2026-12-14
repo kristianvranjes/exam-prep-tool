@@ -4,7 +4,7 @@ from uuid import UUID
 
 import pytest
 from community_helpers import review_question
-from sqlalchemy import text, update
+from sqlalchemy import event, text, update
 from test_exam_scopes_database import draft, scope, unit
 from test_materials import clients as clients
 
@@ -83,6 +83,38 @@ def add_progress(client, question_id, due_at, last_result="CORRECT"):
             )
         )
         db.commit()
+
+
+def test_a_longer_session_takes_no_more_queries_and_keeps_each_questions_parts(clients):
+    owner, member, _, course = clients
+    units = {stem: unit(owner, course, f"Unit {stem}") for stem in ("A?", "B?", "C?")}
+    for stem, unit_id in units.items():
+        body = {
+            "type": "MULTIPLE_CHOICE",
+            "stem": stem,
+            "options": [{"text": f"{stem} {n}", "is_correct": n == 2} for n in range(4)],
+            "unit_ids": [unit_id],
+        }
+        created = member.post(f"/courses/{course}/questions", json=body)
+        assert created.status_code == 201, created.text
+    queries = []
+
+    def count(conn, cursor, statement, *_):
+        queries.append(statement)
+
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        started(member, course, 1, "STANDARD")
+        short = len(queries)
+        queries.clear()
+        session = started(member, course, 3, "STANDARD")
+        assert len(queries) == short
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert {
+        q["stem"]: ([o["text"] for o in q["options"]], [u["id"] for u in q["units"]])
+        for q in session["questions"]
+    } == {stem: ([f"{stem} {n}" for n in range(4)], [id_]) for stem, id_ in units.items()}
 
 
 def test_mistakes_follow_the_latest_resolved_result(clients):
