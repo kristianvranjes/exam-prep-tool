@@ -74,6 +74,13 @@ def test_independent_client_and_endpoint_budgets_reset_at_boundary():
     assert limiter.check("/auth/register", "first") is None
 
 
+def test_a_class_behind_one_address_can_sign_in_with_google():
+    limiter = AuthRateLimiter(settings(auth_login_max_total_attempts=30), clock=lambda: 0.0)
+    assert [limiter.check("/auth/google", "proxy") for _ in range(31)] == [None] * 30 + [60]
+    # Guessing passwords from one address stays limited, whatever Google sign-in has used.
+    assert [limiter.check("/auth/login", "proxy") for _ in range(3)] == [None, None, 60]
+
+
 def test_global_limit_rejects_rotating_clients_and_recovers():
     now = [0.0]
     limiter = AuthRateLimiter(settings(auth_login_max_total_attempts=3), clock=lambda: now[0])

@@ -15,7 +15,8 @@ export type MemberCourse = Course & { membership_status?: MembershipStatus; appr
 export type CatalogCourse = Course & { approved_question_count?: number; has_moderators?: boolean };
 export type Preferences = { palette: "dark" | "light" | "night" | "contrast" | "custom"; custom: { bg: string; text: string; acc: string } | null; font_scale: number; markers: "shapes" | "letters" };
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+// API_PROXY is set by next.config.ts, on Vercel only.
+const API_URL = (process.env.API_PROXY || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export const SESSION_EXPIRED_MESSAGE = "Sesija je istekla. Prijavite se ponovno; spremljeni odgovori su sačuvani.";
 /** Login and registration answer 401/422 about the credentials, not about a session. */

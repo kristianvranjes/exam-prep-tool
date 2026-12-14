@@ -125,8 +125,8 @@ database migration or credentials:
 | Variable | Default / meaning |
 | --- | --- |
 | AUTH_RATE_LIMIT_MODE | `auto`; `enabled` also applies locally, `disabled` explicitly disables limits |
-| AUTH_LOGIN_MAX_ATTEMPTS | `10` admitted login requests per client per window |
-| AUTH_LOGIN_MAX_TOTAL_ATTEMPTS | `100` admitted login requests across all clients per worker per window |
+| AUTH_LOGIN_MAX_ATTEMPTS | `10` admitted password logins per client per window; Google sign-in has no per-client limit |
+| AUTH_LOGIN_MAX_TOTAL_ATTEMPTS | `100` admitted requests across all clients per worker per window, counted separately for password login and Google sign-in |
 | AUTH_LOGIN_WINDOW_SECONDS | `60` |
 | AUTH_REGISTER_MAX_ATTEMPTS | `5` admitted registration requests per client per window |
 | AUTH_REGISTER_MAX_TOTAL_ATTEMPTS | `20` admitted registration requests across all clients per worker per window |
@@ -144,8 +144,9 @@ Configure positive values; per-client limits are capped at 1000, total limits at
 Client identity uses the ASGI server's resolved client address and ignores raw
 `X-Forwarded-For`/`Forwarded` headers. The start command retains Uvicorn's existing
 proxy trust policy. Verify effective trusted proxy settings before claiming limits
-are per student IP: an unresolved Railway proxy address or a campus NAT may group
-many students under one budget. Never enable wildcard proxy trust to fix this.
+are per student IP: an unresolved platform proxy address or a campus NAT may group
+many students under one budget, which is why Google sign-in has only the total limit.
+With password login, raise the per-client limits before a class signs in. Never enable wildcard proxy trust to fix this.
 Global budgets still apply if client addresses vary. Adjust shared-client limits
 for the supervised pilot only after verifying how the deployed server resolves
 clients; this change does not alter platform settings.
@@ -266,12 +267,14 @@ cross-origin form writes, particularly with SameSite=None. Browser requests supp
 Origin automatically; scripts must set it explicitly. SameSite=None also enables
 this guard in development. GET/HEAD and preflight OPTIONS are unaffected.
 
-With `*.vercel.app` and `*.up.railway.app`, use Secure + SameSite=None. Some browsers
-still block these third-party cookies. For reliable auth across browser privacy
-settings, use HTTPS same-site custom domains you control, such as
-`study.example.com` and `api.example.com`, with SameSite=Lax. No domain purchase
-is required to prepare/test this repository. Do not weaken cookie flags as a
-workaround. See [MDN third-party cookie behavior](https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/Third-party_cookies).
+Safari blocks third-party cookies by default, so on Vercel the browser never calls the
+backend directly: `frontend/next.config.ts` rewrites `/api/*` to `NEXT_PUBLIC_API_URL`,
+and the session cookie belongs to the frontend's own address. Backend settings stay the
+same: Secure + SameSite=None keeps working and the Origin check is unchanged. Vercel ends
+a rewritten request after 120 seconds. It can cache a response that carries caching
+headers, so the backend must never send those with private data. Without Vercel, use HTTPS
+same-site custom domains you control, such as `study.example.com` and `api.example.com`,
+with SameSite=Lax. Do not weaken cookie flags as a workaround. See [MDN third-party cookie behavior](https://developer.mozilla.org/en-US/docs/Web/Privacy/Guides/Third-party_cookies).
 
 ## Smoke test (operator, after deploying)
 

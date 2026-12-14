@@ -118,8 +118,9 @@ def _find_or_link(db: Session, identity: GoogleIdentity) -> User | None:
     if user.google_sub is not None:
         raise GoogleAccountConflictError
     # Whoever opened the account with a password before the owner of the address linked it
-    # loses every session signed until now.
+    # loses every session signed until now, and the password too: addresses are not verified.
     user.google_sub = identity.sub
+    user.password_hash = hash_password(secrets.token_urlsafe(32))
     user.sessions_valid_after = _cutoff_now()
     db.commit()
     return user

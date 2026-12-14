@@ -40,7 +40,8 @@ kept." (answers already saved stay on the server).
   else linked by normalized e-mail, else created (display name from Google, no usable password). Sets the session
   cookie like login. `404` when Google is not configured, `401` for a bad token, `403` for a disabled account, `409`
   when the e-mail is linked to another Google account, `503` when Google's keys cannot be fetched. Rate limited
-  together with login. Linking an account sets `sessions_valid_after`, which ends every session signed before it.
+  by a total only, not per client. Linking an account sets `sessions_valid_after`, which ends every session signed
+  before it, and replaces its password with an unusable one: whoever registered the address may not own it.
 - `POST /auth/logout` clears the cookie and returns `204`.
 - `GET /auth/me` returns the current user or `401`.
 
@@ -53,7 +54,7 @@ the message, including the wait time. Wait before retrying; do not automatically
 resubmit passwords. A throttled response has `Cache-Control: no-store`, creates no
 session, and rejects the request before body parsing, database queries or hashing.
 All admitted requests count, including successful authentication, invalid payloads,
-invalid credentials and duplicate registrations. Login and registration have separate
+invalid credentials and duplicate registrations. Login, Google sign-in and registration have separate
 budgets; logout, session reads, preflight and health endpoints remain available.
 
 `AUTH_RATE_LIMIT_MODE=auto` (default) enables throttling in staging/production and

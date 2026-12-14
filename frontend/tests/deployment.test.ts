@@ -12,6 +12,19 @@ it("requires an explicit HTTPS API origin for Vercel builds", async () => {
   await expect(import("../next.config")).resolves.toBeDefined();
 });
 
+it("calls the backend through the site's own address on Vercel, so its cookie is not third-party", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.com/"); vi.resetModules();
+  const config = (await import("../next.config")).default;
+  expect(await config.rewrites?.()).toEqual([{ source: "/api/:path*", destination: "https://api.example.com/:path*" }]);
+  vi.stubEnv("API_PROXY", config.env?.API_PROXY);
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+  vi.stubGlobal("fetch", fetchMock);
+  const { api } = await import("../src/lib/api");
+  await api.courses();
+  expect(fetchMock).toHaveBeenCalledWith("/api/courses", expect.objectContaining({ credentials: "include" }));
+});
+
 it("preserves local development without a configured API URL", async () => {
   vi.stubEnv("VERCEL", "");
   vi.stubEnv("NEXT_PUBLIC_API_URL", "");
