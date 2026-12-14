@@ -631,7 +631,7 @@ that require it. Keep optional AI disabled until its separate release gate passe
 
 - The frontend stays on Vercel. The backend was first hosted on Railway (see
   [R1 checkpoint](R1_HOSTED_CHECKPOINT.md)) and can now also run on Azure Container Apps
-  ([guide](DEPLOY_CONTAINER_APPS.md)) or a VM ([guide](DEPLOY_VM.md)); the actual
+  ([guide](DEPLOY_CONTAINER_APPS.md)); the actual
   database provider and deployed revision must be recorded in R1.
 - Local development and the core product continue to work without cloud AI credentials.
 - Course structure (units, exam scopes) and past exams take priority over mistakes and
