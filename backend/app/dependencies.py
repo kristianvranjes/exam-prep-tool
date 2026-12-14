@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from functools import lru_cache
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, Response, status
@@ -9,8 +10,9 @@ from app.database import SessionLocal
 from app.models import User
 from app.services.auth import create_session, load_session, session_needs_renewal
 
-# Read once: every signed-in request needs it.
-settings = Settings()
+# Every signed-in request needs the settings, so they are kept after the first one. Not read while
+# importing: a library of the PDF import loads a nearby .env then, and sign-in reads them later.
+get_settings = lru_cache(Settings)
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -35,6 +37,7 @@ def write_session_cookie(response: Response, user_id: UUID, settings: Settings) 
 
 
 def get_current_user(request: Request, response: Response, db: Session = Depends(get_db)) -> User:
+    settings = get_settings()
     session = load_session(request.cookies.get(settings.session_cookie_name), settings)
     if session is None:
         raise HTTPException(
