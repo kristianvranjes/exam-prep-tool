@@ -84,6 +84,14 @@ it("shows the plan by week with the work in words, the mock exams and what does 
   expect(onEdit).toHaveBeenCalledOnce();
 });
 
+it("says that only the first weeks are shown when the exam is further away", () => {
+  const view = render(<StudyPlanGrid plan={on} onEdit={vi.fn()} />);
+  expect(view.container).not.toHaveTextContent("prikazano je prvih");
+  view.rerender(<StudyPlanGrid plan={{ ...on, weeks: Array.from({ length: 12 }, (_, index) => week(index, [topic("u1", "Minimizacija", "REVIEW")], { starts_on: "2026-11-16" })) }} onEdit={vi.fn()} />);
+  expect(screen.getByText(/· prikazano je prvih 12 tjedana$/)).toBeVisible();
+  expect(view.container).not.toHaveTextContent("tjedan ispita");
+});
+
 it("shows nothing of the plan while it is off", () => {
   const view = render(<StudyPlanGrid plan={off} onEdit={vi.fn()} />);
   expect(view.container).toBeEmptyDOMElement();

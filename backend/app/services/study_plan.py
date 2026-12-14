@@ -34,6 +34,7 @@ from app.services.course_dashboard import course_dashboard
 from app.services.courses import get_member_course
 from app.services.exam_estimate import scope_estimate
 
+# How many weeks of the plan are returned; the plan itself always runs to the exam.
 MAX_WEEKS = 12
 # A mock exam in the exam week and every this many weeks before it.
 MOCK_EVERY = 4
@@ -72,11 +73,11 @@ def need(topic: TopicInput, equal_weight: bool) -> float:
 def build_plan(
     today: date, exam_on: date, topics: list[TopicInput], daily_minutes: int, due_today: int
 ) -> tuple[list[PlanWeek], PlanToday, date | None, list[UUID]]:
-    """Weeks from this week to the exam week (at most 12), today's work, the day the work weeks
-    end, and the topics that did not fit. Pure: the same inputs give the same plan."""
+    """The first 12 weeks of the plan from this week to the exam week, today's work, the day the
+    work weeks end, and the topics that did not fit. Pure: the same inputs give the same plan."""
     monday = today - timedelta(days=today.weekday())
     exam_monday = exam_on - timedelta(days=exam_on.weekday())
-    weeks_total = max(1, min(MAX_WEEKS, (exam_monday - monday).days // 7 + 1))
+    weeks_total = max(1, (exam_monday - monday).days // 7 + 1)
     work_weeks = weeks_total - 1
     equal_weight = not any(topic.exam_points > 0 for topic in topics)
 
@@ -116,7 +117,7 @@ def build_plan(
             exam_week=index == weeks_total - 1,
             mock=(weeks_total - 1 - index) % MOCK_EVERY == 0,
         )
-        for index in range(weeks_total)
+        for index in range(min(weeks_total, MAX_WEEKS))
     ]
     first = weeks[0]
     current = [topic for topic in first.topics if topic.work != "MAINTAIN"] or first.topics

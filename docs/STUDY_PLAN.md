@@ -16,8 +16,8 @@ one), `target_points` (the goal, shown against the estimate; it does not change 
 
 ## The rule
 
-1. **Weeks** run from this week (Monday) to the exam week, at most 12. The last week is the exam
-   week: a mock exam and maintenance only.
+1. **Weeks** run from this week (Monday) to the exam week, which is for a mock exam and maintenance
+   only. The plan is made for all of them; the response holds the first 12.
 2. Each topic of the cycle gets a **state** from the student's accuracy on it (the 9c estimate;
    for topics without points on past papers, the latest result on the course dashboard):
    `NEW` (no answers), `REVIEW` (< 60 %), `PRACTICE` (60–80 %), `MAINTAIN` (≥ 80 %).
