@@ -6,8 +6,8 @@ cycle and the student's answers (`app/services/study_plan.py`, pure rule `build_
 
 ## Settings (`study_plans`, migration 0036)
 
-One row per (user, course): `exam_scope_id` (the chosen exam cycle; null means the next dated
-one), `target_points` (the goal, shown against the estimate; it does not change the plan),
+One row per (user, course): `exam_scope_id` (the chosen exam cycle; null, or a cycle that has
+passed, means the next midterm, final or full exam, as on Danas), `target_points` (the goal, shown against the estimate; it does not change the plan),
 `daily_minutes` (10–240, default 40) and `plan_enabled` (default false).
 
 - `GET /courses/{course_id}/study-plan`: the caller's settings and, when the plan is on and a

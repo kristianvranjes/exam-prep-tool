@@ -1,11 +1,13 @@
 import os
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from test_exam_scopes_database import scope, unit
+from test_exam_scopes_database import draft, scope, unit
 from test_materials import clients as clients
+from test_practice_modes_database import add_progress
 
+from app.services.course_summaries import zagreb_today
 from app.services.study_plan import TopicInput, build_plan, state
 
 A, B, C, D = (UUID(int=index) for index in range(1, 5))
@@ -89,7 +91,7 @@ def test_settings_and_the_plan_through_the_api(clients):
     owner, member, stranger, course = clients
     logic = unit(owner, course, "Logika")
     sets = unit(owner, course, "Skupovi")
-    exam_on = (date.today() + timedelta(days=30)).isoformat()
+    exam_on = (zagreb_today() + timedelta(days=30)).isoformat()
     final = scope(
         owner,
         course,
@@ -129,6 +131,30 @@ def test_settings_and_the_plan_through_the_api(clients):
     titles = {topic["title"] for week in plan["weeks"] for topic in week["topics"]}
     assert titles == {"Logika", "Skupovi"}
     assert plan["weeks"][-1]["exam_week"] and plan["today"]["questions"] == 20
+    # Once the chosen exam has passed, the plan follows the next one; a lab is never that by itself.
+    today = zagreb_today()
+    for kind, name, days in [("LAB", "Labos", 3), ("FULL_EXAM", "Rok", 20)]:
+        body = {"academic_year": "2026/27", "kind": kind, "name": name, "unit_ids": [logic]}
+        scope(owner, course, **body, starts_on=(today + timedelta(days=days)).isoformat())
+    dates = {"starts_on": (today - timedelta(days=5)).isoformat()}
+    assert owner.patch(f"/exam-scopes/{final['id']}", json=dates).status_code == 200
+    plan = member.get(path).json()
+    assert (plan["exam"]["name"], plan["exam"]["days"]) == ("Rok", 20)
+    # An exam that started yesterday and ends tomorrow is still on, never in minus days.
+    dates = {
+        "starts_on": (today - timedelta(days=1)).isoformat(),
+        "ends_on": (today + timedelta(days=1)).isoformat(),
+    }
+    assert owner.patch(f"/exam-scopes/{final['id']}", json=dates).status_code == 200
+    plan = member.get(path).json()
+    assert (plan["exam"]["name"], plan["exam"]["days"]) == ("Završni", 0)
+    # Cards due count only while their question can be practised, as on the progress page.
+    for stem in ("Ostaje?", "Arhivira se?"):
+        question = draft(member, course, stem, [logic])
+        add_progress(member, question, datetime.now(UTC) - timedelta(hours=1))
+    assert member.get(path).json()["today"]["due"] == 2
+    assert member.post(f"/questions/{question}/archive").status_code == 200
+    assert member.get(path).json()["today"]["due"] == 1
     # Another student has no plan of their own.
     assert owner.get(path).json()["settings"]["plan_enabled"] is False
     # Switched off, nothing of the plan is computed.

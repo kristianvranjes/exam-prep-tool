@@ -413,6 +413,26 @@ def test_failed_material_delete_rejects_non_failed_statuses(clients, monkeypatch
         assert db.get(Material, material_id) is not None
 
 
+def test_starting_the_server_fails_uploads_that_were_cut_off(clients):
+    from app.start import recover_uploads
+
+    owner, _, _, course_id = clients
+    ids = [upload(owner, course_id).json()["id"] for _ in range(3)]
+    with SessionLocal() as db:
+        for material_id, status in zip(ids, ["UPLOADED", "PROCESSING", "READY"], strict=True):
+            row = db.get(Material, UUID(material_id))
+            assert row is not None
+            row.status = status
+        db.commit()
+    recover_uploads()
+    assert [owner.get(f"/materials/{i}").json()["status"] for i in ids] == [
+        "FAILED",
+        "FAILED",
+        "READY",
+    ]
+    assert owner.delete(f"/materials/{ids[1]}").status_code == 204
+
+
 def test_failed_material_delete_db_failure_rolls_back_and_retry_is_safe(
     clients, monkeypatch, tmp_path
 ):
