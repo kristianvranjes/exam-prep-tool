@@ -300,7 +300,8 @@ def course_statistics(db: Session, user: User, course_id: UUID) -> CourseStatist
     def percent(right: int, graded: int, answered_by: int) -> int | None:
         return percent_half_up(right, graded) if answered_by >= MIN_STUDENTS else None
 
-    graded, right, answered_by = db.execute(figures()).one()
+    overall: Any = db.execute(figures()).one()
+    graded, right, answered_by = overall
     by_unit = {
         row[0]: row[1:]
         for row in db.execute(
