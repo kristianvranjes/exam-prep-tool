@@ -415,7 +415,9 @@ materials or reopen View details to fetch the latest status; there is no polling
 Details show size, section/chunk counts and a native Extracted text disclosure. The
 text is rendered as escaped text, preserving whitespace in a bounded, keyboard-
 scrollable, wrapping region, without a PDF viewer or HTML execution. Ready details
-mount `ConceptReview` and semantic source preparation; other statuses do not. MEMBER
+mount `ConceptReview` and semantic source preparation; other statuses do not. Both, and the
+Question Bank's generation form, appear only with `NEXT_PUBLIC_AI_ENABLED=true`: the hosted app
+runs with `AI_PROVIDER=disabled`, where they could only end in an error. MEMBER
 and OWNER see current/stale/total chunk counts and may explicitly prepare or refresh
 semantic sources for optional internal AI generation. Status reads do not run inference;
 there is no automatic embedding or polling. A failed preparation retains the previous

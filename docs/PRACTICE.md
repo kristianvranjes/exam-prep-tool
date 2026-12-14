@@ -621,26 +621,9 @@ every question retained.
 **Course page (before the Student v3 tabs).** The single-page course showed readiness as the
 one figure of its [next exam](COURSE_UNITS.md#exam-countdown) section; the tabs (#171) dropped it
 in favour of the Ispit tab's points estimate, and Home's course cards keep the range's midpoint.
-That section showed:
-
-- the range ("55–70%") in Literata tabular figures, announced to screen readers as
-  "Estimated readiness: 55 to 70 percent", with the cycle's coverage in counts under it;
-- a note when the range is 30 points wide or more;
-- the weakest units with their evidence in counts, each with **Practice this**, which
-  opens practice setup with Recommended practice focused on that unit;
-- a collapsed **Readiness by unit** list with every unit's evidence and the rule in
-  words, including the graded answers behind the range.
-
-It is the overview's only percentage: unit evidence is given in counts, and graded
-accuracy stays in Progress. **Practice this** is hidden while a session is open. Below
-the threshold the section says "Not enough answers yet" and how many more answers are
-needed, and lists the weakest units under "Start with". A scope without automatically
-graded questions says so instead of showing zeros. If readiness fails to load, it is
-left out and coverage stands alone.
 
 Targeted tests: `python -m pytest tests/test_readiness.py` and
-`RUN_DB_TESTS=1 python -m pytest tests/test_readiness_database.py` from backend;
-`npm test -- tests/exam-readiness.test.tsx tests/course-overview.test.tsx` from frontend.
+`RUN_DB_TESTS=1 python -m pytest tests/test_readiness_database.py` from backend.
 
 ## Favorites and the quick quiz (R5)
 

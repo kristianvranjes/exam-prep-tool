@@ -256,7 +256,7 @@ function BankContents({ courseId, onOpenMaterials, focus, controlled }: {
       setStatus("DRAFT"); setType(""); setUnit(""); setOffset(0); setSelected(imported[0] ?? null); refresh();
     }} />
 
-    {owner && <details className={SHEET_DISCLOSURE}>
+    {owner && process.env.NEXT_PUBLIC_AI_ENABLED === "true" && <details className={SHEET_DISCLOSURE}>
       <summary className="text-sm font-medium">Napredno: generiranje pitanja pomoću AI-ja</summary>
       <div className="mt-3 space-y-4 border-t border-line pt-4">
       <div>
