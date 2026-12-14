@@ -1,8 +1,8 @@
 # Phase 6.5 staging deployment
 
 This guide targets Vercel (frontend) with a Railway backend and managed PostgreSQL. Its
-environment variable table applies to any host; for Azure Container Apps or a VM use
-[DEPLOY_CONTAINER_APPS.md](DEPLOY_CONTAINER_APPS.md) or [DEPLOY_VM.md](DEPLOY_VM.md).
+environment variable table applies to any host; for Azure Container Apps use
+[DEPLOY_CONTAINER_APPS.md](DEPLOY_CONTAINER_APPS.md).
 
 Phase 6.6 adds [external AI quiz import](QUIZ_IMPORT.md): import versioned JSON as drafts,
 then use human review. This temporary staging bypass needs no AI provider or embeddings.
@@ -17,8 +17,8 @@ practice checks below include the Phase 7–8 student practice flow.
 ## Architecture and deployment order
 
 > To run the backend on Azure Container Apps instead of Railway, follow
-> [DEPLOY_CONTAINER_APPS.md](DEPLOY_CONTAINER_APPS.md), or for any always-on Ubuntu VM
-> [DEPLOY_VM.md](DEPLOY_VM.md); the database and frontend setup below still apply.
+> [DEPLOY_CONTAINER_APPS.md](DEPLOY_CONTAINER_APPS.md); the database and frontend setup below
+> still apply.
 
 Use Vercel for the Next.js frontend, Railway for the FastAPI Docker service, and
 Neon PostgreSQL 17 with pgvector for a managed database. Railway fits the existing

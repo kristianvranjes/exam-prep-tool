@@ -29,8 +29,7 @@ PostgreSQL/pgvector. Follow [the staging guide](docs/STAGING.md) for required
 environment variables, HTTPS AI configuration, Secure/SameSite cookies, explicit
 origin/CSRF protection, storage, migrations, smoke tests and recovery (written for
 Railway). To host the backend on Azure Container Apps (paid from the Azure for Students
-credit), see [DEPLOY_CONTAINER_APPS.md](docs/DEPLOY_CONTAINER_APPS.md); for any always-on
-Ubuntu VM, see [DEPLOY_VM.md](docs/DEPLOY_VM.md). A
+credit), see [DEPLOY_CONTAINER_APPS.md](docs/DEPLOY_CONTAINER_APPS.md). A
 complete generation demo needs the optional backend embedding runtime; no models run on
 Vercel.
 
@@ -188,7 +187,7 @@ security limits and exact test instructions.
 - `tools/studio/`: the Content Studio CLI that turns course PDFs into reviewed questions
   ([docs/CONTENT_STUDIO.md](docs/CONTENT_STUDIO.md), [tools/studio/README.md](tools/studio/README.md)).
 - `infra/`: PostgreSQL initialization.
-- `deploy/`: Azure Container Apps (`aca/`) and VM (`vm/`) deployment templates.
+- `deploy/`: the Azure Container Apps deployment template (`aca/`).
 - [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md): product facts and the "Kviz" visual system.
 - `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`: rules for coding agents.
 - `docs/ARCHITECTURE.md`: service boundaries and configuration.
