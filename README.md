@@ -90,7 +90,7 @@ Start the backend in this terminal:
 
 ```sh
 cd backend
-python -m pip install -e ".[dev]"
+python -m pip install -c requirements.txt -e ".[dev]"
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
@@ -138,6 +138,19 @@ python -m pytest
 Without `RUN_DB_TESTS=1`, PostgreSQL integration tests are explicitly skipped;
 unit tests cover health, extraction, section parsing, chunking and upload limits. CI runs
 integration tests against PostgreSQL/pgvector and exercises migration rollback.
+
+### Library versions
+
+`backend/requirements.txt` holds the exact version of every backend library, for Python 3.12 on
+Linux. CI and the deployed image install those, so a deploy never brings in a version that CI did
+not test. `pyproject.toml` keeps the ranges we accept. After changing a dependency there, and every
+month or two for security fixes, write the file again and open a PR so CI tests the new versions:
+
+```sh
+docker run --rm -v "$PWD/backend:/src:ro" python:3.12-slim sh -c \
+  "cd /tmp && cp /src/pyproject.toml . && mkdir app && pip install -q '.[dev]' && pip freeze --exclude examprep-backend" \
+  > backend/requirements.txt
+```
 
 From `frontend/`:
 
