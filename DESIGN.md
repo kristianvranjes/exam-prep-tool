@@ -561,6 +561,6 @@ Pending:
 
 - Study plan 2g and course page 2c (wait for the plan data); Google sign-in on 2a.
 - Practice flow 22b, 22c, 22e and 22f (#172; gap list on the issue).
-- Moderator question order inside a quiz (the drag handle of 6c; `question_units` has no position column, so it needs a backend change) and the duplicate/unknown-topic warnings of the import preview (the server now reports them).
+- Moderator question order inside a quiz (the drag handle of 6c; `question_units` has no position column, so it needs a backend change).
 - Remaining mobile screens 7a-7m and 8d-8e (practice question sheet and safe-area-aware
   answer actions are implemented with 1a/1e).

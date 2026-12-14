@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useUnsavedChanges } from "./unsaved-changes";
 import { api, type CourseUnit, OwnerQuestion } from "../lib/api";
 import { quizImportPrompt } from "../lib/quiz-import-prompt";
-import { inspectImport, type ImportInspection, type ImportStatus } from "../lib/quiz-import-check";
+import { inspectImport, mergeReport, type ImportInspection, type ImportStatus } from "../lib/quiz-import-check";
 import { plural, QUESTIONS } from "../lib/plural";
 import { cn } from "../lib/utils";
 import { FormattingHelp } from "./rich-text";
@@ -15,6 +15,7 @@ const shows = [{ value: "ALL", label: "Sva" }, { value: "WARNING", label: "Upozo
 const statusLabel: Record<ImportStatus, string> = { OK: "U redu", WARNING: "Upozorenje", ERROR: "Greška" };
 const statusTone: Record<ImportStatus, string> = { OK: "text-success", WARNING: "text-pending", ERROR: "text-danger" };
 const ROW_LIMIT = 200;
+const MAX_BYTES = 2097152;
 
 /** One line per file: what it holds and what the preview found, in words. */
 function fileSummary(inspection: ImportInspection | undefined) {
@@ -30,13 +31,14 @@ function fileSummary(inspection: ImportInspection | undefined) {
 function ImportPreview({ name, inspection }: { name: string; inspection: ImportInspection | undefined }) {
   const [show, setShow] = useState<Show>("ALL");
   if (!inspection) return <p className="text-sm text-muted">Provjeravam datoteku…</p>;
-  if (!inspection.readable) return <p className="text-sm text-muted">{name} nije moguće pročitati kao JSON s popisom pitanja.</p>;
+  if (!inspection.readable) return <p className="text-sm text-muted">{name} nije moguće pročitati kao JSON s popisom pitanja.{inspection.reason && ` Razlog: ${inspection.reason}`}</p>;
   const rows = inspection.rows.filter((row) => show === "ALL" || row.status === show);
   return <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm font-extrabold">{name}: {inspection.ok + inspection.warnings} u redu · {plural(inspection.warnings, ["upozorenje", "upozorenja", "upozorenja"])} · {plural(inspection.errors, ["greška", "greške", "grešaka"])}</p>
       <SegmentedControl label="Prikaz pitanja" size="sm" value={show} onChange={setShow} options={shows} />
     </div>
+    {inspection.partial && <p className="text-sm text-pending">Usporedba s kolegijem nije uspjela, pa nije provjereno imate li već neka pitanja i postoje li navedene cjeline.</p>}
     {rows.length === 0 ? <p className="border-y border-line py-3 text-sm text-muted">Nema pitanja za ovaj prikaz.</p>
       : <div className="max-h-96 overflow-auto"><table className="w-full min-w-[32rem] border-t-2 border-line text-left text-sm">
         <caption className="sr-only">Pregled pitanja u datoteci {name}</caption>
@@ -69,24 +71,35 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
   const id = useId();
   const key = (file: File, index: number) => `${index}:${file.name}:${file.size}`;
 
-  // Each chosen file is read once, only to preview it; the server decides what is accepted.
+  // Each chosen file is checked against the course before the import; the check saves nothing.
   useEffect(() => {
     let current = true;
-    files.forEach((file, index) => {
-      Promise.resolve().then(() => file.text()).then(text => inspectImport(text)).catch(() => ({ readable: false } as ImportInspection))
-        .then(result => { if (current) setInspections(value => ({ ...value, [key(file, index)]: result })); });
-    });
+    async function inspect(file: File): Promise<ImportInspection> {
+      let text: string;
+      try { text = await file.text(); } catch { return { readable: false }; }
+      const local = inspectImport(text);
+      if (!local.readable || file.size > MAX_BYTES) return local;
+      try { return mergeReport(local, await api.checkImport(courseId, text)); } catch { return { ...local, partial: true }; }
+    }
+    void (async () => {
+      for (const [index, file] of files.entries()) {
+        if (!current) return;
+        const result = await inspect(file);
+        if (current) setInspections(value => ({ ...value, [key(file, index)]: result }));
+      }
+    })();
     return () => { current = false; };
-  }, [files]);
+  }, [files, courseId]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || disabled) return;
     setError(""); setNotice("");
     if (files.length === 0 || files.some(file => !file.name.toLowerCase().endsWith(".json"))) { setError("Odaberite .json datoteku s pitanjima."); return; }
-    if (files.some(file => file.size > 2097152)) { setError("Datoteka s pitanjima smije imati najviše 2 MiB."); return; }
+    if (files.some(file => file.size > MAX_BYTES)) { setError("Datoteka s pitanjima smije imati najviše 2 MiB."); return; }
     pending.current = true; setBusy(true);
     const imported: OwnerQuestion[] = [];
+    let skipped = 0;
     const left: File[] = [];
     let failure = "";
     try {
@@ -94,19 +107,22 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
         if (failure) { left.push(file); continue; }
         try {
           const text = await file.text();
-          try { JSON.parse(text); } catch { throw new Error("Neispravan JSON. Spremite samo JSON objekt, bez Markdown ograda."); }
-          const questions = unitId ? await api.importQuestions(courseId, text, [unitId]) : await api.importQuestions(courseId, text);
+          let total: number;
+          try { total = JSON.parse(text)?.questions?.length ?? 0; } catch { throw new Error("Neispravan JSON. Spremite samo JSON objekt, bez Markdown ograda."); }
+          const questions = await api.importQuestions(courseId, text, unitId ? [unitId] : [], { duplicates: "SKIP" });
           imported.push(...questions);
+          skipped += Math.max(0, total - questions.length);
         } catch (cause) {
           const message = cause instanceof Error ? cause.message : "Uvoz nije uspio";
           failure = files.length > 1 ? `${file.name}: ${message}` : message;
           left.push(file);
         }
       }
+      const known = skipped ? `Preskočeno jer ih već imate: ${plural(skipped, QUESTIONS)}.` : "";
       if (imported.length > 0) {
-        setNotice(`Uvezeno: ${plural(imported.length, QUESTIONS)} kao privatni nacrti. Provjerite svaki nacrt, a zatim ga po potrebi pošaljite na pregled fakulteta.`);
+        setNotice(`Uvezeno: ${plural(imported.length, QUESTIONS)} kao privatni nacrti. ${known ? `${known} ` : ""}Provjerite svaki nacrt, a zatim ga po potrebi pošaljite na pregled fakulteta.`);
         onImported(imported);
-      }
+      } else if (known) setNotice(`Ništa nije uvezeno. ${known}`);
       setFiles(left); setActive(0); setInspections({});
       if (left.length === 0 && input.current) input.current.value = "";
       if (failure) setError(failure);
@@ -143,7 +159,7 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
       </label>}
       <label htmlFor={`${id}-file`} className="block text-sm font-medium">JSON datoteka kviza</label>
       <input ref={input} id={`${id}-file`} type="file" multiple accept=".json,application/json" aria-describedby={`${id}-help${files.length ? ` ${id}-selected` : ""}${error ? ` ${id}-error` : ""}`} aria-invalid={!!error} className="block min-h-11 w-full min-w-0 text-sm file:mr-3 file:min-h-11 file:rounded-control file:border file:border-line file:bg-subtle file:px-3 file:text-foreground" disabled={busy || disabled} onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setActive(0); setInspections({}); setError(""); setNotice(""); }} />
-      <p id={`${id}-help`} className="text-xs text-muted">1–500 pitanja po datoteci, do 2 MiB. Ograničenja poslužitelja mogu biti niža. Duplikati među Vašim trenutnim pitanjima se odbijaju; u slučaju greške u datoteci ništa se iz nje ne sprema.</p>
+      <p id={`${id}-help`} className="text-xs text-muted">1–500 pitanja po datoteci, do 2 MiB. Ograničenja poslužitelja mogu biti niža. Pitanja koja već imate preskaču se; u slučaju greške u datoteci ništa se iz nje ne sprema.</p>
       {files.length > 0 && <p id={`${id}-selected`} role="status" className="break-words text-sm text-muted">{files.length === 1
         ? <>Odabrana datoteka: <span className="font-medium text-foreground">{files[0].name}</span></>
         : <>Odabrano datoteka: <span className="font-medium text-foreground">{files.length}</span></>}</p>}

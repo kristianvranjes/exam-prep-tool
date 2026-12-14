@@ -2,11 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import { QuizImport } from "../src/components/quiz-import";
 
-const mock = vi.hoisted(() => ({ importQuestions: vi.fn() }));
+const mock = vi.hoisted(() => ({ importQuestions: vi.fn(), checkImport: vi.fn() }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 const imported = [{ id: "q1", status: "DRAFT" }];
 const onImported = vi.fn();
-beforeEach(() => { vi.resetAllMocks(); mock.importQuestions.mockResolvedValue(imported); });
+// Most tests are about the import itself, where the check against the course may as well be unavailable.
+beforeEach(() => { vi.resetAllMocks(); mock.importQuestions.mockResolvedValue(imported); mock.checkImport.mockRejectedValue(new Error("offline")); });
 function choose(text = '{"version":"quiz-import-v1","questions":[]}', name = "quiz.json") {
   const file = new File([text], name, { type: "application/json" });
   Object.defineProperty(file, "text", { value: async () => text });
@@ -31,7 +32,7 @@ it("imports the file, refreshes the bank, and explains draft review", async () =
   await screen.findByText(/Uvezeno: 1 pitanje kao privatni nacrti/);
   expect(screen.getByRole("status")).toHaveTextContent("Uvezeno: 1 pitanje kao privatni nacrti. Provjerite svaki nacrt, a zatim ga po potrebi pošaljite na pregled fakulteta.");
   expect(onImported).toHaveBeenCalledWith(imported);
-  expect(mock.importQuestions).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v1"));
+  expect(mock.importQuestions).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v1"), [], { duplicates: "SKIP" });
   expect(screen.getByRole("button", { name: "Uvezi nacrte" })).toBeDisabled();
   expect(screen.queryByText("Odabrana datoteka:")).not.toBeInTheDocument();
   expect(screen.getByLabelText("JSON datoteka kviza")).toHaveValue("");
@@ -95,7 +96,7 @@ it("imports into an optionally selected course unit", async () => {
   fireEvent.click(screen.getByText("Uvoz nacrta pitanja"));
   fireEvent.change(screen.getByLabelText("Dodaj uvezene nacrte u cjelinu (neobavezno)"), { target: { value: "unit-1" } });
   choose(); fireEvent.click(screen.getByRole("button", { name: "Uvezi nacrte" }));
-  await waitFor(() => expect(mock.importQuestions).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v1"), ["unit-1"]));
+  await waitFor(() => expect(mock.importQuestions).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v1"), ["unit-1"], { duplicates: "SKIP" }));
 });
 it("hides the unit choice when the course has no units", () => {
   open();
@@ -114,15 +115,50 @@ const doc = (...questions: object[]) => JSON.stringify({ version: "quiz-import-v
 it("previews every question of a file with what is missing or wrong before anything is sent", async () => {
   open(); chooseMany([["rokovi.json", doc(good, noExplanation, broken, good)]]);
   const table = await screen.findByRole("table", { name: "Pregled pitanja u datoteci rokovi.json" });
-  expect(screen.getByText(/rokovi\.json: 3 u redu · 2 upozorenja · 1 greška/)).toBeVisible();
+  expect(screen.getByText(/rokovi\.json: 2 u redu · 1 upozorenje · 2 greške/)).toBeVisible();
   expect(within(table).getAllByRole("row")).toHaveLength(5);
   expect(within(table).getByText("Nedostaje objašnjenje. Pitanje će se uvesti bez njega.")).toBeVisible();
   expect(within(table).getByText("Točno jedan odgovor mora biti označen kao točan.")).toBeVisible();
   expect(within(table).getByText("Isto pitanje već postoji u ovoj datoteci.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Greške" }));
-  expect(within(screen.getByRole("table", { name: "Pregled pitanja u datoteci rokovi.json" })).getAllByRole("row")).toHaveLength(2);
+  expect(within(screen.getByRole("table", { name: "Pregled pitanja u datoteci rokovi.json" })).getAllByRole("row")).toHaveLength(3);
+  // The server could not be asked, and the preview says what that leaves open.
+  expect(screen.getByText(/Usporedba s kolegijem nije uspjela/)).toBeVisible();
   expect(screen.getByText(/Datoteku s greškom poslužitelj će odbiti/)).toBeVisible();
   expect(mock.importQuestions).not.toHaveBeenCalled();
+});
+
+it("warns about questions and topics the course already has or lacks, as the server reports them", async () => {
+  const issue = (code: string, severity: string, message = "English detail") => ({ code, severity, message });
+  const item = (position: number, stem: string, status: string, issues: object[], course_unit: string | null = null) => ({ position, line: position * 10, type: "TRUE_FALSE", stem, course_unit, status, issues });
+  mock.checkImport.mockResolvedValue({ readable: true, message: null, version: "quiz-import-v2", total: 5, ok: 0, warnings: 2, errors: 3, items: [
+    item(1, "Mine", "WARNING", [issue("DUPLICATE_OWN", "WARNING"), issue("NO_EXPLANATION", "WARNING")]),
+    item(2, "Approved", "WARNING", [issue("DUPLICATE_APPROVED", "WARNING")]),
+    item(3, "Elsewhere", "ERROR", [issue("UNKNOWN_UNIT", "ERROR"), issue("NO_EXPLANATION", "WARNING")], "Skupovi"),
+    item(4, "Pick one", "ERROR", [issue("INVALID_CONTENT", "ERROR")]),
+    item(5, "Odd", "ERROR", [issue("INVALID_CONTENT", "ERROR", "questions.4.hint: too long")]),
+  ] });
+  const fine = { type: "TRUE_FALSE", stem: "x", correct_answer: true, explanation: "e" };
+  open(); chooseMany([["kolegij.json", doc(fine, { ...fine, stem: "y" }, { ...fine, stem: "z" }, broken, { ...fine, stem: "w" })]]);
+  const table = await screen.findByRole("table", { name: "Pregled pitanja u datoteci kolegij.json" });
+  expect(mock.checkImport).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v2"));
+  expect(within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell")[3].textContent)).toEqual([
+    "UpozorenjeVeć imate pitanje s istim tekstom. Uvoz će ga preskočiti. Nedostaje objašnjenje. Pitanje će se uvesti bez njega.",
+    "UpozorenjeKolegij već ima odobreno pitanje s istim tekstom.",
+    "GreškaKolegij nema cjelinu „Skupovi“. Dodajte je u kolegij ili ispravite naziv. Redak 30.",
+    "GreškaTočno jedan odgovor mora biti označen kao točan. Redak 40.",
+    "GreškaPitanje nije ispravno zapisano: questions.4.hint: too long Redak 50.",
+  ]);
+  expect(screen.queryByText(/Usporedba s kolegijem nije uspjela/)).not.toBeInTheDocument();
+});
+
+it("says how many known questions the import skipped", async () => {
+  mock.importQuestions.mockResolvedValueOnce([{ id: "a" }]).mockResolvedValueOnce([]);
+  open(); chooseMany([["a.json", doc(good, noExplanation)]]); fireEvent.click(screen.getByRole("button", { name: "Uvezi nacrte" }));
+  expect(await screen.findByText(/Uvezeno: 1 pitanje kao privatni nacrti\. Preskočeno jer ih već imate: 1 pitanje\./)).toBeVisible();
+  chooseMany([["b.json", doc(good)]]); fireEvent.click(screen.getByRole("button", { name: "Uvezi nacrte" }));
+  expect(await screen.findByText("Ništa nije uvezeno. Preskočeno jer ih već imate: 1 pitanje.")).toBeVisible();
+  expect(onImported).toHaveBeenCalledTimes(1);
 });
 
 it("lists several files and imports them one after the other, stopping at a file the server refuses", async () => {
