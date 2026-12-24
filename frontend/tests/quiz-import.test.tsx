@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import { QuizImport } from "../src/components/quiz-import";
 
-const mock = vi.hoisted(() => ({ importQuestions: vi.fn(), checkImport: vi.fn() }));
+const mock = vi.hoisted(() => ({ importQuestions: vi.fn(), checkImport: vi.fn(), bulkTransitionQuestions: vi.fn() }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 const imported = [{ id: "q1", status: "DRAFT" }];
 const onImported = vi.fn();
@@ -141,7 +141,7 @@ it("warns about questions and topics the course already has or lacks, as the ser
   const fine = { type: "TRUE_FALSE", stem: "x", correct_answer: true, explanation: "e" };
   open(); chooseMany([["kolegij.json", doc(fine, { ...fine, stem: "y" }, { ...fine, stem: "z" }, broken, { ...fine, stem: "w" })]]);
   const table = await screen.findByRole("table", { name: "Pregled pitanja u datoteci kolegij.json" });
-  expect(mock.checkImport).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v2"));
+  expect(mock.checkImport).toHaveBeenCalledWith("course", expect.stringContaining("quiz-import-v2"), false);
   expect(within(table).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell")[3].textContent)).toEqual([
     "UpozorenjeVeć imate pitanje s istim tekstom. Uvoz će ga preskočiti. Nedostaje objašnjenje. Pitanje će se uvesti bez njega.",
     "UpozorenjeKolegij već ima odobreno pitanje s istim tekstom.",
@@ -150,6 +150,26 @@ it("warns about questions and topics the course already has or lacks, as the ser
     "GreškaPitanje nije ispravno zapisano: questions.4.hint: too long Redak 50.",
   ]);
   expect(screen.queryByText(/Usporedba s kolegijem nije uspjela/)).not.toBeInTheDocument();
+});
+
+it("lets an owner import with new units and publish everything at once, in batches", async () => {
+  const many = Array.from({ length: 60 }, (_, index) => ({ id: `q${index}` }));
+  mock.importQuestions.mockResolvedValue(many);
+  mock.checkImport.mockResolvedValue({ readable: true, message: null, version: "quiz-import-v2", total: 1, ok: 0, warnings: 1, errors: 0, items: [
+    { position: 1, line: 3, type: "TRUE_FALSE", stem: "x", course_unit: "Skupovi", status: "WARNING", issues: [{ code: "UNKNOWN_UNIT", severity: "WARNING", message: "" }] },
+  ] });
+  mock.bulkTransitionQuestions.mockResolvedValueOnce({ changed: 50 }).mockRejectedValueOnce(new Error("Offline")).mockResolvedValue({ changed: 10 });
+  render(<QuizImport courseId="course" disabled={false} onImported={vi.fn()} canCreateUnits canApprove />);
+  chooseMany([["kolegij.json", doc({ type: "TRUE_FALSE", stem: "x", correct_answer: true, explanation: "e", course_unit: "Skupovi" })]]);
+  expect(await screen.findByText(/Uvoz će stvoriti cjeline kojih još nema/)).toHaveTextContent("Skupovi");
+  fireEvent.click(screen.getByText("Uvezi nacrte"));
+  const publish = await screen.findByText("Objavi uvezeno (60 pitanja)");
+  expect(mock.importQuestions).toHaveBeenCalledWith("course", expect.any(String), [], { duplicates: "SKIP", createUnits: true });
+  fireEvent.click(publish);
+  // The second batch failed: its ten questions stay to be tried again.
+  fireEvent.click(await screen.findByText("Objavi uvezeno (10 pitanja)"));
+  await waitFor(() => expect(screen.queryByText(/Objavi uvezeno/)).not.toBeInTheDocument());
+  expect(mock.bulkTransitionQuestions.mock.calls.map((call) => call[1].question_ids.length)).toEqual([50, 10, 10]);
 });
 
 it("says how many known questions the import skipped", async () => {

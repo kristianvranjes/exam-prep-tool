@@ -114,6 +114,33 @@ def test_import_places_questions_in_named_units(clients):
     assert post(owner, course, "import", v1).status_code == 422
 
 
+def test_the_owner_may_create_the_units_a_file_names(clients):
+    owner, member, _, course = clients
+    logic = unit(owner, course, "Logika")
+    document = file(
+        short("First", explanation="Why", course_unit="Skupovi"),
+        short("Second", explanation="Why", course_unit="logika"),
+        short("Third", explanation="Why", course_unit="Relacije"),
+        short("Fourth", explanation="Why", course_unit="skupovi"),
+    )
+    for path in ("import/check", "import"):
+        assert post(member, course, path, document, create_units=True).status_code == 403
+    report = post(owner, course, "import/check", document, create_units=True).json()
+    assert [item["status"] for item in report["items"]] == ["WARNING", "OK", "WARNING", "WARNING"]
+    assert len(owner.get(f"/courses/{course}/units").json()) == 1  # the check saves nothing
+
+    rows = post(owner, course, "import", document, create_units=True).json()
+    units = owner.get(f"/courses/{course}/units").json()
+    assert [row["title"] for row in units] == ["Logika", "Skupovi", "Relacije"]
+    sets, relations = units[1]["id"], units[2]["id"]
+    assert [row["unit_ids"] for row in rows] == [[sets], [logic], [relations], [sets]]
+
+    # A refused import leaves no unit behind.
+    again = file(short("First", explanation="Why", course_unit="Novo"))
+    assert post(owner, course, "import", again, create_units=True).status_code == 409
+    assert len(owner.get(f"/courses/{course}/units").json()) == 3
+
+
 def test_numeric_unit_and_course_unit_do_not_clash(clients):
     owner, _, _, course = clients
     unit(owner, course, "Fizika")

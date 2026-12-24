@@ -156,11 +156,12 @@ export const api = {
     if (options.duplicates) params.set("duplicates", options.duplicates);
     if (options.importAs) params.set("import_as", options.importAs);
     if (options.skipInvalid) params.set("skip_invalid", "true");
+    if (options.createUnits) params.set("create_units", "true");
     const query = params.size ? `?${params}` : "";
     return request<OwnerQuestion[]>(`/courses/${courseId}/questions/import${query}`, { method: "POST", body: json });
   },
   /** Reports on every question of a file (errors, warnings, duplicates, unknown units) without saving anything. */
-  checkImport: (courseId: string, json: string) => request<ImportReport>(`/courses/${courseId}/questions/import/check`, { method: "POST", body: json }),
+  checkImport: (courseId: string, json: string, createUnits = false) => request<ImportReport>(`/courses/${courseId}/questions/import/check${createUnits ? "?create_units=true" : ""}`, { method: "POST", body: json }),
   question: (id: string) => request<Question>(`/questions/${id}`),
   editQuestion: (id: string, body: QuestionEdit) => request<OwnerQuestion>(`/questions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   transitionQuestion: (id: string, action: QuestionAction, reason?: string) => request<OwnerQuestion>(`/questions/${id}/${action}`, { method: "POST", ...(action === "reject" ? { body: JSON.stringify({ reason }) } : {}) }),
@@ -228,12 +229,12 @@ export const api = {
   preferences: () => request<Preferences>("/users/me/preferences"),
   savePreferences: (preferences: Preferences) => request<Preferences>("/users/me/preferences", { method: "PUT", body: JSON.stringify(preferences) }),
   course: (id: string) => request<Course>(`/courses/${id}`),
-  updateCourse: (id: string, body: { name: string; code: string | null; description: string | null }) => request<Course>(`/courses/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  updateCourse: (id: string, body: { name: string; code: string | null; description: string | null; year_of_study?: number | null }) => request<Course>(`/courses/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   archiveCourse: (id: string) => request<Course>(`/courses/${id}/archive`, { method: "POST" }),
   restoreCourse: (id: string) => request<Course>(`/courses/${id}/restore`, { method: "POST" }),
   // Only an archived course; the server checks the typed name again.
   deleteCourse: (id: string, confirmName: string) => request<void>(`/courses/${id}?confirm_name=${encodeURIComponent(confirmName)}`, { method: "DELETE" }),
-  createCourse: (body: { faculty_id: string; name: string; code?: string; description?: string }) => request<Course>("/courses", { method: "POST", body: JSON.stringify(body) }),
+  createCourse: (body: { faculty_id: string; name: string; code?: string; description?: string; year_of_study?: number }) => request<Course>("/courses", { method: "POST", body: JSON.stringify(body) }),
   // Moderators of any faculty may add one; the creator becomes its first moderator.
   createFaculty: (body: { name: string; university_name?: string }) => request<Faculty>("/faculties", { method: "POST", body: JSON.stringify(body) }),
   // Editing, archiving and deleting faculties is for the same people who may add one.
@@ -366,7 +367,7 @@ export type PublicQuestion = QuestionBase & { visibility: "MEMBER"; status: "APP
   /** TABLE, CIRCUIT, WAVEFORM: the layout without the key. */
   spec?: InteractiveSpec | null };
 /** What to do with a question whose text you already have: fail the import, leave it out, or overwrite it while it is still a draft. */
-export type ImportOptions = { duplicates?: "REJECT" | "SKIP" | "REPLACE"; importAs?: "DRAFT" | "PENDING_REVIEW"; skipInvalid?: boolean };
+export type ImportOptions = { duplicates?: "REJECT" | "SKIP" | "REPLACE"; importAs?: "DRAFT" | "PENDING_REVIEW"; skipInvalid?: boolean; /** Course owner only: units the file names and the course lacks are created. */ createUnits?: boolean };
 export type ImportIssueCode = "INVALID_CONTENT" | "NEEDS_V2" | "DUPLICATE_IN_FILE" | "UNKNOWN_UNIT" | "ARCHIVED_UNIT" | "DUPLICATE_OWN" | "DUPLICATE_APPROVED" | "NO_EXPLANATION";
 export type ImportItemReport = {
   position: number; line: number | null; type: string | null; stem: string | null; course_unit: string | null;

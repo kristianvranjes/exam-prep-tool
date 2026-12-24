@@ -7,7 +7,8 @@ base for exam scopes (MI/ZI/full exam) and unit-filtered practice planned in
 
 ## What exists now
 
-- A course OWNER creates, renames, describes, reorders, archives and restores units.
+- A course OWNER creates, renames, describes, reorders, archives and restores units. The form takes a
+  pasted list, one title per line, and an import can create the units its file names.
 - A course OWNER can also **merge** a unit into another active unit of the same course
   (`POST /units/{id}/merge`): its question links and exam-scope links move over without duplicates,
   the unit is deleted (not archived) and the positions are renumbered; an optional `title` renames the

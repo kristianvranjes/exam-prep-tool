@@ -181,7 +181,7 @@ export function AppShell() {
     event.preventDefault(); setBusy(true); setError("");
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
-    try { const course = await api.createCourse({ faculty_id: String(values.faculty_id), name: String(values.name), code: String(values.code || "") || undefined, description: String(values.description || "") || undefined }); setCourses(current => [...current, course]); selectCourse(course); form.reset(); }
+    try { const course = await api.createCourse({ faculty_id: String(values.faculty_id), name: String(values.name), code: String(values.code || "") || undefined, description: String(values.description || "") || undefined, year_of_study: values.year_of_study ? Number(values.year_of_study) : undefined }); setCourses(current => [...current, course]); selectCourse(course); form.reset(); }
     catch (e) { setError(e instanceof Error ? e.message : "Kolegij nije izrađen"); } finally { setBusy(false); }
   }
 

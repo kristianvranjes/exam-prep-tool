@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { api, type Faculty } from "../lib/api";
+import { YearOfStudy } from "./course-settings";
 import { FacultyList } from "./faculty-list";
 import { FacultyModeration } from "./faculty-moderation";
 import { Alert, Button, Input, PageHeader, Select, Surface } from "./ui";
@@ -41,6 +42,19 @@ export function FacultyWorkspace({ faculties, currentUserId, busy, createCourse,
 
   return <>
     <PageHeader title="Alati fakulteta" headingId="management-heading" kicker="Moderator" back={{ label: "Natrag na početnu", onClick: goHome }} />
+    <Surface className="mb-10">
+      <DraftForm onSubmit={createCourse} className="space-y-4" aria-label="Izradi kolegij">
+        <div><h2 className="text-lg font-semibold">Izradi kolegij</h2><p className="mt-1 text-sm text-muted">Zatim u kolegiju pod Upravljanje dodajte cjeline i uvezite pitanja.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-medium">Fakultet<Select key={faculties.length} name="faculty_id" required defaultValue={faculties.length === 1 ? faculties[0].id : ""} className="mt-2"><option value="" disabled>Odaberite fakultet</option>{faculties.map(faculty => <option key={faculty.id} value={faculty.id}>{faculty.name}</option>)}</Select></label>
+          <label className="block text-sm font-medium">Naziv kolegija<Input name="name" required maxLength={150} placeholder="npr. Prevođenje programskih jezika" className="mt-2" /></label>
+          <label className="block text-sm font-medium">Šifra (neobavezno)<Input name="code" maxLength={50} className="mt-2" /></label>
+          <label className="block text-sm font-medium">Godina studija (neobavezno)<YearOfStudy name="year_of_study" className="mt-2" /></label>
+        </div>
+        <label className="block text-sm font-medium">Opis (neobavezno)<textarea name="description" maxLength={2000} rows={3} className="mt-2 w-full border-2 border-line-strong bg-surface p-3 text-base" /></label>
+        <Button type="submit" disabled={busy || faculties.length === 0}>{busy ? "Izrada…" : "Izradi kolegij"}</Button>
+      </DraftForm>
+    </Surface>
     <FacultyModeration currentUserId={currentUserId} moderatedFaculties={faculties} />
     <Surface className="mt-10">
       <DraftForm onSubmit={addFaculty} className="space-y-4" aria-label="Dodaj fakultet">
@@ -52,14 +66,5 @@ export function FacultyWorkspace({ faculties, currentUserId, busy, createCourse,
       </DraftForm>
     </Surface>
     <FacultyList revision={listRevision} onChanged={() => onFacultiesChanged?.()} />
-    <Surface className="mt-10">
-      <DraftForm onSubmit={createCourse} className="space-y-4" aria-label="Izradi kolegij">
-        <div><h2 className="text-lg font-semibold">Izradi kolegij</h2><p className="mt-1 text-sm text-muted">Zajedničke kolegije mogu izraditi samo moderatori fakulteta.</p></div>
-        <label className="block text-sm font-medium">Fakultet<Select name="faculty_id" required defaultValue="" className="mt-2"><option value="" disabled>Odaberite fakultet</option>{faculties.map(faculty => <option key={faculty.id} value={faculty.id}>{faculty.name}</option>)}</Select></label>
-        <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium">Naziv kolegija<Input name="name" required maxLength={150} placeholder="npr. Prevođenje programskih jezika" className="mt-2" /></label><label className="block text-sm font-medium">Šifra (neobavezno)<Input name="code" maxLength={50} className="mt-2" /></label></div>
-        <label className="block text-sm font-medium">Opis (neobavezno)<textarea name="description" maxLength={2000} rows={3} className="mt-2 w-full rounded-control border border-line-strong bg-surface p-3 text-base" /></label>
-        <Button type="submit" disabled={busy || faculties.length === 0}>{busy ? "Izrada…" : "Izradi kolegij"}</Button>
-      </DraftForm>
-    </Surface>
   </>;
 }

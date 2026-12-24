@@ -42,18 +42,29 @@ it("explains an empty course to members", async () => {
   expect(screen.getByText("Vlasnik kolegija još nije dodao cjeline.")).toBeInTheDocument();
 });
 
-it("lets owners add a trimmed unit and resets the form", async () => {
+it("adds one trimmed unit and clears the box", async () => {
   mock.createUnit.mockResolvedValue(unit("u4", "Relations", 3));
   render(<CourseUnits courseId="course" isOwner />);
   const form = await screen.findByRole("form", { name: "Dodavanje cjeline kolegija" });
   expect(mock.units).toHaveBeenCalledWith("course", true);
-  fireEvent.change(within(form).getByLabelText("Naziv cjeline"), { target: { value: "  Relations " } });
-  fireEvent.change(within(form).getByLabelText("Opis (neobavezno)"), { target: { value: "   " } });
+  const box = within(form).getByLabelText("Nazivi cjelina, jedan u svakom retku");
+  fireEvent.change(box, { target: { value: "  Relations " } });
   fireEvent.click(within(form).getByRole("button", { name: "Dodaj cjelinu" }));
   await waitFor(() => expect(mock.createUnit).toHaveBeenCalledWith("course", { title: "Relations", description: null }));
   expect(await screen.findByText("Dodana cjelina Relations.")).toBeInTheDocument();
   expect(within(screen.getByRole("list", { name: "Popis cjelina kolegija" })).getAllByRole("listitem")[2]).toHaveTextContent("3. Relations");
-  await waitFor(() => expect(within(form).getByLabelText("Naziv cjeline")).toHaveValue(""));
+  await waitFor(() => expect(box).toHaveValue(""));
+});
+
+it("adds a pasted list in order and keeps what the server refused", async () => {
+  mock.createUnit.mockResolvedValueOnce(unit("u4", "Relations", 3)).mockRejectedValueOnce(new Error("A unit with this title already exists in the course"));
+  render(<CourseUnits courseId="course" isOwner />);
+  const box = await screen.findByLabelText("Nazivi cjelina, jedan u svakom retku");
+  fireEvent.change(box, { target: { value: "1. Relations\n\n2) Sets\n - Graphs\n3D modeli" } });
+  fireEvent.click(screen.getByRole("button", { name: "Dodaj 4 cjeline" }));
+  expect(await screen.findByText(/^Sets: /)).toBeInTheDocument();
+  expect(mock.createUnit.mock.calls.map((call) => call[1].title)).toEqual(["Relations", "Sets"]);
+  expect(box).toHaveValue("Sets\nGraphs\n3D modeli");
 });
 
 it("reorders active units and disables moves past either end", async () => {

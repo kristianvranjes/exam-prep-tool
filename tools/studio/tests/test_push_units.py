@@ -5,8 +5,14 @@ import httpx
 import pytest
 
 from studio.config import App, StudioError
-from studio.course import SourceRange, Unit
-from studio.push import AppClient, create_missing_units, match_unit, needs_app_unit
+from studio.course import CourseFile, SourceRange, Unit
+from studio.push import (
+    AppClient,
+    create_missing_units,
+    match_unit,
+    needs_app_unit,
+    push_cycles,
+)
 
 COURSE = "24d62ed8-362a-454e-94d6-4c20d37c4d17"
 APP = App(
@@ -99,3 +105,61 @@ def test_a_refused_creation_stops_with_the_reason() -> None:
     refusing = AppClient(APP, httpx.MockTransport(handler))
     with pytest.raises(StudioError, match="creating a unit failed: HTTP 403 Only the course owner"):
         create_missing_units(refusing, [unit("01", "Uvod")], [])
+
+
+def test_only_complete_and_missing_exam_cycles_are_created() -> None:
+    created: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/auth/config":
+            return httpx.Response(200, json={"password_login": True})
+        if path == "/auth/login":
+            return httpx.Response(200, json={})
+        if path == f"/courses/{COURSE}/units":
+            return httpx.Response(200, json=[row("Uvod"), row("Sintaksna analiza")])
+        assert path == f"/courses/{COURSE}/exam-scopes"
+        if request.method == "GET":
+            return httpx.Response(200, json=[{"academic_year": "2026/27", "name": "mi"}])
+        created.append(json.loads(request.content))
+        return httpx.Response(201, json={})
+
+    source = {"sources": [{"pdf": "a", "pages": "1-2"}]}
+    part = {"app_title": "Sintaksna analiza"} | source
+    course = CourseFile.model_validate(
+        {
+            "version": "studio-course-v1",
+            "course": {"name": "PPJ", "code": "PPJ"},
+            "units": [
+                {"id": "01", "title": "Uvod"} | source,
+                {"id": "02", "title": "Sintaksna analiza (1/2)"} | part,
+                {"id": "03", "title": "Sintaksna analiza (2/2)"} | part,
+            ],
+            "exam_cycles": [
+                {"name": "MI", "units": ["01"], "academic_year": "2026/27", "kind": "MIDTERM"},
+                {
+                    "name": "ZI",
+                    "units": ["01", "02", "03"],
+                    "academic_year": "2026/27",
+                    "kind": "FINAL",
+                    "starts_on": "2027-02-05",
+                },
+                {"name": "Blic", "units": ["01"]},
+            ],
+        }
+    )
+    lines = push_cycles(APP, course, lambda _: "x", transport=httpx.MockTransport(handler))
+    assert created == [
+        {
+            "name": "ZI",
+            "academic_year": "2026/27",
+            "kind": "FINAL",
+            "starts_on": "2027-02-05",
+            "unit_ids": ["id-Uvod", "id-Sintaksna analiza"],
+        }
+    ]
+    assert [line.split(":")[1].split(",")[0].strip() for line in lines] == [
+        "skipped",
+        "already in the app",
+        "created",
+    ]

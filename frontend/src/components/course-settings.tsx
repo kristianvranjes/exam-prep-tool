@@ -1,21 +1,29 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type Course } from "../lib/api";
-import { Alert, Badge, Button, Input, Surface } from "./ui";
+import { Alert, Badge, Button, Input, Select, Surface } from "./ui";
 import { DraftForm } from "./unsaved-changes";
 
+/** The year the course is taught in; it places the course in the catalogue. */
+export function YearOfStudy(props: ComponentProps<"select">) {
+  return <Select {...props}><option value="">Nije određena</option>{[1, 2, 3, 4, 5, 6].map(year => <option key={year} value={year}>{year}. godina</option>)}</Select>;
+}
+
 /** Course settings: the owner edits the details; the owner or a faculty moderator archives, restores and deletes. */
-export function CourseSettings({ course, canEdit = true, onUpdated, onDeleted }: {
+export function CourseSettings({ course, canEdit = true, canSetYear = false, onUpdated, onDeleted }: {
   course: Course;
   /** Only the owner edits the name, code and description. */
   canEdit?: boolean;
+  /** The server lets only a moderator of the faculty set the year of study. */
+  canSetYear?: boolean;
   onUpdated: (updated: Course) => void;
   onDeleted: (deleted: Course) => void;
 }) {
   const [name, setName] = useState(course.name);
   const [code, setCode] = useState(course.code ?? "");
   const [description, setDescription] = useState(course.description ?? "");
+  const [year, setYear] = useState(String(course.year_of_study ?? ""));
   const [busy, setBusy] = useState<"save" | "archive" | "delete" | null>(null);
   const [saveError, setSaveError] = useState("");
   const [lifecycleError, setLifecycleError] = useState("");
@@ -44,11 +52,13 @@ export function CourseSettings({ course, canEdit = true, onUpdated, onDeleted }:
         name: trimmedName,
         code: code.trim() || null,
         description: description.trim() || null,
+        ...(canSetYear ? { year_of_study: year ? Number(year) : null } : {}),
       });
       if (mounted.current) {
         setName(updated.name);
         setCode(updated.code ?? "");
         setDescription(updated.description ?? "");
+        setYear(String(updated.year_of_study ?? ""));
         setSavedRevision(value => value + 1);
         onUpdated(updated);
         setNotice("Podaci o kolegiju spremljeni.");
@@ -104,11 +114,12 @@ export function CourseSettings({ course, canEdit = true, onUpdated, onDeleted }:
   const archived = course.is_active === false;
   return <section id="course-settings" aria-label="Postavke kolegija" className="mt-8 space-y-6 border-t border-line pt-8">
     {canEdit && <Surface>
-      <DraftForm resetKey={JSON.stringify([course.name, course.code, course.description, savedRevision])} aria-label="Uređivanje kolegija" onSubmit={event => void save(event)} className="space-y-4">
+      <DraftForm resetKey={JSON.stringify([course.name, course.code, course.description, course.year_of_study, savedRevision])} aria-label="Uređivanje kolegija" onSubmit={event => void save(event)} className="space-y-4">
         <div><h3 className="text-lg font-semibold">Postavke kolegija</h3><p className="mt-1 text-sm text-muted">Ažurirajte podatke o kolegiju koje vide članovi.</p></div>
         <fieldset disabled={busy !== null} className="space-y-4">
           <label className="block text-sm font-medium">Naziv kolegija<Input className="mt-2" value={name} onChange={event => setName(event.target.value)} required maxLength={150} /></label>
           <label className="block text-sm font-medium">Šifra kolegija<Input className="mt-2" value={code} onChange={event => setCode(event.target.value)} maxLength={50} /></label>
+          {canSetYear && <label className="block text-sm font-medium">Godina studija (neobavezno)<YearOfStudy className="mt-2" value={year} onChange={event => setYear(event.target.value)} /></label>}
           <label className="block text-sm font-medium">Opis<textarea className="mt-2 w-full rounded-control border border-line-strong bg-surface p-3 text-base" value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} rows={4} /></label>
           <Button type="submit" disabled={busy !== null}>{busy === "save" ? "Spremanje…" : "Spremi kolegij"}</Button>
         </fieldset>

@@ -2,15 +2,27 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type CourseUnit } from "../lib/api";
+import { plural } from "../lib/plural";
 import { questionCount } from "../lib/utils";
 import { ExamScopes } from "./exam-scopes";
 import { Alert, Badge, Button, EmptyState, Input, LoadingState, Select, Surface } from "./ui";
 import { DraftForm } from "./unsaved-changes";
 
 const MAX_UNITS = 50;
+const MAX_TITLE = 150;
+const UNITS = ["cjelina", "cjeline", "cjelina"] as const;
+
+/** The unit titles in a pasted list: one per line, without a leading "1.", "2)" or bullet. */
+export function unitTitles(text: string) {
+  return text.split("\n").map((line) => line.replace(/^\s*(?:\d{1,2}[.)]|[-•*])\s+/, "").trim()).filter(Boolean);
+}
 const textareaClass = "mt-1 min-h-20 w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-foreground";
 
-export function CourseUnits({ courseId, isOwner }: { courseId: string; isOwner: boolean }) {
+export function CourseUnits({ courseId, isOwner, canManageScopes = isOwner }: {
+  courseId: string; isOwner: boolean;
+  /** Exam cycles are also open to moderators of the faculty; the units are the owner's. */
+  canManageScopes?: boolean;
+}) {
   const [units, setUnits] = useState<CourseUnit[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -20,6 +32,7 @@ export function CourseUnits({ courseId, isOwner }: { courseId: string; isOwner: 
   const [editing, setEditing] = useState<string | null>(null);
   const [merging, setMerging] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const [newTitles, setNewTitles] = useState("");
   const pending = useRef(false);
 
   useEffect(() => {
@@ -46,18 +59,24 @@ export function CourseUnits({ courseId, isOwner }: { courseId: string; isOwner: 
     setUnits((rows) => rows.map((row) => row.id === updated.id ? updated : row));
   }
 
+  /** Adds the listed units one after another; what the server refuses stays in the box, with every later line. */
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const title = String(data.get("title") ?? "").trim();
-    const description = String(data.get("description") ?? "").trim() || null;
-    if (!title) { setError("Unesite naziv cjeline."); return; }
+    const titles = unitTitles(newTitles);
+    if (titles.length === 0) { setError("Unesite naziv barem jedne cjeline."); return; }
+    const long = titles.find((title) => title.length > MAX_TITLE);
+    if (long) { setError(`Naziv cjeline smije imati najviše ${MAX_TITLE} znakova: ${long.slice(0, 60)}…`); return; }
+    let left = titles;
     const saved = await run(async () => {
-      const created = await api.createUnit(courseId, { title, description });
-      setUnits((rows) => [...rows, created]);
-    }, `Dodana cjelina ${title}.`);
-    if (saved) form.reset();
+      for (const title of titles) {
+        try {
+          const created = await api.createUnit(courseId, { title, description: null });
+          setUnits((rows) => [...rows, created]);
+        } catch (cause) { throw new Error(`${title}: ${cause instanceof Error ? cause.message : "cjelinu nije moguće dodati."}`); }
+        left = left.slice(1);
+      }
+    }, titles.length === 1 ? `Dodana cjelina ${titles[0]}.` : `Dodano: ${plural(titles.length, UNITS)}.`);
+    setNewTitles(saved ? "" : left.join("\n"));
   }
 
   function move(index: number, offset: -1 | 1) {
@@ -79,7 +98,7 @@ export function CourseUnits({ courseId, isOwner }: { courseId: string; isOwner: 
     {error && <Alert>{error}</Alert>}
     {notice && <Alert tone="info">{notice}</Alert>}
 
-    {!loading && !loadError && activeUnits.length === 0 && <EmptyState title="Još nema cjelina kolegija.">{isOwner ? "Dodajte prvu cjelinu u nastavku." : "Vlasnik kolegija još nije dodao cjeline."}</EmptyState>}
+    {!loading && !loadError && activeUnits.length === 0 && <EmptyState title="Još nema cjelina kolegija.">{isOwner ? "Dodajte cjeline u nastavku ili uvezite datoteku s pitanjima koja ih imenuje." : "Vlasnik kolegija još nije dodao cjeline."}</EmptyState>}
     {!loading && !loadError && activeUnits.length > 0 && <ol aria-label="Popis cjelina kolegija" className="border-t-2 border-line">
       {activeUnits.map((unit, index) => <li key={unit.id} className="min-w-0 border-b border-line py-4">
         {merging === unit.id
@@ -115,11 +134,10 @@ export function CourseUnits({ courseId, isOwner }: { courseId: string; isOwner: 
 
     {isOwner && !loading && !loadError && <Surface className="min-w-0">
       <DraftForm aria-label="Dodavanje cjeline kolegija" onSubmit={(event) => void create(event)} className="space-y-4">
-        <div><h4 className="text-lg font-semibold">Dodavanje cjeline</h4><p className="mt-1 text-sm text-muted">Nove cjeline dodaju se na kraj. Koristite Pomakni gore i Pomakni dolje kako biste ih uskladili s planom kolegija.</p></div>
+        <div><h4 className="text-lg font-semibold">Dodavanje cjelina</h4><p id="new-units-help" className="mt-1 text-sm text-muted">Zalijepite cijeli popis, npr. iz plana kolegija: svaki redak postaje jedna cjelina, istim redom. Redni brojevi i crtice na početku retka se izostavljaju. Opis možete dodati poslije, pod Uredi.</p></div>
         <fieldset disabled={busy || units.length >= MAX_UNITS} className="space-y-4">
-          <label className="block text-sm font-medium">Naziv cjeline<Input className="mt-1" name="title" required maxLength={150} /></label>
-          <label className="block text-sm font-medium">Opis (neobavezno)<textarea className={textareaClass} name="description" maxLength={2000} rows={2} /></label>
-          <Button type="submit">{busy ? "Spremanje…" : "Dodaj cjelinu"}</Button>
+          <label className="block text-sm font-medium">Nazivi cjelina, jedan u svakom retku<textarea className={textareaClass} name="titles" required rows={4} aria-describedby="new-units-help" value={newTitles} onChange={(event) => setNewTitles(event.target.value)} /></label>
+          <Button type="submit">{busy ? "Spremanje…" : unitTitles(newTitles).length > 1 ? `Dodaj ${plural(unitTitles(newTitles).length, ["cjelinu", "cjeline", "cjelina"])}` : "Dodaj cjelinu"}</Button>
         </fieldset>
         {units.length >= MAX_UNITS && <p className="text-sm text-muted">Kolegij ima najveći dopušteni broj cjelina ({MAX_UNITS}).</p>}
       </DraftForm>
@@ -135,7 +153,7 @@ export function CourseUnits({ courseId, isOwner }: { courseId: string; isOwner: 
       </ul>
     </details>}
 
-    {!loading && !loadError && <ExamScopes courseId={courseId} isOwner={isOwner} units={units} />}
+    {!loading && !loadError && <ExamScopes courseId={courseId} isOwner={canManageScopes} units={units} />}
   </section>;
 }
 

@@ -129,7 +129,7 @@ describe("authentication and course flow", () => {
     fireEvent.change(within(form).getByLabelText("Fakultet"), { target: { value: "faculty-1" } });
     fireEvent.change(within(form).getByLabelText("Naziv kolegija"), { target: { value: "Algorithms" } });
     fireEvent.submit(form);
-    await waitFor(() => expect(apiMock.createCourse).toHaveBeenCalledWith({ faculty_id: "faculty-1", name: "Algorithms", code: undefined, description: undefined }));
+    await waitFor(() => expect(apiMock.createCourse).toHaveBeenCalledWith({ faculty_id: "faculty-1", name: "Algorithms", code: undefined, description: undefined, year_of_study: undefined }));
     expect(await screen.findByRole("heading", { name: "Algorithms" })).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Prvo upišite kolegij koji polažete" })).not.toBeInTheDocument();
   });

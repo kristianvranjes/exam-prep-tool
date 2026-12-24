@@ -170,9 +170,9 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
         {/* The owner edits the course; the owner and faculty moderators archive, restore and delete it. */}
         <Button variant="secondary" aria-pressed={moreDestination === "settings"} onClick={() => setMoreDestination("settings")}>Postavke kolegija</Button>
       </div>
-      {unitsOpened && <div hidden={moreDestination !== "units"}><CourseUnits courseId={course.id} isOwner={isOwner} /></div>}
+      {unitsOpened && <div hidden={moreDestination !== "units"}><CourseUnits courseId={course.id} isOwner={isOwner} canManageScopes={isOwner || isModerator} /></div>}
       {moreDestination === "analysis" && <ItemAnalysisView courseId={course.id} onOpenQuestion={openQuestion} />}
-      <div hidden={moreDestination !== "settings"}><CourseSettings course={course} canEdit={isOwner} onUpdated={onUpdated} onDeleted={onDeleted} /></div>
+      <div hidden={moreDestination !== "settings"}><CourseSettings course={course} canEdit={isOwner} canSetYear={isModerator} onUpdated={onUpdated} onDeleted={onDeleted} /></div>
     </section> : destination === "more" && <div id="course-more">{managersOnly("Cjeline i postavke")}</div>}
   </section>;
 }

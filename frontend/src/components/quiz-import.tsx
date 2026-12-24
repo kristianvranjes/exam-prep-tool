@@ -16,6 +16,8 @@ const statusLabel: Record<ImportStatus, string> = { OK: "U redu", WARNING: "Upoz
 const statusTone: Record<ImportStatus, string> = { OK: "text-success", WARNING: "text-pending", ERROR: "text-danger" };
 const ROW_LIMIT = 200;
 const MAX_BYTES = 2097152;
+/** The server approves at most this many questions per request. */
+const APPROVE_BATCH = 50;
 
 /** One line per file: what it holds and what the preview found, in words. */
 function fileSummary(inspection: ImportInspection | undefined) {
@@ -54,8 +56,12 @@ function ImportPreview({ name, inspection }: { name: string; inspection: ImportI
   </div>;
 }
 
-export function QuizImport({ courseId, disabled, onImported, units = [] }: {
+export function QuizImport({ courseId, disabled, onImported, units = [], canCreateUnits = false, canApprove = false }: {
   courseId: string; disabled: boolean; onImported: (questions: OwnerQuestion[]) => void; units?: CourseUnit[];
+  /** The course owner: units a file names and the course lacks are created. */
+  canCreateUnits?: boolean;
+  /** An owner who also moderates the faculty may publish their own import at once. */
+  canApprove?: boolean;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [inspections, setInspections] = useState<Record<string, ImportInspection>>({});
@@ -68,6 +74,7 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
   const [error, setError] = useState("");
   const [copyError, setCopyError] = useState("");
   const [notice, setNotice] = useState("");
+  const [toApprove, setToApprove] = useState<string[]>([]);
   const id = useId();
   const key = (file: File, index: number) => `${index}:${file.name}:${file.size}`;
 
@@ -79,7 +86,7 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
       try { text = await file.text(); } catch { return { readable: false }; }
       const local = inspectImport(text);
       if (!local.readable || file.size > MAX_BYTES) return local;
-      try { return mergeReport(local, await api.checkImport(courseId, text)); } catch { return { ...local, partial: true }; }
+      try { return mergeReport(local, await api.checkImport(courseId, text, canCreateUnits)); } catch { return { ...local, partial: true }; }
     }
     void (async () => {
       for (const [index, file] of files.entries()) {
@@ -89,7 +96,7 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
       }
     })();
     return () => { current = false; };
-  }, [files, courseId]);
+  }, [files, courseId, canCreateUnits]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,7 +116,7 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
           const text = await file.text();
           let total: number;
           try { total = JSON.parse(text)?.questions?.length ?? 0; } catch { throw new Error("Neispravan JSON. Spremite samo JSON objekt, bez Markdown ograda."); }
-          const questions = await api.importQuestions(courseId, text, unitId ? [unitId] : [], { duplicates: "SKIP" });
+          const questions = await api.importQuestions(courseId, text, unitId ? [unitId] : [], { duplicates: "SKIP", ...(canCreateUnits ? { createUnits: true } : {}) });
           imported.push(...questions);
           skipped += Math.max(0, total - questions.length);
         } catch (cause) {
@@ -120,7 +127,8 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
       }
       const known = skipped ? `Preskočeno jer ih već imate: ${plural(skipped, QUESTIONS)}.` : "";
       if (imported.length > 0) {
-        setNotice(`Uvezeno: ${plural(imported.length, QUESTIONS)} kao privatni nacrti. ${known ? `${known} ` : ""}Provjerite svaki nacrt, a zatim ga po potrebi pošaljite na pregled fakulteta.`);
+        setNotice(`Uvezeno: ${plural(imported.length, QUESTIONS)} kao privatni nacrti. ${known ? `${known} ` : ""}${canApprove ? "Pregledajte ih, a zatim ih objavite odjednom ili jedno po jedno." : "Provjerite svaki nacrt, a zatim ga po potrebi pošaljite na pregled fakulteta."}`);
+        if (canApprove) setToApprove((ids) => [...ids, ...imported.map((question) => question.id)]);
         onImported(imported);
       } else if (known) setNotice(`Ništa nije uvezeno. ${known}`);
       setFiles(left); setActive(0); setInspections({});
@@ -129,8 +137,27 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
     } finally { pending.current = false; setBusy(false); }
   }
 
+  /** Publishes the imported drafts in batches; a refused batch stays, with every later one, to be tried again. */
+  async function approveAll() {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError(""); setNotice("");
+    let left = toApprove;
+    try {
+      while (left.length > 0) {
+        await api.bulkTransitionQuestions(courseId, { question_ids: left.slice(0, APPROVE_BATCH), action: "approve" });
+        left = left.slice(APPROVE_BATCH);
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pitanja nisu objavljena. Pokušajte ponovno."); }
+    finally {
+      const done = toApprove.length - left.length;
+      if (done > 0) { setNotice(`Objavljeno: ${plural(done, QUESTIONS)}.`); onImported([]); }
+      setToApprove(left); pending.current = false; setBusy(false);
+    }
+  }
+
   const activeFile = files[Math.min(active, files.length - 1)];
   const activeIndex = activeFile ? files.indexOf(activeFile) : -1;
+  const newUnits = [...new Set(files.flatMap((file, index) => { const result = inspections[key(file, index)]; return result?.readable ? result.newUnits ?? [] : []; }))];
   const failing = files.filter((file, index) => { const result = inspections[key(file, index)]; return result?.readable && result.errors > 0; }).length;
 
   return <details className="min-w-0 rounded-card border border-line bg-surface px-card py-3 sm:px-card-lg">
@@ -172,11 +199,17 @@ export function QuizImport({ courseId, disabled, onImported, units = [] }: {
           </button></li>)}</ul>
         <ImportPreview name={activeFile?.name ?? ""} inspection={activeFile ? inspections[key(activeFile, activeIndex)] : undefined} />
       </div>}
+      {newUnits.length > 0 && <p className="text-sm">Uvoz će stvoriti cjeline kojih još nema: <strong>{newUnits.join(", ")}</strong>.</p>}
       {failing > 0 && <p className="text-sm text-muted">{failing === 1 ? "Datoteku s greškom poslužitelj će odbiti" : "Datoteke s greškom poslužitelj će odbiti"}: ispravite je i ponovno odaberite.</p>}
       <Button type="submit" variant="secondary" disabled={busy || disabled || files.length === 0}>{busy ? "Uvoz…" : "Uvezi nacrte"}</Button>
     </form>
     {error && <Alert id={`${id}-error`}>{error}</Alert>}
     {notice && <Alert tone="info">{notice}</Alert>}
+    {toApprove.length > 0 && <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+      <Button type="button" disabled={busy || disabled} onClick={() => void approveAll()}>{busy ? "Objavljivanje…" : `Objavi uvezeno (${plural(toApprove.length, QUESTIONS)})`}</Button>
+      <Button type="button" variant="ghost" disabled={busy} onClick={() => setToApprove([])}>Ostavi kao nacrte</Button>
+      <p className="w-full text-sm text-muted">Objavite tek kad pregledate pitanja i odgovore: studenti ih odmah vide.</p>
+    </div>}
     </div>
   </details>;
 }
