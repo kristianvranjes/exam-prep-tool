@@ -67,3 +67,32 @@ def test_invalid_and_conflicting_import_is_atomic(clients):
     conflict["questions"][0]["stem"] = "New question written before the conflict"
     assert owner.post(path, json=conflict).status_code == 409
     assert counts() == before
+
+
+def test_a_student_cannot_flood_the_review_queue(clients):
+    owner, member, _, course = clients
+    path = f"/courses/{course}/questions/import"
+
+    def file(name, count):
+        questions = [
+            {"type": "TRUE_FALSE", "stem": f"{name} {i}", "correct_answer": True}
+            for i in range(count)
+        ]
+        return {"version": "quiz-import-v2", "questions": questions}
+
+    def send(client, name, count, **params):
+        return client.post(path, json=file(name, count), params=params)
+
+    assert send(member, "waiting", 51, import_as="PENDING_REVIEW").status_code == 409
+    assert counts()[0] == 0
+    assert send(member, "waiting", 50, import_as="PENDING_REVIEW").status_code == 201
+    draft = send(member, "draft", 1).json()[0]["id"]
+    assert member.post(f"/questions/{draft}/submit").status_code == 409
+    bulk = {"question_ids": [draft], "action": "submit"}
+    assert member.post(f"/courses/{course}/questions/transition", json=bulk).status_code == 409
+    assert send(member, "drafts", 450).status_code == 409
+    assert send(member, "drafts", 449).status_code == 201
+    one = {"type": "TRUE_FALSE", "stem": "One more", "correct_answer": True}
+    assert member.post(f"/courses/{course}/questions", json=one).status_code == 409
+    # The course owner prepares whole exams and has no such limit.
+    assert send(owner, "owner", 51, import_as="PENDING_REVIEW").status_code == 201

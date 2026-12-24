@@ -169,6 +169,9 @@ def test_actual_app_origin_policy(environment, samesite, secure, guarded):
             service = importlib.reload(main_module).app
         with patch("app.api.auth.Settings", return_value=settings), TestClient(service) as client:
             assert client.get("/health").status_code == 200
+            documented = 200 if environment == "development" else 404
+            assert client.get("/openapi.json").status_code == documented
+            assert client.get("/docs").status_code == documented
             for origin in [None, "null", "https://untrusted.example"]:
                 headers = {"Origin": origin} if origin else {}
                 response = client.post("/auth/logout", headers=headers)

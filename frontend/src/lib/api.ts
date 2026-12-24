@@ -63,6 +63,8 @@ export function errorMessage(path: string, status: number, payload: { detail?: u
 // The backend answers in English; the messages people meet most are shown in Croatian,
 // the rest as they arrive.
 const BACKEND_MESSAGES: Readonly<Record<string, string>> = {
+  "At most 500 unpublished questions per course are allowed": "U jednom kolegiju možete imati najviše 500 neobjavljenih pitanja.",
+  "At most 50 of your questions can wait for review in a course": "Na pregled u jednom kolegiju može čekati najviše 50 vaših pitanja.",
   "Invalid email or password": "Neispravna e-pošta ili lozinka",
   "Google sign-in failed": "Prijava Googleom nije uspjela. Pokušajte ponovno.",
   "Google is not reachable; try again": "Google trenutno nije dostupan. Pokušajte ponovno.",

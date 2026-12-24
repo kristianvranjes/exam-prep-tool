@@ -36,6 +36,7 @@ from app.services.courses import get_member_course
 from app.services.questions.service import (
     add_version,
     apply_transition,
+    check_member_quota,
     owner_view,
     save_content,
 )
@@ -296,6 +297,15 @@ def import_questions(
     `skip_invalid`, a question naming an unknown or archived unit is left out instead of failing.
     """
     get_member_course(db, user, course_id)
+    count = len(document.questions)
+    # Counts skipped and replaced questions too: a rough ceiling is enough here.
+    check_member_quota(
+        db,
+        user,
+        course_id,
+        creating=count,
+        submitting=count if import_as == "PENDING_REVIEW" else 0,
+    )
     try:
         # The `unit_ids` selection is the default for questions that do not name a unit.
         default_units = validate_unit_links(db, course_id, unit_ids or [])

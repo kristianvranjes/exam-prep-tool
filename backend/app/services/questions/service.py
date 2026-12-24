@@ -292,10 +292,34 @@ def add_version(db: Session, question: Question, user: User, reason: str) -> Non
     )
 
 
+def check_member_quota(
+    db: Session, user: User, course_id: UUID, *, creating: int = 0, submitting: int = 0
+) -> None:
+    """Keep one student from filling the review queue or the database; managers have no limit."""
+    if course_moderator(db, user, course_id) or is_course_owner(db, user, course_id):
+        return
+    unpublished, waiting = db.execute(
+        select(func.count(), func.count().filter(Question.status == "PENDING_REVIEW")).where(
+            Question.course_id == course_id,
+            Question.created_by_user_id == user.id,
+            Question.status.in_(UNPUBLISHED),
+        )
+    ).one()
+    if creating and unpublished + creating > MEMBER_MAX_UNPUBLISHED:
+        raise HTTPException(
+            409, f"At most {MEMBER_MAX_UNPUBLISHED} unpublished questions per course are allowed"
+        )
+    if submitting and waiting + submitting > MEMBER_MAX_WAITING:
+        raise HTTPException(
+            409, f"At most {MEMBER_MAX_WAITING} of your questions can wait for review in a course"
+        )
+
+
 def create_question(
     db: Session, user: User, course_id: UUID, data: QuestionCreate
 ) -> OwnerQuestion:
     get_member_course(db, user, course_id)
+    check_member_quota(db, user, course_id, creating=1)
     try:
         units = validate_unit_links(db, course_id, data.unit_ids)
         question = Question(
@@ -369,6 +393,9 @@ TRANSITIONS = {
 }
 # Creators withdraw (archive) their own unpublished questions; shared ones need a moderator.
 UNPUBLISHED = ("DRAFT", "PENDING_REVIEW", "REJECTED")
+# Per student and course; one full import file still fits as drafts.
+MEMBER_MAX_UNPUBLISHED = 500
+MEMBER_MAX_WAITING = 50
 
 
 def check_transition(
@@ -470,6 +497,8 @@ def transition(
     owner = moderator and is_course_owner(db, user, question.course_id)
     try:
         check_transition(db, user, question, action, moderator, owner)
+        if action == "submit":
+            check_member_quota(db, user, question.course_id, submitting=1)
     except HTTPException:
         db.rollback()
         raise
@@ -512,6 +541,8 @@ def bulk_transition(
             f"{len(refused)} of {len(questions)} selected questions cannot be changed this way "
             f"({refused[0].detail}); nothing was saved",
         )
+    if data.action == "submit":
+        check_member_quota(db, user, course_id, submitting=len(questions))
     save_transitions(db, user, questions, data.action, data.reason)
     return BulkQuestionTransitionResult(changed=len(questions))
 

@@ -153,6 +153,10 @@ including without Content-Length. No file is saved or executed. Text is rendered
 through existing React text output. Validation returns 422 with up to five field-path
 errors without echoing the document; wrong content type is 415 and oversize is 413.
 
+A student may have at most 500 unpublished questions and 50 questions waiting for review in one
+course; an import over that returns 409 and saves nothing. The course owner and faculty moderators
+have no such limit.
+
 `POST /courses/{course_id}/questions/import/check` is a dry run: it reports per question
 (position, line in the file, status, issues) what the import would do, including unknown units,
 duplicates within the file, questions you already have or that are already approved, and

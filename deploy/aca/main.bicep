@@ -204,9 +204,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
               value: 'true'
             }
             {
-              // Vercel and Azure are different sites, so cookies must be SameSite=None.
+              // The browser reaches the API through Vercel's /api rewrite, so the cookie is first-party.
               name: 'SESSION_COOKIE_SAMESITE'
-              value: 'none'
+              value: 'lax'
             }
             {
               name: 'SESSION_COOKIE_NAME'

@@ -45,8 +45,8 @@ class AuthRateLimiter:
             # Behind the hosting proxy or a campus network a whole class is one client. A Google
             # token cannot be guessed like a password, so only the total bounds this one.
             "/auth/google": _Window(
-                settings.auth_login_max_total_attempts,
-                settings.auth_login_max_total_attempts,
+                settings.auth_google_max_total_attempts,
+                settings.auth_google_max_total_attempts,
                 settings.auth_login_window_seconds,
             ),
             "/auth/register": _Window(
