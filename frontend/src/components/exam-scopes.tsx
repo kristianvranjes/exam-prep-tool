@@ -2,7 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, type CourseUnit, type ExamScope, type ExamScopeBody, type ExamScopeKind } from "../lib/api";
-import { Alert, Badge, Button, EmptyState, Input, LoadingState, Select, Surface } from "./ui";
+import { Alert, Badge, Button, ChoiceChip, EmptyState, Input, LoadingState, Select, Surface } from "./ui";
 import { DraftForm } from "./unsaved-changes";
 import { questionCount } from "../lib/utils";
 import { pluralForm } from "../lib/plural";
@@ -172,7 +172,7 @@ function CopyYear({ years, busy, onCopy }: { years: string[]; busy: boolean; onC
           {years.map((year) => <option key={year} value={year}>{year}</option>)}
         </Select>
       </label>
-      <label className="block text-sm font-medium">U akademsku godinu<Input className="mt-1 w-32" value={to} onChange={(event) => setTo(event.target.value)} placeholder="npr. 2026/27" /></label>
+      <label className="block text-sm font-medium">U akademsku godinu<Input className="mt-1 block w-32" value={to} onChange={(event) => setTo(event.target.value)} placeholder="npr. 2026/27" /></label>
       <Button type="submit" variant="secondary">Kopiraj cikluse</Button>
     </fieldset>
     {error && <Alert>{error}</Alert>}
@@ -228,9 +228,8 @@ function ScopeForm({ scope, units, busy, onSave, onCancel }: {
       </div>
       <fieldset>
         <legend className="text-sm font-medium">Pokrivene cjeline</legend>
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">{offered.map((unit) => <label key={unit.id} className="text-sm">
-          <input type="checkbox" checked={chosen.includes(unit.id)} onChange={(event) => setChosen((ids) => event.target.checked ? [...ids, unit.id] : ids.filter((id) => id !== unit.id))} />{unit.title}{unit.is_archived ? " (arhivirano)" : ""}
-        </label>)}</div>
+        <div className="mt-2 flex flex-wrap gap-2">{offered.map((unit) => <ChoiceChip key={unit.id} kind="checkbox" label={unit.title + (unit.is_archived ? " (arhivirano)" : "")}
+          checked={chosen.includes(unit.id)} onChange={() => setChosen((ids) => ids.includes(unit.id) ? ids.filter((id) => id !== unit.id) : [...ids, unit.id])} />)}</div>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button variant="ghost" onClick={() => setChosen(offered.filter((unit) => !unit.is_archived).map((unit) => unit.id))}>Odaberi sve aktivne cjeline</Button>
           <Button variant="ghost" onClick={() => setChosen([])}>Očisti odabir</Button>

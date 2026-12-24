@@ -5,6 +5,7 @@ import {
   blanks, circuitSignals, fold, gateNames, gateSymbols, invertedGates,
   type CircuitSpec, type GateType, type InteractiveSpec, type InteractiveType, type TableSpec, type WaveformSpec,
 } from "../lib/interactive";
+import { ChoiceChip } from "./ui";
 import { cn } from "../lib/utils";
 
 type Values = (string | null)[];
@@ -225,12 +226,11 @@ function CircuitBoard({ id, spec, values, set, change, disabled, correct }: Boar
       return <fieldset key={gate.id} className="flex flex-col gap-2">
         <legend className="label-caps mb-2">Prazno mjesto {gate.id} · ulazi {gate.inputs.join(", ")}</legend>
         <div className="flex flex-wrap gap-2">
-          {(gate.choices ?? []).map(choice => <label key={choice} className={cn("flex min-h-11 items-center gap-2 border-2 px-3",
-            value === choice ? "border-accent bg-accent-surface" : "border-line-strong", readOnly ? "cursor-default" : "cursor-pointer hover:bg-track")}>
-            <input type="radio" name={`${id}-slot-${gate.id}`} checked={value === choice} disabled={readOnly} onChange={() => set(i, choice)} className="accent-accent" />
+          {(gate.choices ?? []).map(choice => <ChoiceChip key={choice} kind="radio" name={`${id}-slot-${gate.id}`} label={gateNames[choice]}
+            checked={value === choice} disabled={readOnly} onChange={() => set(i, choice)}>
             <span aria-hidden="true" className="font-mono font-bold">{gateSymbols[choice]}{invertedGates.has(choice) ? " ○" : ""}</span>
             <span>{gateNames[choice]}</span>
-          </label>)}
+          </ChoiceChip>)}
         </div>
         {expected !== undefined && <p className="text-sm text-muted">Vaš izbor: {value ? gateNames[value as GateType] : "ništa"} · rješenje autora: {gateNames[expected as GateType] ?? expected}</p>}
       </fieldset>;

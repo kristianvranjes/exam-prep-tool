@@ -110,7 +110,6 @@ export function CourseManagement({ course, currentUserId, isModerator, tab, onTa
 }
 
 /**
-/**
  * 23d: proposals are new questions waiting for review ("Nova pitanja") and suggested edits of existing ones
  * ("Izmjene pitanja"), each in its own view; both stay mounted once opened.
  */

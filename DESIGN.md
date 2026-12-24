@@ -249,6 +249,9 @@ Implemented in `application-frame.tsx` (`ApplicationFrame`); routes in
   - `danger`: filled `danger`, the final destructive step.
   - `tab`: the course tabs (Učenje, Ispit, Napredak, Pitanja i materijali, Upravljanje), underlined (2px, accent) on
     `aria-current="page"`.
+- **Choices**: no round radio is ever visible. One of several is a `ChoiceChip kind="radio"` (filled when chosen) or, for an
+  answer, an `OptionRow`; any number from a short list is `ChoiceChip kind="checkbox"` (tick and accent). A single yes/no and
+  row selection in a list or table keep the checkbox, drawn by the base styles as a sharp 20 px square with a tick.
 - **Input / Select**: 2px `line-strong` border, `surface` fill, 44 px tall; border goes to
   `muted` on hover. `textarea`, checkboxes and radios are themed in base styles
   (18 px, `accent-color: accent`).

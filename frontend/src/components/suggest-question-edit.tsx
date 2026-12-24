@@ -108,7 +108,7 @@ export function SuggestQuestionEdit({ question }: { question: SuggestableQuestio
           <textarea name="explanation" maxLength={2000} className={textareaClass} />
         </label>
         <label className="block text-sm font-medium">Predložena težina
-          <Input name="difficulty" type="number" min={1} max={5} className="mt-1 sm:w-24" />
+          <Input name="difficulty" type="number" min={1} max={5} className="mt-1 block sm:w-24" />
         </label>
         {question.type === "MULTIPLE_CHOICE" && <>
           {question.options.map(option => <label key={option.position} className="block text-sm font-medium">Predloženi tekst opcije {option.position + 1}
