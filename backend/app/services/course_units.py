@@ -105,7 +105,7 @@ def commit_unit(db: Session, unit: CourseUnit) -> CourseUnitResponse:
 def add_unit(
     db: Session, user: User, course_id: UUID, title: str, description: str | None = None
 ) -> CourseUnit:
-    """Append a unit to the course; the caller has checked the owner and commits."""
+    """Append a unit to the course; the caller has checked the owner and handles a taken title."""
     lock_course(db, course_id)
     total, last = db.execute(
         select(func.count(), func.max(CourseUnit.position)).where(CourseUnit.course_id == course_id)
@@ -123,7 +123,6 @@ def add_unit(
         created_by_user_id=user.id,
     )
     db.add(unit)
-    db.flush()
     return unit
 
 
