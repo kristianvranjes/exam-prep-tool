@@ -343,6 +343,7 @@ def import_questions(
             for title in titles:
                 if normalize(title) not in by_title:
                     by_title[normalize(title)] = add_unit(db, user, course_id, title)
+                    db.flush()  # the next unit counts this one for its position
         existing: dict[str, Question] = {}
         if duplicates != "REJECT":
             stems = {stem_key(c) for c in document.questions}
