@@ -52,7 +52,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
   const focusFeedback = useRef(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const form = useRef<HTMLFormElement>(null);
+  const questionView = useRef<HTMLDivElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const question = attempt.questions[index];
   const progressItems = attempt.questions.map((item, position) => ({
@@ -232,7 +232,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
     if (action.kind === "help") { setShortcutsOpen(true); return true; }
     // Only the question view takes shortcuts, and never while a request is running.
     if (busy || confirmation || review || timeUp) return false;
-    if (action.kind === "primary") { if (target !== document.body && !form.current?.contains(target)) return false; primary(); return true; }
+    if (action.kind === "primary") { if (target !== document.body && !questionView.current?.contains(target)) return false; primary(); return true; }
     if (action.kind === "next") { if (!canMoveAhead) return false; navigate(index + 1); return true; }
     if (action.kind === "previous") { if (index === 0) return false; navigate(index - 1); return true; }
     if (action.kind === "favorite") { if (!question.source_question_id) return false; void favorites.toggle(question); return true; }
@@ -240,7 +240,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
     const choice = feedback || sessionClosed ? null : shortcutAnswer(question, action.key, answer);
     if (!choice) return false;
     changeAnswer(choice.answer);
-    Array.from(form.current?.querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]") ?? []).filter(input => input.name === question.id)[choice.index]?.focus();
+    Array.from(questionView.current?.querySelectorAll<HTMLInputElement>("input[type=radio], input[type=checkbox]") ?? []).filter(input => input.name === question.id)[choice.index]?.focus();
     return true;
   });
 
@@ -332,7 +332,8 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
       <p className="text-sm text-muted">{immediate ? "Neprovjereni odgovori ocjenjuju se na kraju." : "Rezultati se prikazuju nakon konačne predaje."} Kratki odgovori zahtijevaju samoprocjenu.</p>
         </section>}
         <div hidden={confirmation !== null || review || timeUp}>
-      <form ref={form} className="flex min-w-0 flex-col gap-6" onSubmit={event => { event.preventDefault(); primary(); }}>
+      <div ref={questionView} className="flex min-w-0 flex-col gap-6">
+        {/* Outside the answer form: the report dialog has its own form, and a browser drops the submit of a nested one. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 ref={questionHeading} tabIndex={-1} className="text-base font-semibold">Pitanje {index + 1} od {attempt.questions.length}</h2>
@@ -347,6 +348,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
             </Button>
           </div>
         </div>
+      <form className="flex min-w-0 flex-col gap-6" onSubmit={event => { event.preventDefault(); primary(); }}>
         {paper && question.points != null && <p className="-mt-4 text-sm text-muted">{paperItemMeta(index + 1, question.label, question.points)}</p>}
         <QuestionUnits units={question.units} />
         <QuizAnswerEditor question={question} answer={answer} change={changeAnswer} disabled={busy} feedback={feedback} shortcuts />
@@ -362,6 +364,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
             <Button type="submit" className="ml-auto" disabled={busy || !valid} aria-describedby={!valid ? "answer-help" : undefined} aria-keyshortcuts="Enter">{saving ? "Spremam…" : immediate && !feedback ? (busy ? "Provjeravam…" : "Provjeri odgovor") : immediate ? (finishesFromQuestion ? (busy ? "Završavam…" : "Završi vježbu") : finalQuestion ? "Nastavi na pregled" : "Sljedeće pitanje") : finalQuestion ? "Spremi i pregledaj" : "Spremi i dalje"}</Button>
           </div>
       </form>
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-sm text-muted">{progress}</p>
         <Button variant="ghost" aria-keyshortcuts="?" aria-haspopup="dialog" className="ml-auto hidden text-muted pointer-fine:inline-flex" onClick={() => setShortcutsOpen(true)}>Pritisnite <kbd>?</kbd> za prečace</Button>
