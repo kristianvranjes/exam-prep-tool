@@ -7,7 +7,6 @@ const apiMock = vi.hoisted(() => ({
   preferences: vi.fn().mockRejectedValue(new Error("no saved preferences")), savePreferences: vi.fn(),
   faculties: vi.fn(),
   moderatorStatus: vi.fn().mockResolvedValue({ is_moderator: true }),
-  materials: vi.fn().mockResolvedValue([]),
   reviewProgressSummary: vi.fn().mockResolvedValue({ reviewed_questions: 0, resolved_review_count: 0 }),
   questions: vi.fn().mockResolvedValue([{ status: "APPROVED" }]),
   me: vi.fn(),
@@ -38,7 +37,6 @@ const apiMock = vi.hoisted(() => ({
 vi.mock("../src/lib/api", () => ({ api: apiMock }));
 vi.mock("../src/lib/practice-api", () => ({ practiceApi: { history: vi.fn().mockResolvedValue([]),
   availability: vi.fn().mockResolvedValue({ course_total: 1, total: 1, by_type: [], by_unit: [] }) } }));
-vi.mock("../src/components/course-materials", () => ({ CourseMaterials: ({ courseId }: { courseId: string }) => <section aria-label="Course materials">Materials for {courseId}</section> }));
 vi.mock("../src/components/practice-quiz", () => ({ PracticeQuiz: ({ courseId, adaptiveReviewRequest }: { courseId: string; adaptiveReviewRequest: number }) => <section aria-label="Vježba">Practice for {courseId} · handoff {adaptiveReviewRequest}</section> }));
 vi.mock("../src/components/progress-panel", () => ({ ProgressPanel: ({ courseId, onOpenAdaptiveReview }: { courseId: string; onOpenAdaptiveReview: () => void }) => <section aria-label="Napredak">Progress for {courseId}<button onClick={onOpenAdaptiveReview}>Započni preporučenu vježbu</button></section> }));
 vi.mock("../src/components/question-bank", () => ({ QuestionBank: ({ courseId }: { courseId: string }) => <section aria-label="Baza pitanja">Questions for {courseId}</section> }));
@@ -91,7 +89,7 @@ async function openCourseList() {
 }
 /**
  * The course tabs (handoff 21a-21d). Custom practice is reached from Učenje; "Više" is the managers' "Cjeline i postavke"
- * in Upravljanje, and for a student the question bank in "Pitanja i materijali".
+ * in Upravljanje, and for a student the question bank in "Pitanja".
  */
 function navigate(name: string) {
   const tabs = screen.getByRole("navigation", { name: "Navigacija kolegija" });
@@ -102,7 +100,7 @@ function navigate(name: string) {
   else if (name === "Ispit") tab("Ispit");
   else if (name === "Napredak") tab("Napredak");
   else if (name === "Više" && manage) { fireEvent.click(manage); fireEvent.click(screen.getByRole("button", { name: "Otvori: Cjeline i postavke" })); }
-  else tab("Pitanja i materijali");
+  else tab("Pitanja");
 }
 async function openSettings() {
   // Upravljanje (and its "Cjeline i postavke") appears once the owner's role is read.
@@ -233,9 +231,9 @@ it("replaces Home with the selected course overview and switches one destination
   expect(screen.queryByRole("heading", { name: "Danas" })).not.toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Navigacija kolegija" });
   // A member's course has the four tabs of the handoff; Upravljanje is for managers only.
-  expect(within(nav).getAllByRole("button").map(tab => tab.textContent)).toEqual(["Učenje", "Ispit", "Napredak", "Pitanja i materijali"]);
+  expect(within(nav).getAllByRole("button").map(tab => tab.textContent)).toEqual(["Učenje", "Ispit", "Napredak", "Pitanja"]);
   expect(within(nav).getByRole("button", { name: "Učenje" })).toHaveAttribute("aria-current", "page");
-  for (const name of ["Course materials", "Vježba", "Napredak", "Baza pitanja"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+  for (const name of ["Vježba", "Napredak", "Baza pitanja"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Započni preporučenu vježbu" }));
   expect(screen.getByRole("region", { name: "Vježba" })).toHaveTextContent("course-1");
   expect(document.getElementById("practice")).toHaveFocus();
@@ -244,12 +242,10 @@ it("replaces Home with the selected course overview and switches one destination
   expect(screen.queryByRole("region", { name: "Vježba" })).not.toBeInTheDocument();
   expect(document.title).toBe("Napredak · Algorithms · ExamPrep");
   expect(within(nav).getByRole("button", { name: "Napredak" })).toHaveAttribute("aria-current", "page");
-  // Materials are for course managers; a member's course has no such tab.
-  expect(within(nav).queryByRole("button", { name: "Materijali" })).not.toBeInTheDocument();
   navigate("Pitanja");
   expect(screen.getByRole("region", { name: "Baza pitanja" })).toHaveTextContent("course-1");
-  expect(screen.queryByRole("group", { name: "Pitanja i materijali" })).not.toBeInTheDocument();
-  expect(document.title).toBe("Pitanja i materijali · Algorithms · ExamPrep");
+  expect(screen.queryByRole("group", { name: "Pitanja" })).not.toBeInTheDocument();
+  expect(document.title).toBe("Pitanja · Algorithms · ExamPrep");
   fireEvent.click(screen.getByRole("button", { name: "Danas" }));
   expect(screen.getByRole("heading", { name: "Danas" })).toHaveFocus();
   await openCourse("Statistics");

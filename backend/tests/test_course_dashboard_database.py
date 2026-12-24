@@ -4,7 +4,6 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from test_exam_scopes_database import unit
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 from test_practice_database import start
 

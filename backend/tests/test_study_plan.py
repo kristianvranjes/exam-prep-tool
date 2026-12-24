@@ -4,7 +4,6 @@ from uuid import UUID, uuid4
 
 import pytest
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 from test_practice_modes_database import add_progress
 
 from app.services.course_summaries import zagreb_today

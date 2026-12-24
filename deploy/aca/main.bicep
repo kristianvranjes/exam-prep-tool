@@ -1,6 +1,5 @@
 // The ExamPrep backend on Azure Container Apps: one always-on replica of the image from
-// GitHub Container Registry, uploaded PDFs on an Azure Files share, and a managed
-// identity that GitHub Actions uses to roll out new images. The database stays on Neon
+// GitHub Container Registry, and a managed identity that GitHub Actions uses to roll out new images. The database stays on Neon
 // and the frontend on Vercel. Deploy from Azure Cloud Shell; see
 // docs/DEPLOY_CONTAINER_APPS.md. Running it again is safe and creates a new revision
 // only when something changed.
@@ -43,7 +42,7 @@ param platformOwnerUserIds string
 @description('Subject prefix of the GitHub repository whose main branch may deploy.')
 param githubSubjectPrefix string = 'repo:kristianvranjes@150933585/exam-prep-tool@1368863694'
 
-@description('standard (0.5 vCPU, 1 GiB) leaves room for PDF imports; small (0.25 vCPU, 0.5 GiB) costs about half.')
+@description('standard is 0.5 vCPU and 1 GiB; small is 0.25 vCPU and 0.5 GiB and costs about half.')
 @allowed([
   'small'
   'standard'
@@ -52,7 +51,6 @@ param replicaSize string = 'standard'
 
 var appName = 'examprep-api'
 var environmentName = 'examprep-env'
-var shareName = 'materials'
 var sizes = {
   small: {
     cpu: '0.25'
@@ -66,39 +64,10 @@ var sizes = {
 var contributorRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b24988ac-6180-42a0-ab88-20f7382dd24c')
 var readerRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')
 
-// --- Uploaded PDFs ---------------------------------------------------------------
-
-resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
-  name: 'examprep${uniqueString(resourceGroup().id)}'
-  location: location
-  sku: {
-    name: 'Standard_LRS'
-  }
-  kind: 'StorageV2'
-  properties: {
-    minimumTlsVersion: 'TLS1_2'
-    supportsHttpsTrafficOnly: true
-    allowBlobPublicAccess: false
-  }
-}
-
-resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2023-05-01' = {
-  parent: storage
-  name: 'default'
-}
-
-resource share 'Microsoft.Storage/storageAccounts/fileServices/shares@2023-05-01' = {
-  parent: fileService
-  name: shareName
-  properties: {
-    shareQuota: 5
-  }
-}
-
 // --- Container Apps --------------------------------------------------------------
 
 // A workload profiles environment, set explicitly: newer API versions can otherwise
-// create an "Express" environment, which cannot mount Azure Files. No Log Analytics
+// create an "Express" environment. No Log Analytics
 // workspace, which would add cost; console and system logs can still be streamed with
 // `az containerapp logs show`.
 resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
@@ -112,19 +81,6 @@ resource environment 'Microsoft.App/managedEnvironments@2026-07-01' = {
         workloadProfileType: 'Consumption'
       }
     ]
-  }
-}
-
-resource environmentStorage 'Microsoft.App/managedEnvironments/storages@2026-07-01' = {
-  parent: environment
-  name: shareName
-  properties: {
-    azureFile: {
-      accountName: storage.name
-      accountKey: storage.listKeys().keys[0].value
-      shareName: share.name
-      accessMode: 'ReadWrite'
-    }
   }
 }
 
@@ -218,18 +174,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
               value: '14400'
             }
             {
-              name: 'MATERIAL_STORAGE_DIR'
-              value: '/data/materials'
-            }
-            {
               name: 'PORT'
               value: '8000'
-            }
-          ]
-          volumeMounts: [
-            {
-              volumeName: 'materials'
-              mountPath: '/data'
             }
           ]
           // /health does not touch the database, so a Neon hiccup does not restart the replica.
@@ -274,13 +220,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         minReplicas: 1
         maxReplicas: 1
       }
-      volumes: [
-        {
-          name: 'materials'
-          storageType: 'AzureFile'
-          storageName: environmentStorage.name
-        }
-      ]
     }
   }
 }
@@ -307,7 +246,7 @@ resource githubMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedI
 }
 
 // It may change the container app (including reading its secrets) and only read the
-// rest of the resource group, so it cannot reach the storage account keys.
+// rest of the resource group.
 resource deployCanUpdateApp 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(app.id, deployIdentity.id, contributorRole)
   scope: app
@@ -328,7 +267,6 @@ resource deployCanReadGroup 'Microsoft.Authorization/roleAssignments@2022-04-01'
 }
 
 output url string = 'https://${app.properties.configuration.ingress.fqdn}'
-output storageAccount string = storage.name
 output azureClientId string = deployIdentity.properties.clientId
 output azureTenantId string = tenant().tenantId
 output azureSubscriptionId string = subscription().subscriptionId

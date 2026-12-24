@@ -7,7 +7,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from test_exam_scopes_database import scope, unit
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 
 from app.database import SessionLocal

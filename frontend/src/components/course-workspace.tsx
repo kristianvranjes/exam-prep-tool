@@ -6,7 +6,6 @@ import type { Attempt } from "../lib/practice-api";
 import type { CourseDestination } from "../lib/workspace-route";
 import { CourseHeader } from "./course-header";
 import { CourseManagement, openCountLabel, useOpenCounts, type ManageTab } from "./course-management";
-import { CourseMaterials, type MaterialsSummary } from "./course-materials";
 import { CourseOverview } from "./course-overview";
 import { MockIntro } from "./mock-intro";
 import { StudyPlanCard, StudyPlanGrid, useStudyPlan } from "./study-plan";
@@ -20,7 +19,7 @@ import { ItemAnalysisView } from "./item-analysis";
 import { PracticeQuiz, type PracticeSetupRequest } from "./practice-quiz";
 import { ProgressPanel } from "./progress-panel";
 import { type QuestionFocus } from "./question-bank";
-import { Button, LoadingState, SegmentedControl } from "./ui";
+import { Button, LoadingState } from "./ui";
 import type { ResumableAttempt } from "./use-resumable-sessions";
 
 export type { CourseDestination } from "../lib/workspace-route";
@@ -30,7 +29,7 @@ type MoreDestination = "units" | "analysis" | "settings";
 export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = false, roleKnown = true, visible, destination, navigate, goHome, checkingSession,
   adaptiveReviewRequest, onOpenAdaptiveReview, knownAttemptId, knownAttempt, onResume, onResumableAttemptChange, activeSession, routeAttemptId, routeResults, routeUnitId, onOpenTopic, onAttemptRoute, onAttemptChange, onAnswerDirtyChange, onUpdated, onDeleted, onOpenAttempt, onOpenResults, onOpenReview }: {
   course: Course; currentUserId: string; isOwner: boolean; visible: boolean; destination: CourseDestination;
-  /** A moderator of the course's faculty; with owners, they manage the course (Upravljanje, materials, item analysis). */
+  /** A moderator of the course's faculty; with owners, they manage the course (Upravljanje, item analysis). */
   isModerator?: boolean;
   /** False until this course's role is known, so a manager is not sent away from a managers' page while it loads. */
   roleKnown?: boolean;
@@ -60,7 +59,6 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
   const manager = isOwner || isModerator;
   // Mount units on first use, then keep them mounted like other destinations.
   const [unitsOpened, setUnitsOpened] = useState(false);
-  const [materials, setMaterials] = useState<MaterialsSummary>({ materials: [], loading: true, error: false });
   const [setupRequest, setSetupRequest] = useState<PracticeSetupRequest | null>(null);
   // Ispit's mock exam intro (22c) for one exam cycle; null shows the estimate and the past papers.
   const [mockScope, setMockScope] = useState<string | null>(null);
@@ -70,15 +68,15 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
   // "Vježba po mjeri" only switches practice to the full form: open results and settings stay as they are.
   const [customRequest, setCustomRequest] = useState(0);
   const focused = destination === "practice" && activeSession;
-  // Managers keep the question bank in Upravljanje; students find it in Pitanja i materijali. Both mount on first use.
+  // Managers keep the question bank in Upravljanje; students find it in Pitanja. Both mount on first use.
   const [manageOpened, setManageOpened] = useState(destination === "manage");
   if (destination === "manage" && !manageOpened) setManageOpened(true);
   const [questionsOpened, setQuestionsOpened] = useState(destination === "questions");
   if (destination === "questions" && !questionsOpened) setQuestionsOpened(true);
   const counts = useOpenCounts(course, manager && isModerator, `${countRevision}|${destination === "manage"}|${manageTab}`);
 
-  // Materials and the managers' tools have no student version: an old link goes to the questions instead.
-  const studentRedirect = visible && roleKnown && !manager && (destination === "materials" || destination === "more");
+  // The managers' tools have no student version: an old link goes to the questions instead.
+  const studentRedirect = visible && roleKnown && !manager && destination === "more";
   useEffect(() => { if (studentRedirect) navigate("questions", false, true); }, [studentRedirect, navigate]);
 
   function openManage(tab?: ManageTab) {
@@ -108,7 +106,7 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
     </> : <LoadingState>Provjeravam pristup…</LoadingState>}
   </div>;
 
-  // Hide destinations instead of unmounting: answers, drafts and uploads stay in memory.
+  // Hide destinations instead of unmounting: answers and drafts stay in memory.
   return <section aria-labelledby="selected-course-heading">
     <CourseHeader course={course} destination={destination} active={visible} manager={manager} openCount={openCountLabel(counts)}
       focused={focused} results={routeResults} onTab={openTab} goHome={goHome} />
@@ -118,13 +116,13 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
         knownAttemptId={knownAttemptId} knownAttempt={knownAttempt} checkingSession={checkingSession} activeSession={activeSession} onResume={onResume}
         onRecommendedPractice={unitIds => openPractice("ADAPTIVE", { unitIds, view: "picker" })}
         onStartAttempt={onOpenAttempt} onOpenTopic={onOpenTopic} plan={plan}
-        onQuestions={openQuestionBank} onMaterials={manager ? () => navigate("materials") : undefined} />
+        onQuestions={openQuestionBank} manager={manager} />
     </section>
     <div id="course-practice" hidden={destination !== "practice"}>
       <div id="practice" tabIndex={-1} className="outline-none"><PracticeQuiz courseId={course.id} active={visible && destination === "practice"} defaultView="picker" customRequest={customRequest}
         adaptiveReviewRequest={adaptiveReviewRequest} setupRequest={setupRequest} resumeAttemptId={knownAttemptId} onResumableAttemptChange={onResumableAttemptChange}
         routeAttemptId={routeAttemptId} routeResults={routeResults} onAttemptRoute={onAttemptRoute} onAttemptChange={onAttemptChange} onAnswerDirtyChange={onAnswerDirtyChange}
-        onOpenMaterials={manager ? () => navigate("materials") : undefined} onOpenQuestions={openQuestionBank}
+        onOpenQuestions={openQuestionBank}
         onOpenProgress={() => navigate("progress")} onBackToCourse={() => navigate("overview")}
         onPracticeMistakes={() => openPractice("MISTAKES")} onPracticeTopic={unitId => openPractice("ADAPTIVE", { unitIds: [unitId], view: "picker" })} onBackHome={goHome} /></div>
     </div>
@@ -144,10 +142,7 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
     <div id="course-progress" hidden={destination !== "progress"}>{plan && <div className="mb-section"><StudyPlanGrid plan={plan} onEdit={() => navigate("exam")} /></div>}<ProgressPanel courseId={course.id} active={visible && destination === "progress"} onOpenAdaptiveReview={() => { openPractice("ADAPTIVE"); onOpenAdaptiveReview(); }} onStartAttempt={onOpenAttempt}
       onOpenResults={onOpenResults} onPracticeMistakes={() => openPractice("MISTAKES")} onPracticeFavorites={() => openPractice("FAVORITES")} /></div>
 
-    {/* Pitanja i materijali (21d). Managers switch between a pointer to their bank in Upravljanje and the materials. */}
-    {manager && (destination === "questions" || destination === "materials") && <SegmentedControl className="mb-6" label="Pitanja i materijali" value={destination}
-      onChange={next => navigate(next)} options={[{ value: "questions", label: "Pitanja" },
-        { value: "materials", label: materials.loading || materials.error ? "Materijali" : `Materijali · ${materials.materials.length}` }]} />}
+    {/* Pitanja (21d). Managers have their bank in Upravljanje. */}
     {manager ? destination === "questions" && <section id="course-questions" aria-labelledby="course-questions-heading" className="max-w-prose border-2 border-line p-6">
       <h2 id="course-questions-heading" className="text-lg font-extrabold">Banka pitanja je u Upravljanju</h2>
       <p className="mt-2 text-sm text-muted">Ondje pitanja stvarate, uvozite, pregledavate i objavljujete, a prijave i prijedlozi studenata čekaju u svojim redovima.</p>
@@ -156,12 +151,9 @@ export function CourseWorkspace({ course, currentUserId, isOwner, isModerator = 
       : questionsOpened && <div id="course-questions" hidden={destination !== "questions"}>
         <CourseQuestions courseId={course.id} focus={questionFocus} onPractice={unitIds => openPractice("ADAPTIVE", unitIds ? { unitIds } : {})} />
       </div>}
-    {manager ? <div id="course-materials" hidden={destination !== "materials"}><CourseMaterials courseId={course.id} currentUserId={currentUserId} onSummaryChange={setMaterials} /></div>
-      // A student who follows an old link is sent on to the questions; until the role is known, say what is happening.
-      : destination === "materials" && <div id="course-materials">{managersOnly("Materijale kolegija")}</div>}
 
     {manager ? manageOpened && <div id="course-manage" hidden={destination !== "manage"}>
-      <CourseManagement course={course} currentUserId={currentUserId} isOwner={isOwner} isModerator={isModerator} tab={manageTab} onTab={setManageTab}
+      <CourseManagement course={course} currentUserId={currentUserId} isModerator={isModerator} tab={manageTab} onTab={setManageTab}
         focus={questionFocus} onOpenQuestion={openQuestion} onMore={() => navigate("more")}
         counts={isModerator ? counts : undefined} onRefreshCounts={() => setCountRevision(value => value + 1)} />
     </div>

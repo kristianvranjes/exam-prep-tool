@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 from migration_helpers import legacy_question_columns, legacy_rows, schema_differences
 from sqlalchemy import delete, text
 from sqlalchemy.exc import IntegrityError
-from test_materials import clients as clients
 from test_practice_database import assert_no_keys, save_all, start
 from test_quiz_import import document
 

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { makePdf } from "./pdf-fixture";
 
 const facultyName = "E2E Faculty";
 const courseName = "E2E Exam Preparation";
@@ -11,21 +10,16 @@ const password = "ExamPrepE2E!2026";
 const primaryFill = /(?:^|\s)bg-accent(?:\s|$)/;
 
 /**
- * The course tabs (handoff 21a-21d). Custom practice is reached from Učenje; a manager's materials are the Materijali part
- * of "Pitanja i materijali".
+ * The course tabs (handoff 21a-21d). Custom practice is reached from Učenje.
  */
-async function openScreen(page: Page, name: "Učenje" | "Vježba" | "Ispit" | "Napredak" | "Pitanja" | "Materijali", settled = true) {
+async function openScreen(page: Page, name: "Učenje" | "Vježba" | "Ispit" | "Napredak" | "Pitanja", settled = true) {
   const tabs = page.getByRole("navigation", { name: "Navigacija kolegija" });
   await tabs.waitFor();
   const tab = (label: string) => tabs.getByRole("button", { name: new RegExp(`^${label}`) }).click({ timeout: 10_000 });
   if (name === "Vježba") { await tab("Učenje"); await page.getByRole("button", { name: "Otvori: Vježba po mjeri", exact: true }).click(); }
-  else if (name === "Pitanja") await tab("Pitanja i materijali");
-  else if (name === "Materijali") {
-    await tab("Pitanja i materijali");
-    await page.getByRole("group", { name: "Pitanja i materijali" }).getByRole("button", { name: /^Materijali/ }).click();
-  } else await tab(name);
+  else await tab(name);
   // The screen is open once the address says so; the previous one is still visible until then.
-  const suffix = { "Učenje": "", "Vježba": "/practice", "Ispit": "/exam", "Napredak": "/progress", "Pitanja": "/questions", "Materijali": "/materials" }[name];
+  const suffix = { "Učenje": "", "Vježba": "/practice", "Ispit": "/exam", "Napredak": "/progress", "Pitanja": "/questions" }[name];
   // Practice shows the finished review again when one is still open, so that address is left to the caller.
   if (settled) await expect(page).toHaveURL(new RegExp(`/courses/[^/]+${suffix}$`));
 }
@@ -71,26 +65,6 @@ test("moderator and student complete the core exam-preparation journey", async (
     const moderatorCourses = moderator.getByRole("region", { name: "Danas", exact: true });
     await expect(moderator.getByRole("heading", { name: courseName, exact: true })).toBeVisible();
     await expect(moderatorCourses).toBeHidden();
-    // Materials belong to the people who run the course: the owner uploads, students never see the tab.
-    await openScreen(moderator, "Materijali");
-    const uploadForm = moderator.getByRole("form", { name: "Učitavanje materijala za učenje" });
-    await uploadForm.getByLabel("PDF datoteka").setInputFiles({
-      name: "e2e-notes.pdf", mimeType: "application/pdf", buffer: makePdf(),
-    });
-    await uploadForm.getByRole("button", { name: "Učitaj PDF" }).click();
-    const materials = moderator.getByRole("list", { name: "Popis materijala" });
-    await expect(materials.getByText("e2e-notes.pdf")).toBeVisible();
-    await expect(materials.getByText("Spremno", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await materials.getByRole("button", { name: "Prikaži detalje: e2e-notes.pdf" }).click();
-    const materialDetail = moderator.getByRole("article", { name: "Detalji materijala: e2e-notes.pdf" });
-    await expect(materialDetail).toBeVisible();
-    await materialDetail.getByText("Izdvojeni tekst", { exact: true }).click();
-    await expect(materialDetail.getByRole("region", { name: "Izdvojeni tekst materijala" }))
-      .toContainText("ExamPrep E2E material");
-    await expect(materialDetail.getByRole("region", { name: "Izdvojeni tekst materijala" }))
-      .toContainText("Deterministic study notes.");
-    await expect(moderator.getByRole("group", { name: "Pitanja i materijali" })).toContainText("Materijali · 1");
-    await openScreen(moderator, "Učenje");
     await moderator.getByRole("button", { name: "Danas", exact: true }).click();
     await expect(moderatorCourses.getByRole("link", { name: courseName, exact: true })).toHaveCount(1);
     await moderator.getByRole("link", { name: "Alati fakulteta", exact: true }).click();
@@ -110,12 +84,11 @@ test("moderator and student complete the core exam-preparation journey", async (
     await studentCourses.getByRole("link", { name: courseName, exact: true }).click();
     await expect(student.getByRole("heading", { name: courseName, exact: true })).toBeVisible();
     await expect(student.getByText("Ovaj kolegij još nema pitanja za vježbu.")).toBeVisible();
-    await expect(student.getByRole("region", { name: "Materijali", exact: true })).toHaveCount(0);
     await expect(student.getByRole("button", { name: "Nastavi vježbu" })).toHaveCount(0);
     await test.info().attach("overview-empty", { body: await student.screenshot({ fullPage: true }), contentType: "image/png" });
     await expect(studentCourses).toBeHidden();
     await expect(student.getByLabel("Pretraži po fakultetu")).toBeHidden();
-    for (const name of ["Materijali kolegija", "Vježba", "Napredak", "Baza pitanja"]) await expect(student.getByRole("region", { name, exact: true })).toBeHidden();
+    for (const name of ["Vježba", "Napredak", "Baza pitanja"]) await expect(student.getByRole("region", { name, exact: true })).toBeHidden();
     await expect(student.getByRole("button", { name: "Postavke kolegija", exact: true })).toHaveCount(0);
     await expect(student.getByRole("heading", { name: "Postavke kolegija" })).toHaveCount(0);
     const studentNavigation = student.getByRole("navigation", { name: "Navigacija kolegija" });
@@ -128,13 +101,10 @@ test("moderator and student complete the core exam-preparation journey", async (
     await expect(student.locator("#practice")).toBeFocused();
     await expect(student.locator("#course-practice").getByText("Ovaj kolegij još nema pitanja za vježbu.")).toBeVisible();
     await expect(student.getByRole("button", { name: "Započni vježbu", exact: true })).toHaveCount(0);
-    // An empty course points students to contributions only; materials are not offered to them.
-    await expect(student.getByRole("button", { name: "Otvori materijale", exact: true })).toHaveCount(0);
-    await expect(studentNavigation.getByRole("button", { name: "Materijali", exact: true })).toHaveCount(0);
+    // An empty course points students to contributions only.
 
-    // A student's "Pitanja i materijali" is the question bank, open at once; there is no Materijali part for them.
+    // A student's "Pitanja" is the question bank, open at once.
     await openScreen(student, "Pitanja");
-    await expect(student.getByRole("group", { name: "Pitanja i materijali" })).toHaveCount(0);
     await student.getByRole("button", { name: "Stvori pitanje", exact: true }).click();
     const questionForm = student.getByRole("form", { name: "Obrazac za stvaranje pitanja" });
     await questionForm.getByLabel("Vrsta pitanja").selectOption("MULTIPLE_CHOICE");

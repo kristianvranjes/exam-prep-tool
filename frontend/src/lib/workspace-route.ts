@@ -1,10 +1,9 @@
 /**
  * A course's destinations. Four are the course tabs (handoff 21a-21d): "overview" (Učenje), "exam" (Ispit),
- * "progress" (Napredak) and "questions" (Pitanja i materijali); managers get a fifth, "manage" (Upravljanje).
- * "practice" holds the setup and the sessions, "materials" the managers' upload page and "more" the managers'
- * units, item analysis and settings. "topic" is one topic's page (22b), reached from Učenje.
+ * "progress" (Napredak) and "questions" (Pitanja); managers get a fifth, "manage" (Upravljanje).
+ * "practice" holds the setup and the sessions and "more" the managers' units, item analysis and settings. "topic" is one topic's page (22b), reached from Učenje.
  */
-export type CourseDestination = "overview" | "practice" | "exam" | "progress" | "questions" | "materials" | "manage" | "more" | "topic";
+export type CourseDestination = "overview" | "practice" | "exam" | "progress" | "questions" | "manage" | "more" | "topic";
 /**
  * Pages outside a course: Danas (the home page), the course list ("Upravljanje kolegijima"), enrolment, the cross-course
  * review and progress pages, settings and faculty tools.
@@ -22,7 +21,7 @@ const globalTitles: Record<GlobalView, string> = {
 };
 
 /** Paths of the single-page course (2b) that now live in a tab; old links land on the tab and the address is corrected. */
-const legacyDestinations: Record<string, CourseDestination> = { papers: "exam", estimate: "exam" };
+const legacyDestinations: Record<string, CourseDestination> = { papers: "exam", estimate: "exam", materials: "questions" };
 
 export const coursePath = (id: string, destination: CourseDestination = "overview") =>
   `/courses/${encodeURIComponent(id)}${destination === "overview" ? "" : `/${destination}`}`;
@@ -32,7 +31,7 @@ export const attemptPath = (courseId: string, id: string, submitted = false) =>
   `${coursePath(courseId)}/attempts/${encodeURIComponent(id)}${submitted ? "/results" : ""}`;
 
 const destinationTitles: Record<CourseDestination, string | null> = {
-  overview: null, practice: "Vježba", exam: "Ispit", progress: "Napredak", questions: "Pitanja i materijali", materials: "Materijali", manage: "Upravljanje", more: "Cjeline i postavke", topic: "Tema",
+  overview: null, practice: "Vježba", exam: "Ispit", progress: "Napredak", questions: "Pitanja", manage: "Upravljanje", more: "Cjeline i postavke", topic: "Tema",
 };
 
 /**
@@ -63,8 +62,7 @@ export function parseWorkspaceRoute(pathname: string): WorkspaceRoute | null {
 
 /**
  * Where an address that names an old course destination should point instead (`/papers` and `/estimate` are the Ispit tab
- * now), or null when the address is already the right one. Role-dependent corrections (a student's `/materials`) are made
- * by the course workspace once the role is known.
+ * now, `/materials` no longer exists), or null when the address is already the right one.
  */
 export function canonicalWorkspacePath(pathname: string): string | null {
   const route = parseWorkspaceRoute(pathname);

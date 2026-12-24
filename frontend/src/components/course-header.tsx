@@ -8,14 +8,14 @@ import type { CourseDestination } from "../lib/workspace-route";
 import { cn } from "../lib/utils";
 import { Badge, Button } from "./ui";
 
-/** The tab a destination belongs to: the practice setup is part of Učenje, the materials of Pitanja i materijali. */
+/** The tab a destination belongs to: the practice setup is part of Učenje. */
 const tabOf: Record<CourseDestination, CourseDestination> = {
-  overview: "overview", practice: "overview", exam: "exam", progress: "progress", questions: "questions", materials: "questions", manage: "manage", more: "manage", topic: "overview",
+  overview: "overview", practice: "overview", exam: "exam", progress: "progress", questions: "questions", manage: "manage", more: "manage", topic: "overview",
 };
 
 /**
  * Handoff 21a-21d: the course's name with the exam countdown on the right, and the tabs Učenje, Ispit, Napredak and
- * Pitanja i materijali; managers (the owner, faculty moderators) also get Upravljanje with what waits in its queues.
+ * Pitanja; managers (the owner, faculty moderators) also get Upravljanje with what waits in its queues.
  */
 export function CourseHeader({ course, destination, active, manager, openCount, focused, results, onTab, goHome }: {
   course: Course; destination: CourseDestination; active: boolean; manager: boolean;
@@ -40,7 +40,7 @@ export function CourseHeader({ course, destination, active, manager, openCount, 
 
   const tabs: { destination: CourseDestination; label: string }[] = [
     { destination: "overview", label: "Učenje" }, { destination: "exam", label: "Ispit" },
-    { destination: "progress", label: "Napredak" }, { destination: "questions", label: "Pitanja i materijali" },
+    { destination: "progress", label: "Napredak" }, { destination: "questions", label: "Pitanja" },
     ...(manager ? [{ destination: "manage" as const, label: "Upravljanje" }] : []),
   ];
   const current = tabOf[destination];

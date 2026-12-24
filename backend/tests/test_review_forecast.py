@@ -2,7 +2,6 @@ import os
 from datetime import timedelta
 
 import pytest
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 from test_practice_database import start
 

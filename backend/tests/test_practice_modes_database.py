@@ -6,7 +6,6 @@ import pytest
 from community_helpers import review_question
 from sqlalchemy import event, text, update
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 
 from app.database import SessionLocal, engine
 from app.models.user_question_progress import UserQuestionProgress

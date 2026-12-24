@@ -6,7 +6,6 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from community_helpers import create_course, provision, review_question
 from fastapi.testclient import TestClient
-from test_materials import clients as clients
 
 from app.database import Base, engine
 from app.main import app

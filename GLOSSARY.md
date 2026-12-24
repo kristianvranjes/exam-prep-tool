@@ -96,10 +96,6 @@ _Avoid_: Question pool, question database
 A batch of prepared questions from outside the app (for example from the Content Studio or an external AI), imported as Drafts that a Course manager approves before they enter the Question bank.
 _Avoid_: Quiz import, quiz JSON, imported quiz
 
-**Material**:
-A PDF a Course manager uploads for a Course, read and kept as text for the Course.
-_Avoid_: Source file, document
-
 **Lesson**:
 The short teaching text written for one Unit: key ideas, definitions, a worked example and common traps. It is not another word for a Unit.
 _Avoid_: Chapter, summary

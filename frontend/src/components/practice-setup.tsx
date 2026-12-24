@@ -33,14 +33,14 @@ const offered = (count: number | undefined, chosen: boolean) => chosen || (count
 
 export function PracticeSetup({ courseId, active, ready, busy, hasUnfinishedSession, mode, setMode,
   count, setCount, length, setLength, selectedTypes, setSelectedTypes, experience, setExperience, start,
-  focus = { kind: "COURSE" }, setFocus = () => {}, onOpenMaterials, onOpenQuestions }: {
+  focus = { kind: "COURSE" }, setFocus = () => {}, onOpenQuestions }: {
   courseId: string; active: boolean; ready: boolean; busy: boolean; hasUnfinishedSession: boolean;
   mode: SelectionMode; setMode: (mode: SelectionMode) => void; count: number; setCount: (count: number) => void;
   length: SessionLength; setLength: (length: SessionLength) => void;
   selectedTypes: QuestionType[]; setSelectedTypes: (types: QuestionType[]) => void;
   experience: QuizExperience; setExperience: (experience: QuizExperience) => void; start: () => void;
   focus?: FocusChoice; setFocus?: (focus: FocusChoice) => void;
-  onOpenMaterials?: () => void; onOpenQuestions?: () => void;
+  onOpenQuestions?: () => void;
 }) {
   const id = useId();
   // A mock exam needs an exam cycle, so focusing anything else ends that choice.
@@ -124,9 +124,8 @@ export function PracticeSetup({ courseId, active, ready, busy, hasUnfinishedSess
 
   if (noQuestions) return <div className="max-w-prose space-y-3">
     <p className="font-semibold">Ovaj kolegij još nema pitanja za vježbu.</p>
-    <p className="text-sm text-muted">{onOpenMaterials ? "Pročitajte materijale kolegija ili predložite pitanje pod Više." : "Pitanja se pojavljuju ovdje kad ih fakultet odobri. Možete predložiti pitanje pod Više."}</p>
+    <p className="text-sm text-muted">Pitanja se pojavljuju ovdje kad ih fakultet odobri. Možete predložiti pitanje.</p>
     <div className="flex flex-wrap gap-2">
-      {onOpenMaterials && <Button variant="secondary" onClick={onOpenMaterials}>Otvori materijale</Button>}
       {onOpenQuestions && <Button variant="ghost" onClick={onOpenQuestions}>Predloži pitanje</Button>}
     </div>
   </div>;

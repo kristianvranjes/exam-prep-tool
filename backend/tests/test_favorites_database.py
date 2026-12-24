@@ -10,7 +10,6 @@ from community_helpers import create_course, review_question
 from migration_helpers import legacy_rows
 from sqlalchemy import text, update
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 from test_practice_modes_database import answer_and_submit, available, start, started, stems
 
 from alembic import command

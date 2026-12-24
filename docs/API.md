@@ -9,7 +9,7 @@ It does not require PostgreSQL. `GET /health/db` executes SELECT 1 through SQLAl
 and returns `{"status":"ok","database":"ok"}` on success or HTTP 503 when unavailable.
 Database credentials and internal errors are never returned. Interactive OpenAPI docs
 are at `/docs` and the schema is at `/openapi.json`, both only in development and test.
-A request body over about 2 MiB (material uploads: `MATERIAL_MAX_UPLOAD_BYTES`) returns 413.
+A request body over about 2 MiB returns 413.
 
 CORS permits the configured FRONTEND_URL origin and credentials for browser requests.
 Authentication uses an HttpOnly `session` cookie (the name is configurable with
@@ -47,7 +47,7 @@ kept." (answers already saved stay on the server).
 - `GET /auth/me` returns the current user or `401`.
 - `DELETE /auth/me` deletes the caller's account for good, clears the cookie and returns `204`. Their quizzes, answers,
   progress, memberships, moderator roles, favourites, study plans and preferences are deleted. Questions, units, papers,
-  materials, suggestions and reports they made stay under the name "Izbrisani korisnik", on a disabled account without
+  suggestions and reports they made stay under the name "Izbrisani korisnik", on a disabled account without
   e-mail, password or Google ID. The same e-mail can register again as a new user.
 
 Emails are trimmed and case-folded before storage. Passwords are hashed with Argon2id
@@ -113,7 +113,7 @@ is an explicit operator override. See [deployment settings and limits](STAGING.m
   `confirm_name`, the name the person typed, must equal the course name after trimming
   surrounding spaces, case included (`422` "Type the course name to confirm deletion" when it
   differs or is missing). The name travels as a query parameter because `fetch` DELETE requests
-  carry no body here. Existing database cascades remove memberships, materials, questions,
+  carry no body here. Existing database cascades remove memberships, questions,
   attempts, progress and other course children; already deleted courses receive `404`. Pre-commit DB failure
   returns safe `503`, retaining all domain rows and PDFs and committing no cleanup
   intents. After commit, best-effort storage cleanup may be deferred: `204` remains
@@ -292,42 +292,6 @@ reschedule or otherwise change persisted progress and expose no user ID,
 scheduling version, snapshots or answer keys. ADAPTIVE remains due-first, not
 due-only: it can select unseen and other eligible questions when `due_now` is zero.
 
-## Materials
-
-All endpoints require the same session cookie (401 when absent/invalid). OWNER and
-MEMBER may upload/list/view; inaccessible courses return 404, including material
-detail/chunk access by non-members. Missing material IDs return 404.
-
-- `POST /courses/{course_id}/materials`: multipart form with one `file` field.
-  Course OWNER or a moderator of its faculty only; other members get 403.
-  Accepts PDF only. Returns 201 and material metadata after synchronous processing,
-  with READY or FAILED status. FAILED is a retained material, not a rejected upload.
-- `GET /courses/{course_id}/materials`: ordered metadata list with status/errors.
-- `GET /materials/{material_id}`: metadata, extracted_markdown, ordered sections,
-  and chunk_count.
-- `GET /materials/{material_id}/chunks`: ordered chunks with id, material_id,
-  section_id, ordinal, content and char_count, for inspection.
-- `DELETE /materials/{material_id}`: removes a FAILED material uploaded by the
-  authenticated user. Returns 204 on success, 401 without a valid session, 404 for a
-  non-member/missing material, 403 when another member owns the material, and 409 for
-  non-FAILED statuses. READY deletion remains intentionally out of scope.
-
-Metadata includes id, course_id, uploaded_by_user_id, original_filename, media_type,
-file_size_bytes, status, processing_error and timestamps; private storage keys and
-paths are not returned. Sections contain id, ordinal, title, level and content.
-The delete path is uploader-owned and FAILED-only: it commits a durable cleanup
-intent together with deleting the locked/revalidated Material row, then attempts
-physical cleanup. Pre-commit DB failure returns safe 503, retaining the row and PDF
-with no committed intent. After commit, 204 remains successful logical deletion
-even if physical cleanup fails or is interrupted. Pending cleanup is idempotently
-retried with `python -m app.storage_cleanup`; no public cleanup endpoint exists.
-Responses never expose cleanup metadata, storage keys, private paths or raw errors.
-400 means empty file/invalid filename length, 415 unsupported extension/MIME/signature,
-413 size exceeded, 422 malformed multipart fields, and 503 unavailable storage or
-initial metadata persistence. Failed extraction has a fixed safe message and no
-partial sections/chunks. No raw exceptions or executable HTML are rendered.
-See [materials](MATERIALS.md) for defaults and exact processing semantics.
-
 ## Question bank
 
 All routes require a session (401 otherwise). Outsiders/missing resources return
@@ -390,17 +354,15 @@ Codes: `INVALID_CONTENT`, `NEEDS_V2`, `DUPLICATE_IN_FILE`, `UNKNOWN_UNIT`, `ARCH
 (errors) and `DUPLICATE_OWN`, `DUPLICATE_APPROVED`, `NO_EXPLANATION` (warnings). Members only;
 415 and 413 as for the import.
 
-Every unit response also has `status` (`DRAFT`, `PENDING_REVIEW`, `PUBLISHED`), `author`
-(`{id, display_name}`, the creator), `reviewer` (set while published) and `reviewed_at`. A unit is
-a quiz; its status labels it for moderators and never hides approved questions.
+Every unit response also has `author` (`{id, display_name}`, the creator). A unit is a quiz and has no
+status of its own: students see its approved questions.
 
 | Method/path | Contract |
 | --- | --- |
-| POST `/units/{unit_id}/status` | `{status}`. The course OWNER sends a DRAFT for review (`PENDING_REVIEW`); a faculty moderator publishes (`PUBLISHED`, records `reviewer` and `reviewed_at`), also straight from DRAFT when they own the course; the owner or a moderator takes a unit back to `DRAFT`. 403 without the role, 409 for an impossible change or an archived unit, 404 for people who cannot see the course. |
 | GET `/courses/{course_id}/units/moderation` | Course OWNER or faculty moderator (a moderator need not have joined; 403 for other members, 404 for strangers). Active units with the unit fields plus `question_count`, `draft_count`, `rejected_count`, `pending_review_count`, `without_explanation_count`, `open_report_count`, `open_suggestion_count` (all over the unit's non-archived questions) and `last_changed_at` (the unit or any of its questions). |
 | GET `/courses/{course_id}/question-table` | Course OWNER or faculty moderator (as above). The manager's bank table (23b): `rows` of non-archived questions (`id`, `type`, `status`, `stem`, `unit_ids` in unit order, `open_report_count`, `answer_count` = graded answers in submitted sessions, `accuracy` = share correct or null below `min_answers` (5), `updated_at`), oldest first, with `total` for paging, `question_count` (all non-archived), and `topics` (`unit_id`, `count`; `unit_id` null = without a unit). Query: `unit` (a unit ID or `none`; anything else 422), `show` (`ALL`, `REPORTED` = open reports, `LOW_ACCURACY` = under 50 % from 5 answers), `q` (stem contains, case-insensitive, `%` and `_` literal), `limit` (≤ 200, default 50), `offset`. |
 | GET `/units/{unit_id}/moderation` | Same access. `{unit, questions[]}`; each question has `id`, `type`, `status`, `source`, `stem`, `difficulty`, `has_explanation`, `author`, `open_report_count`, `open_suggestion_count`, `updated_at`. `limit` (default 100, max 200) and `offset`. |
-| GET `/faculties/{faculty_id}/moderation-counts` | Faculty moderators; optional `course_id`. `{pending_questions, open_reports, open_suggestions, pending_units}`. |
+| GET `/faculties/{faculty_id}/moderation-counts` | Faculty moderators; optional `course_id`. `{pending_questions, open_reports, open_suggestions}`. |
 
 `GET /faculties/{faculty_id}/question-review` rows also carry `author_name` and `reviewer_name`.
 
@@ -697,7 +659,7 @@ All endpoints require authentication (401 otherwise):
 - `GET /faculties/{faculty_id}/courses`: active courses belonging to that faculty,
   ordered by name then id. Returns normal course metadata, including faculty_id, is_active
   and `year_of_study`, plus `approved_question_count` and `has_moderators` (whether the
-  faculty has any moderator), but no materials/questions/answers. Unknown/inactive faculty
+  faculty has any moderator), but no questions/answers. Unknown/inactive faculty
   is 404.
 - Both catalogs accept `limit` (1-100, default 100) and `offset` (0-10000, default 0).
 - `POST /faculties`: body `name` (1-150 characters, trimmed), optional
@@ -746,6 +708,6 @@ Join uses PostgreSQL ON CONFLICT DO NOTHING on the existing unique course/user
 membership constraint, then reads the membership. Shared course/faculty locks keep
 availability stable through the transaction. Catalog access is distinct from private
 course access: browsing does not grant membership. Joining enables the existing
-member material/question/practice APIs while enforcing creator edits and faculty-scoped moderation.
+member question/practice APIs while enforcing creator edits and faculty-scoped moderation.
 Inactive entries keep existing members' historical access. There is no leave endpoint.
 Phase 10B adds the faculty moderator role and community visibility described above.

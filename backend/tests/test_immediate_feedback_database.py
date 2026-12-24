@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from test_practice_database import assert_no_keys, payload, save_all, start
 from test_practice_database import bank as bank
-from test_practice_database import clients as clients
 
 from app.database import engine
 from app.main import app

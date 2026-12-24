@@ -7,7 +7,6 @@ import pytest
 from community_helpers import provision, review_question
 from sqlalchemy import func, select
 from test_manual_questions_database import body
-from test_materials import clients as clients
 
 from app.database import SessionLocal
 from app.models.question import Question, QuestionOption, QuestionVersion

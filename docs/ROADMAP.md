@@ -60,7 +60,8 @@ the attempt (0018), and answer confidence is stored with each answer. Practice s
 are selected from the whole bank or from chosen units, an exam scope, mistakes, due
 reviews or favorites (1–20 questions; mock exams allow up to 60). Exam scopes have optional dates (0019).
 Past exam papers have published, timed sessions with a server-enforced deadline (0020–0022).
-Material kinds, material-based practice, time per question and images in questions do
+PDF materials were removed in December 2026 (nobody practised from them, and the Content Studio reads PDFs offline), so the
+material kinds and material-based practice described below are dropped. Time per question and images in questions do
 not exist yet. Scheduling is `leitner-v1`.
 
 Use **R1–R6** for the detailed milestones rather than extending the conflicting

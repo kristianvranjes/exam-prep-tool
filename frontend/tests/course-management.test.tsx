@@ -17,7 +17,7 @@ const course = { id: "course", faculty_id: "faculty", name: "Digitalna logika" }
 
 function Harness({ isModerator, initial = "quizzes", focus = null }: { isModerator: boolean; initial?: ManageTab; focus?: { id: string; request: number } | null }) {
   const [tab, setTab] = useState<ManageTab>(initial);
-  return <CourseManagement course={course} currentUserId="me" isOwner isModerator={isModerator} tab={tab} onTab={setTab} focus={focus} onOpenQuestion={() => undefined} />;
+  return <CourseManagement course={course} currentUserId="me" isModerator={isModerator} tab={tab} onTab={setTab} focus={focus} onOpenQuestion={() => undefined} />;
 }
 
 beforeEach(() => {

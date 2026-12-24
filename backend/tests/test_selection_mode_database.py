@@ -9,7 +9,6 @@ from migration_helpers import legacy_rows
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 from test_paper_sessions_database import published, take
 from test_practice_database import bank as bank
 from test_practice_modes_database import add_progress, start, started

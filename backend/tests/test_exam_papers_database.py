@@ -8,7 +8,6 @@ from community_helpers import create_course, provision, review_question
 from fastapi.testclient import TestClient
 from test_exam_scopes_database import draft, scope, unit
 from test_practice_database import bank as bank
-from test_practice_database import clients as clients
 
 from app.database import Base, engine
 from app.main import app

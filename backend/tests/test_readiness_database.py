@@ -6,7 +6,6 @@ import pytest
 from community_helpers import provision, review_question
 from fastapi.testclient import TestClient
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 
 from app.database import SessionLocal
 from app.main import app

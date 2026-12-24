@@ -20,11 +20,11 @@ the brand and the settings button.
 
 Navigation uses real routes, so reload and Back/Forward work: `/` (Danas), `/courses`
 (Vaši kolegiji), `/enrol`, `/faculty`, `/courses/[id]` (the Učenje tab) with the tabs `/exam`, `/progress`,
-`/questions` and, for managers, `/manage`, plus `/practice`, the managers' `/materials` and `/more`,
+`/questions` and, for managers, `/manage`, plus `/practice`, the managers' `/more`,
 and `/courses/[id]/attempts/[attemptId]` with `/results` (`lib/workspace-route.ts` parses them and
-sets the tab title). Old course addresses keep working: `/papers` and `/estimate` show the Ispit tab
-and `useWorkspaceNavigation` replaces the address with `/exam` (`canonicalWorkspacePath`); a
-student's `/materials` and `/more` go on to `/questions` once the course role is known. Browser
+sets the tab title). Old course addresses keep working: `/papers` and `/estimate` show the Ispit tab,
+`/materials` shows Pitanja, and `useWorkspaceNavigation` replaces the address (`canonicalWorkspacePath`); a
+student's `/more` goes on to `/questions` once the course role is known. Browser
 tests in `e2e/url-routing.spec.ts` cover deep links and history.
 
 `/privacy` is the one page outside the workspace: what the app stores, who sees it and how to delete
@@ -81,7 +81,7 @@ Responses arriving after logout/unmount do not update the next session.
 
 The selected course's OWNER role comes from `GET /courses/{course_id}/membership`,
 not the course creator field. Only a positively resolved OWNER sees the Course settings
-navigation link and section; MEMBER users do not. A failed lookup leaves Materials,
+navigation link and section; MEMBER users do not. A failed lookup leaves
 Practice, Learning progress and Question Bank usable and offers a local permission
 retry. Switching course or logging out ignores late role responses.
 
@@ -221,9 +221,8 @@ Upravljanje, with the open reports and suggestions as its badge (`useOpenCounts`
   points to gain, the full topic table) above `ExamPapers` ("Stari rokovi" as cards).
 - **Napredak** (`ProgressPanel`): average accuracy, accuracy by week, accuracy by topic and the
   last five finished sessions, then the earlier review tools.
-- **Pitanja i materijali**: for students, `CourseQuestions` (topic sidebar and the question bank,
-  open at once); for managers, Pitanja points to the bank in Upravljanje and Materijali is the
-  upload page (`/materials`).
+- **Pitanja**: for students, `CourseQuestions` (topic sidebar and the question bank, open at once); for
+  managers, a pointer to the bank in Upravljanje.
 - **Upravljanje** (`CourseManagement`), with "Cjeline i postavke" (`/more`: units, item analysis,
   owner settings) as a link inside it.
   "Statistika" (`CourseStatisticsView`, for owners and moderators) shows the last eight weeks: how many students
@@ -381,43 +380,6 @@ for an exam cycle, Mock exam, with Course questions, Due for review and Favorite
 More options (see [course tabs and practice setup](#course-tabs-and-practice-setup)).
 The backend remains authoritative for membership, grading, scheduling and eligibility.
 Napredak leads with graded accuracy; Učenje states each topic's latest result in words.
-
-## Materials upload and browsing
-
-Materials are a tool for the people who run a course. Only a course OWNER or a
-moderator of its faculty sees the **Materijali** part of "Pitanja i materijali" (with the
-materials count) and the way to it from an empty course; for everyone else it is absent and
-`CourseMaterials` is not mounted, so students never see uploads or extracted text. An old `/materials` link takes a student to `/questions` once the
-role is known. The upload endpoint enforces the same rule (see [materials](MATERIALS.md)).
-
-`CourseMaterials` owns list/detail reads and upload integration. `MaterialUpload`
-provides a labeled native file picker and drop area, with an explicit Upload PDF
-action. Select/drop one non-empty `.pdf` file; when the browser supplies a MIME type,
-it must be `application/pdf`. Client validation is a convenience, not PDF content
-verification: server validation remains authoritative. No upload API contract changes.
-
-The selected filename/size is shown and announced before uploading. Pending uploads
-disable selection, duplicate submits and list refresh. Success appends the returned
-material immediately and clears selection, including when its processing status is
-Failed. Request failure keeps the selected file and existing list for retry.
-
-Rows and details use theme tokens, wrapping filenames, decimal B/KB/MB/GB file sizes
-and text labels Uploaded, Processing, Ready and Failed. Failed materials show their
-processing error and explain that another PDF can be uploaded. There is no retry or
-reprocess action. The uploader may remove their own terminal FAILED material after
-explicit confirmation. Success removes it from the visible list and clears matching
-detail without a page reload. Failure preserves the list and detail for retry.
-Removal of UPLOADED, PROCESSING and READY materials, and general deletion, remain
-unavailable.
-
-List/detail errors remain local with read retry controls. Refresh failures keep
-existing rows; opening a different material retains the previous detail until the
-new one loads. Late responses cannot replace a newer detail selection. Refresh
-materials or reopen View details to fetch the latest status; there is no polling.
-
-Details show size, section/chunk counts and a native Extracted text disclosure. The
-text is rendered as escaped text, preserving whitespace in a bounded, keyboard-
-scrollable, wrapping region, without a PDF viewer or HTML execution.
 
 ## When a page crashes
 

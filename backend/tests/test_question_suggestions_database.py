@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session as OrmSession
 from test_community_database import community as community
 from test_community_database import contribute
 from test_manual_questions_database import body
-from test_materials import clients as clients
 from test_practice_database import save_all, start
 from test_question_reports_database import BODY, approved, question_history, register
 

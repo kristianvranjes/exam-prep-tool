@@ -15,14 +15,14 @@ type Loaded = { units: CourseUnit[]; result: UnitResult | null; scope: ExamScope
 /**
  * Handoff 22b, one topic's page: how the student stands in it, what it carries on the next exam, its questions, and
  * "Vježbaj temu". The handoff's "Najčešće pogreške" and per-topic materials are left out: wrong answers carry no
- * label to count, and materials are not linked to topics.
+ * label to count, and the app keeps no materials.
  */
 export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartAttempt, onQuestions }: {
   courseId: string; unitId: string; active: boolean;
   /** False while another session is open in this course. */
   canStart: boolean;
   onBack: () => void; onStartAttempt: (attempt: Attempt) => void;
-  /** The course's questions and materials (Pitanja i materijali). */
+  /** The course's questions (Pitanja). */
   onQuestions: () => void;
 }) {
   const id = useId();
@@ -118,12 +118,10 @@ export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartA
         {unit.description && <p className="mt-4 max-w-prose text-soft">{unit.description}</p>}
       </div>
       <div className="min-w-0">
-        <h3 className="label-caps">Pitanja i materijali</h3>
+        <h3 className="label-caps">Pitanja</h3>
         <ul className="mt-3 divide-y divide-line border-y-2 border-line">
           <li><button type="button" onClick={onQuestions} className="flex min-h-11 w-full items-center justify-between gap-3 py-4 text-left hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             <span className="font-semibold">Sva pitanja iz teme <span className="tabular-nums text-muted">({total})</span></span><span aria-hidden="true">→</span></button></li>
-          <li><button type="button" onClick={onQuestions} className="flex min-h-11 w-full items-center justify-between gap-3 py-4 text-left hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            <span className="font-semibold">Materijali kolegija</span><span aria-hidden="true">→</span></button></li>
         </ul>
         {total === 0 && <p className="mt-3 text-sm text-muted">Ova tema još nema odobrenih pitanja.</p>}
       </div>

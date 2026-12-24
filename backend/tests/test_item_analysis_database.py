@@ -7,7 +7,6 @@ from community_helpers import create_course, provision
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from test_practice_database import bank as bank
-from test_practice_database import clients as clients
 
 from app.database import SessionLocal
 from app.main import app

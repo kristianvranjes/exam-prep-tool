@@ -5,7 +5,6 @@ import pytest
 from community_helpers import create_course
 from sqlalchemy import text
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 
 from app.database import engine

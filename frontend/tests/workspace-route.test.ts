@@ -1,13 +1,17 @@
 import { expect, it } from "vitest";
 import { attemptPath, canonicalWorkspacePath, coursePath, documentTitle, parseWorkspaceRoute, topicPath } from "../src/lib/workspace-route";
 
-it.each(["overview", "practice", "exam", "progress", "questions", "materials", "manage", "more"] as const)("roundtrips the %s course destination", destination => {
+it.each(["overview", "practice", "exam", "progress", "questions", "manage", "more"] as const)("roundtrips the %s course destination", destination => {
   expect(parseWorkspaceRoute(coursePath("course", destination))).toMatchObject({ view: "course", courseId: "course", destination, attemptId: null });
   expect(canonicalWorkspacePath(coursePath("course", destination))).toBeNull();
 });
 it.each(["/courses/course/papers", "/courses/course/estimate", "/courses/course/papers/"])("lands the old single-page course address %s on the Ispit tab and corrects it", path => {
   expect(parseWorkspaceRoute(path)).toMatchObject({ view: "course", courseId: "course", destination: "exam", attemptId: null });
   expect(canonicalWorkspacePath(path)).toBe("/courses/course/exam");
+});
+it("lands an old materials address on Pitanja and corrects it", () => {
+  expect(parseWorkspaceRoute("/courses/course/materials")).toMatchObject({ view: "course", destination: "questions" });
+  expect(canonicalWorkspacePath("/courses/course/materials")).toBe("/courses/course/questions");
 });
 it("leaves session addresses and global pages as they are", () => {
   expect(canonicalWorkspacePath(attemptPath("course", "attempt", true))).toBeNull();
@@ -58,7 +62,7 @@ it("names each route in the tab, most specific part first, without raw course ID
   expect(title(coursePath("c1", "exam"), "PPJ")).toBe("Ispit · PPJ · ExamPrep");
   expect(title(coursePath("c1", "exam"))).toBe("Ispit · ExamPrep");
   expect(title("/courses/c1/papers", "PPJ")).toBe("Ispit · PPJ · ExamPrep");
-  expect(title(coursePath("c1", "questions"), "PPJ")).toBe("Pitanja i materijali · PPJ · ExamPrep");
+  expect(title(coursePath("c1", "questions"), "PPJ")).toBe("Pitanja · PPJ · ExamPrep");
   expect(title(attemptPath("c1", "a1"), "PPJ")).toBe("Vježba · PPJ · ExamPrep");
   expect(title(attemptPath("c1", "a1", true), "PPJ")).toBe("Rezultati · PPJ · ExamPrep");
 });

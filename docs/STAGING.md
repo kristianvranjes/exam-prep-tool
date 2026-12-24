@@ -20,12 +20,11 @@ practice checks below include the Phase 7–8 student practice flow.
 
 Use Vercel for the Next.js frontend, Railway for the FastAPI Docker service, and
 Neon PostgreSQL 17 with pgvector for a managed database. Railway fits the existing
-long-running synchronous backend and persistent local material storage; Render
+long-running synchronous backend; Render
 is not needed. Choose nearby backend/database regions. Keep one backend replica
-and one Uvicorn worker initially. This avoids duplicating model memory and preserves
-the local-file storage assumptions. Vercel hosts only the UI, never model inference.
+and one Uvicorn worker initially. Vercel hosts only the UI, never model inference.
 
-Order: prepare database → configure backend/volume/secrets → migrate/start backend
+Order: prepare database → configure backend/secrets → migrate/start backend
 → build frontend with backend URL → verify browser auth and smoke tests. Configure
 the intended frontend domain on the backend before enabling use. Disable automatic
 deployment while configuring the services; this repository does not provision them.
@@ -83,11 +82,7 @@ delivery, and runs without reload or request access logs. The platform supplies
 PORT. TLS terminates at Railway; cookie security is explicit, not inferred from
 internal HTTP. There is no need to trust arbitrary forwarded headers.
 
-Attach a persistent volume at `/data` and set `MATERIAL_STORAGE_DIR=/data/materials`.
-Do not store PDFs on the ephemeral image filesystem. The application creates its
-storage subdirectory when processing uploads. Back up the volume alongside the DB;
-DB snapshots alone do not preserve original PDFs. Configure one replica. Railway
-volume-attached deployments can have brief downtime; do not promise zero downtime.
+The backend keeps no files, so it needs no volume. Configure one replica.
 
 Set these **backend-only** variables in the service dashboard:
 
@@ -101,7 +96,6 @@ Set these **backend-only** variables in the service dashboard:
 | SESSION_COOKIE_SAMESITE | `lax`: the browser reaches the backend through the frontend's own address |
 | SESSION_COOKIE_NAME | `examprep_session` (default); do not share a name/domain with unrelated applications |
 | SESSION_MAX_AGE_SECONDS | `14400` (default, 4 h lifetime; renewed after 2 h, so idle gaps up to 2 h are safe) |
-| MATERIAL_STORAGE_DIR | `/data/materials` on the mounted volume |
 
 Generate SESSION_SECRET locally with `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 and paste it directly into the secret store. Never paste secrets into issues/logs,
@@ -268,43 +262,11 @@ curl -i -X POST https://api.example.com/auth/logout -H 'Origin: https://untruste
 
 ## Recovery and rollback
 
-Course and FAILED-material deletion is DB-first: domain deletion and cleanup
-intents commit together. Rollback leaves all PDFs intact; after commit, HTTP 204
-means logical deletion succeeded even if physical removal is pending. A persistent
-material volume remains required for both uploads and cleanup. From a trusted
-backend maintenance shell with existing Settings and the mounted volume available:
-
-```sh
-python -m app.storage_cleanup --batch-size 100
-```
-
-The command processes committed intents oldest-first (`created_at, id`), defaults
-to 100 rows (allowed 1-1000), and prints safe cleaned/failed/pending counts. Nonzero
-exit means failure or pending work; investigate volume/DB availability and rerun
-until empty. Missing sources count as success, making crash recovery and repeated
-or concurrent execution safe. It does not scan directories or touch unqueued files.
-There is no scheduled worker or cleanup API.
-
-Before intentional 0014 -> 0013 downgrade, or coordinated backup/restore, inspect
-pending counts in a trusted database shell:
-
-```sql
-SELECT count(*) AS pending, coalesce(sum(attempt_count), 0) AS attempts
-FROM material_storage_cleanups;
-```
-
-Drain the queue before dropping its infrastructure. Back up/restore the DB and
-material volume together; if a backup includes pending intents, retain them and
-run the retry command against the matching restored volume. A crash after physical
-removal but before intent removal is recovered by missing-safe retry. Downgrade
-loses authorization to retry pending deleted sources and does not restore them.
-
-Keep the previous image/commit and a matching DB/volume backup. Prefer rolling back
+Keep the previous image/commit and a matching DB backup. Prefer rolling back
 application code only when the schema remains compatible. Never run `alembic
 downgrade base` against staging to recover a failed release; it deletes application
 data. Restore a backup into a separate database, verify it, then deliberately switch
-the backend URL/credentials if a destructive schema change must be undone. Coordinate
-material-volume recovery so storage keys still resolve. Do not delete named volumes.
+the backend URL/credentials if a destructive schema change must be undone. Do not delete named volumes.
 
 Rotate leaked credentials, redeploy, and rotate SESSION_SECRET to invalidate sessions
 when needed. Configuration errors fail startup rather than silently selecting local

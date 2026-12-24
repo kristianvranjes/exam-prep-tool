@@ -11,7 +11,7 @@ pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requir
 
 
 def test_question_migration_parity():
-    tables = {"questions", "question_options", "question_versions", "material_chunks"}
+    tables = {"questions", "question_options", "question_versions"}
     with engine.connect() as conn:
         context = MigrationContext.configure(
             conn,

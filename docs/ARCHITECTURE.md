@@ -10,12 +10,6 @@ configuration in app/config.py and SQLAlchemy engine/session factory in
 app/database.py. Alembic owns schema changes. Keep route handlers thin and future
 business logic in services.
 
-Material reads reuse course membership authorization for both OWNER and MEMBER;
-uploads are limited to the course OWNER and moderators of its faculty.
-The material service orchestrates local storage, MarkItDown PDF extraction and pure
-deterministic section/chunk functions. Processing is synchronous; original sources
-live in private storage and derived content lives in PostgreSQL. There is no queue. See [materials](MATERIALS.md) for boundaries.
-
 Authentication uses Argon2id password hashes and a signed, timed, HttpOnly cookie.
 The cookie is SameSite=Lax and becomes Secure when SESSION_COOKIE_SECURE is enabled.
 The frontend never stores credentials or tokens in localStorage.
@@ -50,7 +44,7 @@ services, saved attempts and deterministic grading ([practice](PRACTICE.md)). Se
 
 The academic hierarchy is Faculty -> Course -> shared Question Bank / Quiz
 experience. Every course belongs to one faculty. A course is the canonical subject
-and question-pool boundary; materials, questions and memberships keep their existing
+and question-pool boundary; questions and memberships keep their existing
 course IDs. Internal quizzes, quiz questions, attempts and answers remain immutable
 practice-session/history infrastructure. A course-level Quiz experience does not
 mean one database quiz row per subject. Review progress and adaptive selection are
@@ -59,7 +53,7 @@ unchanged.
 Authenticated catalog browsing does not require course membership and exposes
 metadata only. Joining an active course under an active faculty creates MEMBER;
 it never creates OWNER or changes an existing role. Existing course-private actions
-still require membership, and existing course/material management permissions remain unchanged. Inactive catalog
+still require membership, and existing course management permissions remain unchanged. Inactive catalog
 entries retain historical/member access but cannot be discovered normally, joined,
 or used as faculties for new course creation.
 

@@ -22,12 +22,12 @@ REVIEW_SCHEDULE_COLUMNS = ("interval_minutes", "repetitions", "lapses", "last_ra
 
 
 def schema_differences(context: MigrationContext) -> list[object]:
-    """Differences between the models and the database, except what the removed built-in AI left:
-    `questions.ai_job_id` and the embedding columns stay until a later migration drops them."""
+    """Differences between the models and the database, except what removed features left:
+    `questions.ai_job_id` and the material tables stay until a later migration drops them."""
     return [
         difference
         for difference in compare_metadata(context, Base.metadata)
-        if "ai_job_id" not in str(difference) and "embed" not in str(difference)
+        if "ai_job_id" not in str(difference) and "material" not in str(difference)
     ]
 
 

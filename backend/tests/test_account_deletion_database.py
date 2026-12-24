@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from test_exam_scopes_database import unit
 from test_favorites_database import add, approved
-from test_materials import clients as clients
 from test_practice_modes_database import answer_and_submit, started
 
 from app.database import engine

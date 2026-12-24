@@ -7,7 +7,6 @@ import pytest
 from community_helpers import archive_course, create_course, delete_course, provision
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
-from test_materials import clients as clients
 
 from app.database import SessionLocal
 from app.main import app

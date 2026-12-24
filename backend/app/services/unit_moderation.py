@@ -1,5 +1,4 @@
 from collections.abc import Iterable
-from datetime import UTC, datetime
 from typing import Any
 from typing import cast as as_type
 from uuid import UUID
@@ -14,7 +13,7 @@ from app.models.question import Question
 from app.models.question_edit_suggestion import QuestionEditSuggestion
 from app.models.question_report import QuestionReport
 from app.models.quiz import Answer, Quiz, QuizAttempt, QuizQuestion
-from app.schemas.course_unit import CourseUnitResponse, UnitStatus
+from app.schemas.course_unit import CourseUnitResponse
 from app.schemas.unit_moderation import (
     ModerationCounts,
     QuestionTable,
@@ -28,7 +27,6 @@ from app.schemas.unit_moderation import (
 from app.services.course_units import (
     course_units,
     is_course_owner,
-    lock_course,
     people,
     responses,
 )
@@ -324,52 +322,6 @@ def question_table(
     )
 
 
-def set_status(db: Session, user: User, unit_id: UUID, status: UnitStatus) -> CourseUnitResponse:
-    """Move a unit through draft -> under review -> published.
-
-    The course owner sends a draft for review; a faculty moderator publishes it (a moderator who
-    owns the course may publish their own draft) or takes a unit back to draft. Archived units
-    keep their status.
-    """
-    course_id = db.scalar(select(CourseUnit.course_id).where(CourseUnit.id == unit_id))
-    if course_id is None:
-        raise HTTPException(404, "Unit not found")
-    owner, moderator = access(db, user, course_id)
-    lock_course(db, course_id)
-    unit = db.scalar(
-        select(CourseUnit)
-        .where(CourseUnit.id == unit_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if unit is None:
-        db.rollback()
-        raise HTTPException(404, "Unit not found")
-    old = unit.status
-    if status == "PENDING_REVIEW":
-        allowed, needs = old == "DRAFT", owner
-    elif status == "PUBLISHED":
-        allowed = old == "PENDING_REVIEW" or (old == "DRAFT" and owner)
-        needs = moderator
-    else:
-        allowed, needs = old != "DRAFT", owner or moderator
-    if not needs or unit.is_archived or not allowed:
-        db.rollback()
-        if not needs:
-            raise HTTPException(403, "You may not make this change to the unit")
-        raise HTTPException(409, "Invalid unit status change")
-    unit.status = status
-    unit.reviewer_id = user.id if status == "PUBLISHED" else None
-    unit.reviewed_at = datetime.now(UTC) if status == "PUBLISHED" else None
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise HTTPException(503, "Could not save unit status") from None
-    db.refresh(unit)
-    return responses(db, course_id, [unit])[0]
-
-
 def moderation_counts(
     db: Session, user: User, faculty_id: UUID, course_id: UUID | None
 ) -> ModerationCounts:
@@ -381,16 +333,6 @@ def moderation_counts(
         .select_from(Question)
         .join(Course, Course.id == Question.course_id)
         .where(Course.faculty_id == faculty_id, Question.status == "PENDING_REVIEW")
-    )
-    units = (
-        select(func.count())
-        .select_from(CourseUnit)
-        .join(Course, Course.id == CourseUnit.course_id)
-        .where(
-            Course.faculty_id == faculty_id,
-            CourseUnit.status == "PENDING_REVIEW",
-            CourseUnit.is_archived.is_(False),
-        )
     )
     reports = (
         select(func.count())
@@ -408,12 +350,10 @@ def moderation_counts(
     )
     if course_id is not None:
         questions = questions.where(Question.course_id == course_id)
-        units = units.where(CourseUnit.course_id == course_id)
         reports = reports.where(Question.course_id == course_id)
         suggestions = suggestions.where(Question.course_id == course_id)
     return ModerationCounts(
         pending_questions=db.scalar(questions) or 0,
         open_reports=db.scalar(reports) or 0,
         open_suggestions=db.scalar(suggestions) or 0,
-        pending_units=db.scalar(units) or 0,
     )

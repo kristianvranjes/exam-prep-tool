@@ -1,4 +1,3 @@
-from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -23,7 +22,6 @@ def hosted(**changes):
         session_cookie_secure=True,
         session_cookie_samesite="none",
         database_url="postgres://user:password@db.example.com/app?sslmode=require",
-        material_storage_dir=Path.cwd() / "data" / "materials",
     )
     return Settings(_env_file=None, **(values | changes))
 
@@ -44,7 +42,6 @@ def test_hosted_database_url_and_secret_redaction():
         ("session_cookie_secure", False),
         ("session_secret", "replace-with-a-long-random-secret"),
         ("database_url", "postgresql://user:secret@db.example.com/db"),
-        ("material_storage_dir", "data/materials"),
     ],
 )
 def test_unsafe_hosted_configuration_fails(field, value):
@@ -118,10 +115,9 @@ def test_start_uses_port_without_reload(monkeypatch):
     from app.start import main
 
     monkeypatch.setenv("PORT", "9123")
-    with patch("os.execv") as execute, patch("app.start.recover_uploads") as recover:
+    with patch("os.execv") as execute:
         main()
     args = execute.call_args.args[1]
-    recover.assert_called_once_with()
     assert args[args.index("--port") + 1] == "9123"
     assert "--reload" not in args and "--no-access-log" in args
 
@@ -140,7 +136,7 @@ def test_start_defaults_to_local_port(monkeypatch):
     from app.start import main
 
     monkeypatch.delenv("PORT", raising=False)
-    with patch("os.execv") as execute, patch("app.start.recover_uploads"):
+    with patch("os.execv") as execute:
         main()
     args = execute.call_args.args[1]
     assert args[args.index("--port") + 1] == "8000"

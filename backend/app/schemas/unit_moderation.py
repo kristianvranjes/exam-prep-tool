@@ -4,12 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.schemas.course_unit import CourseUnitResponse, UnitPerson, UnitStatus
-from app.schemas.question import OwnerQuestion, QuestionStatus, QuestionType, StrictModel
-
-
-class UnitStatusChange(StrictModel):
-    status: UnitStatus
+from app.schemas.course_unit import CourseUnitResponse, UnitPerson
+from app.schemas.question import OwnerQuestion, QuestionStatus, QuestionType
 
 
 class UnitModerationRow(CourseUnitResponse):
@@ -50,7 +46,6 @@ class ModerationCounts(BaseModel):
     pending_questions: int
     open_reports: int
     open_suggestions: int
-    pending_units: int
 
 
 class ReviewQuestion(OwnerQuestion):

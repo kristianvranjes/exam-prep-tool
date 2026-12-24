@@ -9,7 +9,6 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, text
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 
 from alembic import command

@@ -5,7 +5,6 @@ import pytest
 from community_helpers import review_question
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
-from test_materials import clients as clients
 from test_quiz_import import document
 
 from app.database import SessionLocal

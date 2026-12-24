@@ -15,7 +15,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as OrmSession
 from test_community_database import community as community
 from test_community_database import contribute
-from test_materials import clients as clients
 
 from alembic import command
 from app.database import Base, SessionLocal, engine

@@ -4,7 +4,6 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import select, text
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 from test_practice_database import start
 

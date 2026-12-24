@@ -4,7 +4,6 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from test_materials import clients as clients
 
 from app.main import app
 

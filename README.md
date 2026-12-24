@@ -2,7 +2,7 @@
 
 ExamPrep is a local-first university exam preparation platform for FER students. Students
 can [discover and join faculty courses](docs/FRONTEND.md#your-courses-and-course-enrolment),
-upload and browse PDF materials, write and submit private Question Bank drafts, and
+write and submit private Question Bank drafts, and
 practice by course unit, by exam scope (midterm, final, exam term) or on past exam papers.
 Questions are multiple-choice, true/false, short-answer, numeric, multiple-select and matching, with
 deterministic grading, immediate or end-of-session feedback, mistakes, favorites, due-only
@@ -15,7 +15,7 @@ past papers and item analysis. The interface is Croatian only. See
 describe the product and its visual system.
 
 See the [roadmap](docs/ROADMAP.md) for what is implemented and what is planned: hosted
-pilot verification, material-based practice, pilot evaluation, and later optional AI
+pilot verification, pilot evaluation, and later optional AI
 grading. The app itself runs no AI. Milestones have dependencies and completion criteria.
 Course content is prepared offline with the [Content Studio](docs/CONTENT_STUDIO.md) (`tools/studio`).
 
@@ -43,8 +43,6 @@ docker compose up --build -d --wait
 
 In PowerShell, `Copy-Item .env.example .env` does the same as `cp`.
 Open http://localhost:3000: register or log in, then create a course.
-Select a course, choose a PDF under Study materials, and click Upload PDF. Open
-the material row to inspect its status, extracted text and section/chunk counts.
 API docs: http://localhost:8000/docs.
 
 ```sh
@@ -173,12 +171,6 @@ CI runs backend, Content Studio (`tools/studio`), frontend, Compose smoke and br
 acceptance checks on pushes and pull requests.
 
 ## Repository
-
-Material storage defaults to `backend/data/materials` for host development and a
-named Docker volume for Compose. Configure upload/chunk limits in `.env`; defaults
-are 20 MiB, 2500 characters per chunk and 250 characters overlap. See
-[material processing](docs/MATERIALS.md) for storage paths, failure behavior,
-security limits and exact test instructions.
 
 - `frontend/`: the Next.js student, owner and moderator UI.
 - `backend/`: API routes, services, database configuration, migrations and tests.

@@ -3,7 +3,6 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from app.config import Settings
 from app.dependencies import get_current_user, get_db
 from app.models import User
 from app.models.faculty import Faculty
@@ -26,7 +25,6 @@ from app.services.faculties import (
     set_faculty_active,
     update_faculty,
 )
-from app.services.materials.storage import LocalMaterialStorage
 
 router = APIRouter(prefix="/faculties", tags=["faculties"])
 
@@ -92,8 +90,7 @@ def remove(
     db: Session = Depends(get_db),
 ) -> Response:
     if with_courses:
-        storage = LocalMaterialStorage(Settings().material_storage_dir)
-        delete_faculty_with_courses(db, user, faculty_id, storage, confirm_name)
+        delete_faculty_with_courses(db, user, faculty_id, confirm_name)
     else:
         delete_faculty(db, user, faculty_id)
     return Response(status_code=204)

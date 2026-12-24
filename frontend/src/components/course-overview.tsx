@@ -45,7 +45,7 @@ function WayRow({ name, note, label, disabled, onClick }: { name: string; note: 
  * the other ways to practise, and the topics as cards with their state in words. Without a study plan (#173).
  */
 export function CourseOverview({ courseId, active, onPractice, knownAttemptId, knownAttempt, checkingSession, activeSession, onResume,
-  onRecommendedPractice, onStartAttempt, onOpenReview, onQuestions, onMaterials, onOpenTopic, plan }: {
+  onRecommendedPractice, onStartAttempt, onOpenReview, onQuestions, manager = false, onOpenTopic, plan }: {
   courseId: string; active: boolean; knownAttemptId: string | null; knownAttempt?: ResumableAttempt;
   checkingSession?: boolean; activeSession?: boolean; onResume: () => void;
   /** Opens the practice setup with the recommended practice chosen, limited to the given topics when there are any. */
@@ -60,8 +60,8 @@ export function CourseOverview({ courseId, active, onPractice, knownAttemptId, k
   onOpenTopic?: (unitId: string) => void;
   /** The study plan (#173): with it on, the hero is today's session by the plan. */
   plan?: StudyPlan | null;
-  /** Managers only: the course materials, offered while the course has no questions yet. */
-  onMaterials?: () => void;
+  /** A manager of an empty course is sent to the bank to add questions; a student may suggest one. */
+  manager?: boolean;
   /** Opens a session started here: practice for one topic or a quick quiz. */
   onStartAttempt?: (attempt: Attempt) => void;
 }) {
@@ -166,10 +166,9 @@ export function CourseOverview({ courseId, active, onPractice, knownAttemptId, k
     {noQuestions && <section aria-labelledby={`${id}-empty`} className="min-w-0 border-2 border-line p-6">
       <h2 id={`${id}-empty`} className="text-lg font-extrabold">Što dalje učiti</h2>
       <p className="mt-stack font-semibold">Ovaj kolegij još nema pitanja za vježbu.</p>
-      <p className="mt-1 max-w-prose text-sm text-muted">{onMaterials ? "Dodajte materijale kolegija ili pitanja u Upravljanju." : "Pitanja se pojavljuju ovdje kad ih fakultet odobri. Možete predložiti pitanje."}</p>
+      <p className="mt-1 max-w-prose text-sm text-muted">{manager ? "Dodajte ili uvezite pitanja u Upravljanju." : "Pitanja se pojavljuju ovdje kad ih fakultet odobri. Možete predložiti pitanje."}</p>
       <div className="mt-stack flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-        {onMaterials && <Button variant={knownAttemptId ? "secondary" : "primary"} onClick={onMaterials}>Otvori materijale</Button>}
-        <Button variant={onMaterials ? "ghost" : "secondary"} onClick={onQuestions}>Predloži pitanje</Button>
+        <Button variant={manager && !knownAttemptId ? "primary" : "secondary"} onClick={onQuestions}>{manager ? "Dodaj pitanja" : "Predloži pitanje"}</Button>
       </div>
     </section>}
 

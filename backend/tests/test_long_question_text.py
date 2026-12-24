@@ -4,7 +4,6 @@ import pytest
 from alembic.config import Config
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import text
-from test_materials import clients as clients
 
 from alembic import command
 from app.database import engine

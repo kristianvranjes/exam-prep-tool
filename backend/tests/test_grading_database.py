@@ -5,7 +5,6 @@ import pytest
 from alembic.config import Config
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
-from test_materials import clients as clients
 from test_practice_database import assert_no_keys, save_all, start
 from test_practice_database import bank as bank
 
