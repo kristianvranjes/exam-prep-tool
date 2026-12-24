@@ -149,7 +149,7 @@ test("moderator and student complete the core exam-preparation journey", async (
     await moderator.getByRole("button", { name: "Prijave grešaka", exact: true }).click();
     const reportCard = moderator.getByRole("article", { name: `Prijava: ${questionStem}` });
     await expect(reportCard).toContainText(questionStem);
-    await expect(reportCard).toContainText("Razlog: Nejasno");
+    await expect(reportCard).toContainText("Prijava · Nejasno");
     await expect(reportCard).toContainText("E2E report: wording should be reviewed.");
     await reportCard.getByRole("button", { name: "Odbaci prijavu" }).click();
     await expect(reportCard).toHaveCount(0);
@@ -163,7 +163,7 @@ test("moderator and student complete the core exam-preparation journey", async (
     await expect(student.getByText("Prijedlog je poslan na pregled fakulteta.")).toBeVisible();
     await expect(selectedQuestion).not.toContainText("Težina 3/5");
 
-    await moderator.getByRole("button", { name: "Prijedlozi pitanja", exact: true }).click();
+    await moderator.getByRole("button", { name: "Izmjene pitanja", exact: true }).click();
     const suggestionCard = moderator.getByRole("article", { name: `Prijedlog: ${questionStem}` });
     await expect(suggestionCard).toContainText("Osnovna verzija 3");
     await expect(suggestionCard).toContainText("E2E suggestion: set difficulty to 3.");
