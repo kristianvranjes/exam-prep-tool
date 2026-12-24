@@ -76,8 +76,6 @@ it("keeps an approved owner's report form for retry after a duplicate conflict",
 
 async function open() {
   render(<QuestionBank courseId="course" />);
-  expect(mock.questions).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   await screen.findByRole("button", { name: /What is a matrix/ });
 }
 
@@ -93,23 +91,18 @@ async function openCreate() {
   return screen.getByRole("form", { name: "Obrazac za stvaranje pitanja" });
 }
 
-it("loads only after opening and shows an explicit loading state", async () => {
+it("shows an explicit loading state", async () => {
   let resolve!: (rows: OwnerQuestion[]) => void;
   mock.questions.mockReturnValue(new Promise<OwnerQuestion[]>((finish) => { resolve = finish; }));
   render(<QuestionBank courseId="course" />);
-  expect(mock.questions).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   expect(screen.getByText("Učitavanje pitanja…")).toBeInTheDocument();
   await act(async () => resolve([draft]));
   expect(await screen.findByRole("button", { name: /What is a matrix/ })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Zatvori bazu pitanja" }));
-  expect(screen.queryByRole("button", { name: /What is a matrix/ })).not.toBeInTheDocument();
 });
 
 it("shows an empty view and retries a failed list without losing the bank", async () => {
   mock.questions.mockResolvedValueOnce([]);
   render(<QuestionBank courseId="course" />);
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   expect(await screen.findByText("Nijedno pitanje ne odgovara ovom prikazu.")).toBeInTheDocument();
   mock.questions.mockRejectedValueOnce(new Error("temporary list failure")).mockResolvedValueOnce([draft]);
   fireEvent.change(screen.getByLabelText("Status"), { target: { value: "DRAFT" } });
@@ -384,7 +377,6 @@ it("loads version history in 50-row pages with a local retry", async () => {
 
 it("clears private selection immediately when the selected course changes", async () => {
   const view = render(<QuestionBank courseId="course" />);
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   fireEvent.click(await screen.findByRole("button", { name: /What is a matrix/ }));
   expect(screen.getByText(/A table of numbers/)).toBeInTheDocument();
   mock.questions.mockReturnValue(new Promise(() => {}));
@@ -396,7 +388,6 @@ it("clears private selection immediately when the selected course changes", asyn
 it("keeps long question content in flexible containers", async () => {
   current = { ...draft, stem: "Long question " + "word ".repeat(100) };
   render(<QuestionBank courseId="course" />);
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   fireEvent.click(await screen.findByRole("button", { name: /Long question/ }));
   const detail = screen.getByRole("article", { name: "Odabrano pitanje" });
   expect(detail).toHaveClass("min-w-0");
@@ -529,7 +520,6 @@ it("selects the new draft and resets filters, page and form without transitionin
 
 it("clears an unfinished create form when the course changes", async () => {
   const view = render(<QuestionBank courseId="course" />);
-  fireEvent.click(screen.getByRole("button", { name: "Otvori bazu pitanja" }));
   fireEvent.click(await screen.findByRole("button", { name: "Stvori pitanje" }));
   fireEvent.change(screen.getByLabelText("Tekst pitanja"), { target: { value: "Unsaved private question" } });
   view.rerender(<QuestionBank courseId="another-course" />);
@@ -932,4 +922,13 @@ it("creates a matching question from its pairs with a hint and an expression", a
     type: "MATCH", stem: "Connect the gates", explanation: null, difficulty: null, hint: "Truth tables", expr: "A·B",
     pairs: [{ left: "AND", right: "Both inputs 1" }, { left: "OR", right: "At least one input 1" }],
   }));
+});
+
+it("opens the editor at once for a manager's new question, and gives the table back when nothing was saved", async () => {
+  const done = vi.fn();
+  render(<QuestionBank courseId="course" task={{ kind: "new", request: 1 }} onDone={done} />);
+  expect(await screen.findByRole("form", { name: "Obrazac za stvaranje pitanja" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Natrag na bazu pitanja" }));
+  expect(done).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("region", { name: "Pregled pitanja" })).not.toBeInTheDocument();
 });

@@ -56,8 +56,10 @@ function ImportPreview({ name, inspection }: { name: string; inspection: ImportI
   </div>;
 }
 
-export function QuizImport({ courseId, disabled, onImported, units = [], canCreateUnits = false, canApprove = false }: {
+export function QuizImport({ courseId, disabled, onImported, units = [], canCreateUnits = false, canApprove = false, open = false }: {
   courseId: string; disabled: boolean; onImported: (questions: OwnerQuestion[]) => void; units?: CourseUnit[];
+  /** Shown unfolded where the import is the whole page. */
+  open?: boolean;
   /** The course owner: units a file names and the course lacks are created. */
   canCreateUnits?: boolean;
   /** An owner who also moderates the faculty may publish their own import at once. */
@@ -160,17 +162,17 @@ export function QuizImport({ courseId, disabled, onImported, units = [], canCrea
   const newUnits = [...new Set(files.flatMap((file, index) => { const result = inspections[key(file, index)]; return result?.readable ? result.newUnits ?? [] : []; }))];
   const failing = files.filter((file, index) => { const result = inspections[key(file, index)]; return result?.readable && result.errors > 0; }).length;
 
-  return <details className="min-w-0 rounded-card border border-line bg-surface px-card py-3 sm:px-card-lg">
+  return <details open={open} className="min-w-0 border-2 border-line bg-surface px-card py-3 sm:px-card-lg">
     <summary className="text-sm font-medium">Uvoz nacrta pitanja</summary>
     <div className="mt-3 min-w-0 space-y-4 border-t border-line pt-4">
     <div className="space-y-2">
-      <h4 className="font-semibold">Uvoz nacrta kviza iz vanjskog izvora</h4>
+      <h4 className="font-extrabold">Uvoz nacrta kviza iz vanjskog izvora</h4>
       <p className="max-w-prose text-sm text-muted">Uvezite datoteke s pitanjima kao privatne nacrte. Prije uvoza vidite svako pitanje i što u njemu nedostaje. Provjerite pitanja i odgovore prije slanja na pregled fakulteta.</p>
     </div>
     <details className="border-y border-line py-1 open:pb-4"><summary className="text-sm font-medium">Prompt za vanjski AI i primjer</summary>
       <p className="mt-3 text-sm text-muted">Po želji upotrijebite ovaj prompt s vanjskim AI alatom i svojim gradivom, a njegov odgovor spremite kao JSON datoteku. Pitanja koja generira AI i dalje treba provjeriti te poslati na pregled fakulteta prije dijeljenja.</p>
       <div className="mt-3"><FormattingHelp>U JSON-u svaku obrnutu kosu crtu napišite dvaput (<code>{"\\\\frac"}</code>) a prijelom retka kao <code>{"\\n"}</code>.</FormattingHelp></div>
-      <textarea aria-label="Prompt za vanjski AI" className="mt-3 w-full rounded-control border border-line-strong bg-surface p-3 text-sm text-foreground" rows={12} readOnly value={quizImportPrompt} />
+      <textarea aria-label="Prompt za vanjski AI" className="mt-3 w-full border-2 border-line-strong bg-surface p-3 text-sm text-foreground" rows={12} readOnly value={quizImportPrompt} />
       <div className="mt-3 flex flex-wrap items-center gap-3"><Button type="button" variant="secondary" onClick={async () => {
         try { await navigator.clipboard.writeText(quizImportPrompt); setCopyError(""); setNotice("Prompt kopiran."); }
         catch { setCopyError("Kopiranje nije uspjelo. Označite i kopirajte tekst prompta iznad."); }
@@ -185,7 +187,7 @@ export function QuizImport({ courseId, disabled, onImported, units = [], canCrea
         </Select>
       </label>}
       <label htmlFor={`${id}-file`} className="block text-sm font-medium">JSON datoteka kviza</label>
-      <input ref={input} id={`${id}-file`} type="file" multiple accept=".json,application/json" aria-describedby={`${id}-help${files.length ? ` ${id}-selected` : ""}${error ? ` ${id}-error` : ""}`} aria-invalid={!!error} className="block min-h-11 w-full min-w-0 text-sm file:mr-3 file:min-h-11 file:rounded-control file:border file:border-line file:bg-subtle file:px-3 file:text-foreground" disabled={busy || disabled} onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setActive(0); setInspections({}); setError(""); setNotice(""); }} />
+      <input ref={input} id={`${id}-file`} type="file" multiple accept=".json,application/json" aria-describedby={`${id}-help${files.length ? ` ${id}-selected` : ""}${error ? ` ${id}-error` : ""}`} aria-invalid={!!error} className="block min-h-11 w-full min-w-0 text-sm file:mr-3 file:min-h-11 file: file:border file:border-line file:bg-subtle file:px-3 file:text-foreground" disabled={busy || disabled} onChange={(e) => { setFiles(Array.from(e.target.files ?? [])); setActive(0); setInspections({}); setError(""); setNotice(""); }} />
       <p id={`${id}-help`} className="text-xs text-muted">1–500 pitanja po datoteci, do 2 MiB. Ograničenja poslužitelja mogu biti niža. Pitanja koja već imate preskaču se; u slučaju greške u datoteci ništa se iz nje ne sprema.</p>
       {files.length > 0 && <p id={`${id}-selected`} role="status" className="break-words text-sm text-muted">{files.length === 1
         ? <>Odabrana datoteka: <span className="font-medium text-foreground">{files[0].name}</span></>

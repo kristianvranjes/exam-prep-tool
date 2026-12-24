@@ -141,10 +141,10 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     }
   }, [open]);
   return <dialog ref={dialog} aria-labelledby="practice-shortcuts-heading"
-    className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-card text-foreground backdrop:bg-foreground/30 sm:p-card-lg"
+    className="m-auto w-[min(28rem,calc(100%-2rem))] border-2 border-line bg-surface p-card text-foreground backdrop:bg-foreground/30 sm:p-card-lg"
     onCancel={event => { event.preventDefault(); onClose(); }}
     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
-    <h2 id="practice-shortcuts-heading" className="text-xl font-semibold">Tipkovnički prečaci</h2>
+    <h2 id="practice-shortcuts-heading" className="text-xl font-extrabold">Tipkovnički prečaci</h2>
     <dl className="mt-4 divide-y divide-line border-y border-line">
       {PRACTICE_SHORTCUTS.map(row => <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2">
         <dt className="text-sm">{row.label}</dt>

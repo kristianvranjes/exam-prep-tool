@@ -108,14 +108,14 @@ backend authorization and course-creation request are unchanged.
 
 ## Faculty moderation
 
-The moderation area has Question review, Reports and Suggestions modes. Reports
-shows the OPEN quality queue across a moderated faculty, with the existing faculty/course filters,
-pages and retry controls. Cards show the full moderator-only answer and explanation,
-reason, details and report time. Dismiss resolves one report; Archive question uses
-the existing archive action and clears all OPEN cards for that question. Failures
-leave the queue usable.
+The moderation area in Alati fakulteta shows what waits in every course of a faculty: **Nova pitanja**,
+**Izmjene pitanja** and **Prijave grešaka**, with a faculty select (only with several faculties) and a course filter.
+New questions and reports use the same components as a course's Upravljanje (`ProposalReview`, `ReportReview`):
+without `courseId` they read the whole faculty, name the course in each row, load the units of the course under review
+and leave out editing, which lives in the course. They read 50 rows at a time and the next ones once those are
+decided. An unsent rejection reason counts as an unsaved change. Failures keep the item and the entered text.
 
-Suggestions reuses faculty/course selection, 20-row pagination, loading/error/retry
+Suggested edits (`QuestionSuggestionsQueue`) use 20-row pagination, loading/error/retry
 and manual refresh. Cards compare each base-version field with its proposed value,
 mark changed fields and show the note/current question status. Full explanation and
 answer content is moderator-only. Approve & apply removes the applied card and
@@ -126,20 +126,9 @@ the question's cards; failures preserve entered reasons for retry. Late response
 cannot replace another faculty/course/page or reinsert resolved/superseded cards.
 
 Only users recognized as faculty moderators see the Moderation navigation link and
-cross-course queue. A moderator's first faculty loads automatically; moderators of
-multiple faculties can switch between them. The default **All courses** view loads
-`PENDING_REVIEW` questions in pages of 20. An optional course filter uses the active
-faculty's course catalog for friendly labels. Questions from inactive or otherwise
-missing catalog courses remain in All courses and show their course id.
-
-Review cards show the question, answer or reference, explanation and source. A moderator's own
-submission shows that another moderator must review it, with no action controls.
-For another creator's submission, Approve or Reject uses the existing question
-transition endpoint. Reject requires a reason of at most 1000 characters. Successful
-actions remove only the reviewed item from the visible queue and announce success;
-failed actions keep the item and rejection text for retry. Queue and course-catalog
-errors stay in the section with refresh or retry controls. Switching faculty or
-course ignores late responses from the previous selection.
+cross-course queue. The first faculty loads automatically and **All courses** is the default. A course that is missing
+from the faculty's catalog shows as "Nepoznat kolegij". The server refuses a moderator's review of their own question
+unless they also own the course; the message says that another moderator must review it.
 
 The queue refreshes only on selection, pagination or explicit user request; there is
 no polling or realtime update. The backend remains authoritative for faculty
@@ -153,8 +142,10 @@ OTHER requires details. Success closes the form with a confirmation, while error
 preserve the input for retry. Reporting never reveals an answer or explanation to
 someone viewing a public question.
 
-The Question Bank opens within the selected course and loads questions only when
-opened. Its paged list keeps status and type filters, with a selected question detail
+Managers have one list of questions, the table in Upravljanje (`BankTable`), with filters by unit, state, reports and
+accuracy and actions for picked rows. Opening a question, **Uvezi** and **Novo pitanje** show `QuestionBank` with a
+`task` in its place: only that question, the import or the editor. Students have `QuestionBank` as the whole Pitanja
+tab. There its paged list keeps status and type filters, with a selected question detail
 view. Joined members can **Create question** directly: choose a type and enter its answer.
 Saving creates a private USER/DRAFT. Success selects the draft,
 switches to the DRAFT filter, clears the type filter and returns to page one without

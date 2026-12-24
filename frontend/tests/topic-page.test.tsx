@@ -28,16 +28,16 @@ it("shows where the student stands in the topic, what it carries on the next exa
   mock.focusedPractice.mockResolvedValue({ id: "attempt" });
   render(<TopicPage {...p} />);
   expect(await screen.findByRole("heading", { name: "Minimizacija i K-tablice" })).toBeVisible();
-  expect(screen.getByText("Tema 3 od 3")).toBeVisible();
+  expect(screen.getByText("Cjelina 3 od 3")).toBeVisible();
   expect(screen.getByText("48 %")).toBeVisible();
   expect(screen.getByText("Za ponavljanje · 48 %")).toBeVisible();
   expect(screen.getByText("najbolji rezultat 60 % · 3 vježbe · odgovoreno 9 od 14 pitanja")).toBeVisible();
-  expect(screen.getByText(/Na ispitu Završni ispit ova tema nosi oko/)).toHaveTextContent("Na ispitu Završni ispit ova tema nosi oko 8 od 40 bodova.");
+  expect(screen.getByText(/Na ispitu Završni ispit ova cjelina nosi oko/)).toHaveTextContent("Na ispitu Završni ispit ova cjelina nosi oko 8 od 40 bodova.");
   expect(mock.examScopeEstimate).toHaveBeenCalledWith("scope");
-  fireEvent.click(screen.getByRole("button", { name: "Vježbaj temu · 10 pitanja" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vježbaj cjelinu · 10 pitanja" }));
   await waitFor(() => expect(p.onStartAttempt).toHaveBeenCalledWith({ id: "attempt" }));
   expect(mock.focusedPractice).toHaveBeenCalledWith("course", { unit_ids: ["u3"] });
-  fireEvent.click(screen.getByRole("button", { name: "Sva pitanja iz teme (14)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sva pitanja iz cjeline (14)" }));
   expect(p.onQuestions).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("button", { name: "Natrag na Učenje" }));
   expect(p.onBack).toHaveBeenCalledOnce();
@@ -48,21 +48,21 @@ it("stands without results or an exam that covers the topic, and waits for an op
   mock.examScopes.mockResolvedValue([{ ...scope, unit_ids: ["u1"] }]);
   render(<TopicPage {...props()} unitId="u1" canStart={false} />);
   expect(await screen.findByRole("heading", { name: "Booleova algebra" })).toBeVisible();
-  expect(screen.getByText("Tema još nije vježbana.")).toBeVisible();
+  expect(screen.getByText("Cjelina još nije vježbana.")).toBeVisible();
   expect(screen.getByText("Nije započeto")).toBeVisible();
   // The exam covers this topic, but its estimate has no points for it.
-  expect(screen.queryByText(/ova tema nosi/)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Vježbaj temu · 10 pitanja" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Vježbaj temu · 10 pitanja" })).toHaveAccessibleDescription("Završite ili nastavite započetu vježbu prije nove.");
+  expect(screen.queryByText(/ova cjelina nosi/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Vježbaj cjelinu · 10 pitanja" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Vježbaj cjelinu · 10 pitanja" })).toHaveAccessibleDescription("Završite ili nastavite započetu vježbu prije nove.");
 });
 
 it("says when a topic is not found, and offers a retry when the topics cannot load", async () => {
   const view = render(<TopicPage {...props()} unitId="u9" />);
-  expect(await screen.findByRole("heading", { name: "Tema nije pronađena" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Cjelina nije pronađena" })).toBeVisible();
   view.unmount();
   mock.units.mockRejectedValueOnce(new Error("offline"));
   render(<TopicPage {...props()} />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Tema nije učitana.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Cjelina nije učitana.");
   fireEvent.click(screen.getByRole("button", { name: "Pokušaj ponovno" }));
   expect(await screen.findByRole("heading", { name: "Minimizacija i K-tablice" })).toBeVisible();
 });

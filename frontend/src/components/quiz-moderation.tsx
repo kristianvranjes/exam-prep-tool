@@ -49,19 +49,19 @@ function QuizPage({ unitId, onBack, onOpenQuestion }: {
     let current = true;
     void Promise.resolve().then(() => api.unitModerationDetail(unitId)).then(data => {
       if (current) { setDetail(data); setError(""); }
-    }).catch(() => { if (current) setError("Kviz nije učitan. Pokušajte ponovno."); });
+    }).catch(() => { if (current) setError("Cjelina nije učitana. Pokušajte ponovno."); });
     return () => { current = false; };
   }, [unitId]);
 
   const unit = detail?.unit;
   return <section aria-labelledby={`${id}-title`} className="mt-6 space-y-6">
     <div className="space-y-3">
-      <Button variant="ghost" className="px-0" onClick={onBack}><span aria-hidden="true">←</span> Kvizovi</Button>
-      <h3 id={`${id}-title`} className="min-w-0 break-words text-[2rem] font-extrabold leading-[1.05] tracking-tight">{unit?.title ?? "Kviz"}</h3>
+      <Button variant="ghost" className="px-0" onClick={onBack}><span aria-hidden="true">←</span> Pregled cjelina</Button>
+      <h3 id={`${id}-title`} className="min-w-0 break-words text-[2rem] font-extrabold leading-[1.05] tracking-tight">{unit?.title ?? "Cjelina"}</h3>
       {unit && <p className="text-sm text-soft">Autor: {author(unit)}</p>}
     </div>
     {error && <Alert>{error}</Alert>}
-    {!detail && !error && <LoadingState>Učitavam kviz…</LoadingState>}
+    {!detail && !error && <LoadingState>Učitavam cjelinu…</LoadingState>}
     {detail && unit && <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
@@ -69,8 +69,8 @@ function QuizPage({ unitId, onBack, onOpenQuestion }: {
           <p className="text-sm text-muted">Redoslijed se određuje po cjelini pitanja</p>
         </div>
         {detail.questions.length === 0
-          ? <EmptyState title="Kviz još nema pitanja">Pitanja se dodaju iz banke pitanja ili uvozom.</EmptyState>
-          : <ol aria-label="Pitanja kviza" className="border-t-2 border-line">
+          ? <EmptyState title="Cjelina još nema pitanja">Pitanja se dodaju iz banke pitanja ili uvozom.</EmptyState>
+          : <ol aria-label="Pitanja cjeline" className="border-t-2 border-line">
             {detail.questions.map((question, index) => <li key={question.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-3">
               <span className="w-7 pt-0.5 font-extrabold tabular-nums text-muted">{index + 1}</span>
               <div className="min-w-0 flex-1">
@@ -86,8 +86,8 @@ function QuizPage({ unitId, onBack, onOpenQuestion }: {
             </li>)}
           </ol>}
       </div>
-      <aside aria-label="Svojstva kviza" className="space-y-4">
-        <h4 className="label-caps">Svojstva kviza</h4>
+      <aside aria-label="Svojstva cjeline" className="space-y-4">
+        <h4 className="label-caps">Svojstva cjeline</h4>
         <dl className="border-t-2 border-line text-sm">
           {([
             ["Naziv", unit.title],
@@ -119,24 +119,24 @@ export function QuizModeration({ courseId, onOpenQuestion }: {
     let current = true;
     void Promise.resolve().then(() => api.unitModeration(courseId)).then(data => {
       if (current) { setRows(data ?? []); setError(""); }
-    }).catch(() => { if (current) { setRows([]); setError("Kvizovi nisu učitani. Pokušajte ponovno."); } });
+    }).catch(() => { if (current) { setRows([]); setError("Cjeline nisu učitane. Pokušajte ponovno."); } });
     return () => { current = false; };
   }, [courseId]);
 
   if (open) return <QuizPage unitId={open} onBack={() => setOpen(null)} onOpenQuestion={onOpenQuestion} />;
 
-  return <section aria-label="Kvizovi kolegija" className="mt-6 space-y-6">
+  return <section aria-label="Pregled cjelina kolegija" className="mt-6 space-y-6">
     <div>
       <p className="label-caps">Moderator</p>
-      <h3 className="text-[2rem] font-extrabold leading-[1.05] tracking-tight">Kvizovi</h3>
+      <h3 className="text-[2rem] font-extrabold leading-[1.05] tracking-tight">Pregled cjelina</h3>
     </div>
     {error && <Alert>{error}</Alert>}
-    {rows === null && <LoadingState>Učitavam kvizove…</LoadingState>}
-    {rows && rows.length === 0 && !error && <EmptyState title="Još nema kvizova">Kviz je cjelina kolegija s pitanjima. Cjeline izrađuje vlasnik kolegija u „Cjeline kolegija“.</EmptyState>}
+    {rows === null && <LoadingState>Učitavam cjeline…</LoadingState>}
+    {rows && rows.length === 0 && !error && <EmptyState title="Još nema cjelina">Izrađuje ih vlasnik kolegija pod „Cjeline i postavke“.</EmptyState>}
     {rows && rows.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[46rem] border-t-2 border-line text-left text-sm">
-          <caption className="sr-only">Kvizovi kolegija</caption>
+          <caption className="sr-only">Pregled cjelina kolegija</caption>
           <thead><tr className="label-caps">
-            <th scope="col" className="py-3 pr-4 font-medium">Kviz</th>
+            <th scope="col" className="py-3 pr-4 font-medium">Cjelina</th>
             <th scope="col" className="py-3 pr-4 font-medium">Pitanja</th>
             <th scope="col" className="py-3 pr-4 font-medium">Za pregled</th>
             <th scope="col" className="py-3 pr-4 font-medium">Zadnja izmjena</th>
@@ -147,7 +147,7 @@ export function QuizModeration({ courseId, onOpenQuestion }: {
             <td className="py-4 pr-4 tabular-nums">{row.question_count}</td>
             <td className="py-4 pr-4 text-soft">{attention(row)}</td>
             <td className="py-4 pr-4 tabular-nums text-soft">{shortDate(row.last_changed_at)}</td>
-            <td className="py-4 text-right"><Button variant="secondary" aria-label={`Otvori kviz: ${row.title}`} onClick={() => setOpen(row.id)}>Otvori</Button></td>
+            <td className="py-4 text-right"><Button variant="secondary" aria-label={`Otvori cjelinu: ${row.title}`} onClick={() => setOpen(row.id)}>Otvori</Button></td>
           </tr>)}</tbody>
         </table></div>}
   </section>;

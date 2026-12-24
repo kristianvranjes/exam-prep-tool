@@ -10,7 +10,7 @@ import { Alert, Button, EmptyState, LoadingState, PageHeader } from "./ui";
 const WEAK_BELOW = 60;
 const WEAK_LIMIT = 3;
 
-/** Handoff 2f "Ponovi ove teme": the weakest topics by their latest result, each with a way to practise it. */
+/** Handoff 2f "Ponovi ove cjeline": the weakest topics by their latest result, each with a way to practise it. */
 function WeakTopics({ course, onStartAttempt }: { course: MemberCourse; onStartAttempt?: (attempt: Attempt) => void }) {
   const [units, setUnits] = useState<UnitResult[]>([]);
   const [starting, setStarting] = useState<string | null>(null);
@@ -32,12 +32,12 @@ function WeakTopics({ course, onStartAttempt }: { course: MemberCourse; onStartA
     catch (cause) { setError(cause instanceof Error ? cause.message : "Vježba nije pokrenuta. Pokušajte ponovno."); }
     finally { setStarting(null); }
   }
-  return <section aria-label={`Ponovi ove teme: ${course.name}`} className="min-w-0 border-2 border-line">
-    <h3 className="border-b-2 border-line p-5 text-lg font-extrabold">Ponovi ove teme</h3>
+  return <section aria-label={`Ponovi ove cjeline: ${course.name}`} className="min-w-0 border-2 border-line">
+    <h3 className="border-b-2 border-line p-5 text-lg font-extrabold">Ponovi ove cjeline</h3>
     <ul>{weak.map(unit => <li key={unit.unit_id} className="border-b border-line p-5 last:border-b-0">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="font-extrabold">{unit.title}</span><span className="font-extrabold text-danger tabular-nums">{unit.last_percent} %</span></p>
       <p className="mt-1 text-sm text-muted">Zadnji rezultat ispod {WEAK_BELOW} %, najbolji {unit.best_percent} %.</p>
-      {onStartAttempt && <Button variant="ghost" className="mt-2 px-0" disabled={starting !== null} aria-label={`Vježbaj temu: ${unit.title}`} onClick={() => void practise(unit)}>
+      {onStartAttempt && <Button variant="ghost" className="mt-2 px-0" disabled={starting !== null} aria-label={`Vježbaj cjelinu: ${unit.title}`} onClick={() => void practise(unit)}>
         {starting === unit.unit_id ? "Pokrećem vježbu…" : "Vježbaj"} <span aria-hidden="true">→</span></Button>}
     </li>)}</ul>
     {error && <Alert className="m-5">{error}</Alert>}

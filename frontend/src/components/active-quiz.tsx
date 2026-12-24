@@ -287,14 +287,14 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
           <p className="mt-1 text-sm">{paper.wrong_answer_penalty > 0 ? `Netočan odgovor oduzima ${penaltyText(paper.wrong_answer_penalty).slice(1)}; prazan nosi 0 bodova.` : "Netočni i prazni odgovori nose 0 bodova."}</p>
         </section>}
         {timeUp && <section aria-label="Vrijeme je isteklo" className="mb-5 border-y-2 border-danger py-5">
-          <h2 className="text-lg font-semibold">Vrijeme je isteklo</h2>
+          <h2 className="text-lg font-extrabold">Vrijeme je isteklo</h2>
           <p className="mt-2">Predajem spremljene odgovore. Nespremljene promjene nisu uključene.</p>
           {!busy && <Button className="mt-4" onClick={handInAtDeadline}>Predaj sada</Button>}
         </section>}
         {error && <Alert className="mb-5">{error}</Alert>}
         {sessionClosed && <p className="mb-5 text-sm text-muted">Ova vježba se više ne može uređivati. Otvorite Vježba ispod da ponovno učitate spremljenu vježbu ili se vratite na povijest vježbi. Vaš lokalni odgovor ostaje ovdje dok ne izađete ili ponovno učitate.</p>}
         {confirmation && <section aria-label={confirmation === "submit" ? "Potvrda predaje" : confirmation === "abandon" ? "Potvrda odustajanja" : "Nespremljen odgovor"} className="space-y-4 border-y-2 border-line py-5">
-      <h2 ref={confirmationHeading} tabIndex={-1} className="text-lg font-semibold">{confirmation === "submit" ? "Završiti vježbu?" : confirmation === "abandon" ? "Odustati od ovog pokušaja?" : "Zadržati nespremljen odgovor?"}</h2>
+      <h2 ref={confirmationHeading} tabIndex={-1} className="text-lg font-extrabold">{confirmation === "submit" ? "Završiti vježbu?" : confirmation === "abandon" ? "Odustati od ovog pokušaja?" : "Zadržati nespremljen odgovor?"}</h2>
       {confirmation === "submit" ? <>
         <p className="mt-3">Odgovoreno i spremljeno {answered} od {attempt.questions.length} · označeno za povratak: {flags.size}</p>
         {blankNote && <p className="mt-3">{blankNote}</p>}
@@ -317,7 +317,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
       </>}
         </section>}
         {review && !confirmation && <section aria-label="Pregled vježbe" className="space-y-4">
-      <h2 ref={reviewHeading} tabIndex={-1} className="text-xl font-semibold">Pregled vježbe</h2>
+      <h2 ref={reviewHeading} tabIndex={-1} className="text-xl font-extrabold">Pregled vježbe</h2>
       <p>Odgovoreno i spremljeno {answered} od {attempt.questions.length}</p>
       {blankNote && <p>{blankNote}</p>}
       {flags.size > 0 && <p className="text-sm text-muted">Označeno za povratak: {flags.size}. Prije završetka se možete vratiti na ta pitanja.</p>}
@@ -336,7 +336,7 @@ export function ActiveQuiz({ attempt, experience, update: onUpdate, back: onBack
         {/* Outside the answer form: the report dialog has its own form, and a browser drops the submit of a nested one. */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 ref={questionHeading} tabIndex={-1} className="text-base font-semibold">Pitanje {index + 1} od {attempt.questions.length}</h2>
+            <h2 ref={questionHeading} tabIndex={-1} className="text-base font-extrabold">Pitanje {index + 1} od {attempt.questions.length}</h2>
             <p role="status" className="text-sm text-muted">{saveState}</p>
           </div>
           <div className="flex flex-wrap items-start gap-1">

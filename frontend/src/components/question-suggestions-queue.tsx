@@ -52,7 +52,7 @@ function SuggestionComparison({ suggestion }: { suggestion: ModeratorSuggestion 
   const base = contentFields(baseContent(suggestion.base_snapshot));
   const proposed = new Map(contentFields(suggestion.proposed_content));
   return <div className="space-y-3" aria-label="Osnovni i predloženi sadržaj">
-    {base.map(([field, before]) => <div key={field} role="group" aria-label={`Usporedba: ${field}`} className="rounded-control border border-line p-3">
+    {base.map(([field, before]) => <div key={field} role="group" aria-label={`Usporedba: ${field}`} className="border-2 border-line p-3">
       <h4 className="font-medium">{field} {before !== proposed.get(field) && <Badge>Promijenjeno</Badge>}</h4>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <p className="min-w-0 break-words"><span className="block text-sm text-muted">Prije · verzija {suggestion.base_version_number}</span><RichText text={before} /></p>
@@ -138,7 +138,7 @@ export function QuestionSuggestionsQueue({ facultyId, courseId, courses, current
       const questionBusy = rows.some(row => row.question_id === suggestion.question_id && busy[row.id]);
       return <Surface key={suggestion.id} role="article" aria-label={`Prijedlog: ${question.stem}`} className="space-y-4">
         <p className="text-sm text-muted">{courses.find(course => course.id === question.course_id)?.name ?? question.course_id} · Osnovna verzija {suggestion.base_version_number}</p>
-        <h3 className="break-words text-lg font-semibold"><RichText text={question.stem} /></h3>
+        <h3 className="break-words text-lg font-extrabold"><RichText text={question.stem} /></h3>
         <div className="flex flex-wrap gap-2"><QuestionBadges type={question.type} status={suggestion.question.status} source={question.source} /></div>
         <p className="break-words text-sm text-muted">Trenutno pitanje: <RichText text={suggestion.question.stem} /></p>
         {suggestion.note && <p className="break-words">Napomena: {suggestion.note}</p>}

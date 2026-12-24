@@ -172,7 +172,7 @@ export function ExamPapers({ courseId, onStartAttempt }: { courseId: string; onS
           setSelected(created.id); refresh(`Dodano: ${created.title}. Sada odaberite pitanja.`);
         }} />
         : <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="text-lg font-semibold">Dodaj prošli ispit</h3><p className="mt-1 text-sm text-muted">Počnite s podacima o ispitu, zatim odaberite odobrena pitanja iz baze.</p></div>
+          <div><h3 className="text-lg font-extrabold">Dodaj prošli ispit</h3><p className="mt-1 text-sm text-muted">Počnite s podacima o ispitu, zatim odaberite odobrena pitanja iz baze.</p></div>
           <Button variant="secondary" onClick={() => { setNotice(""); setSelected("new"); }}>Dodaj prošli ispit</Button>
         </div>}
     </Surface>}
@@ -308,13 +308,13 @@ function PaperEditor({ paperId, courseId, onChanged, onDeleted }: {
 
     <section aria-label={`Pitanja u ispitu ${paper.title}`} className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h5 className="font-semibold">Pitanja</h5>
+        <h5 className="font-extrabold">Pitanja</h5>
         <p className="text-sm text-muted">{plural(items.length, QUESTIONS)} · {pointsLabel(Math.round(total * 100) / 100)}</p>
       </div>
       {!draft && <p className="text-sm text-muted">Povucite objavu ispita da biste mijenjali pitanja.</p>}
       {items.length === 0 && <p className="text-sm text-muted">Još nema pitanja. Dodajte odobrena pitanja ispod redoslijedom kojim su bila na ispitu.</p>}
       <ol className="space-y-2">
-        {items.map((item, index) => <li key={item.question_id} className="rounded-control border border-line p-3">
+        {items.map((item, index) => <li key={item.question_id} className="border-2 border-line p-3">
           <p className="break-words text-sm [overflow-wrap:anywhere]"><span className="font-medium">{index + 1}.</span> <RichText text={item.stem} /></p>
           <p className="mt-1 text-xs text-muted">{typeLabels[item.type]}</p>
           <div className="mt-2 flex flex-wrap items-end gap-3">
@@ -384,7 +384,7 @@ function QuestionPicker({ courseId, chosen, disabled, onAdd }: {
 
   const term = search.trim().toLowerCase();
   const visible = rows.filter((question) => !chosen.includes(question.id) && (!term || question.stem.toLowerCase().includes(term)));
-  return <section aria-label="Dodaj pitanja" className="space-y-3 rounded-control border border-dashed border-line p-3">
+  return <section aria-label="Dodaj pitanja" className="space-y-3 border-2 border-dashed border-line p-3">
     <h6 className="font-semibold">Dodaj odobrena pitanja</h6>
     <div className="flex flex-wrap gap-3">
       {units.length > 0 && <label className="block text-sm font-medium">Cjelina

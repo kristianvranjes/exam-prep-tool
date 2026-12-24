@@ -11,8 +11,8 @@ import { unitState, weakestUnits } from "./course-overview";
 import { Alert, Button, ChoiceChip, LoadingState, ProgressBar } from "./ui";
 
 const WRONG: Forms = ["pogriješeno", "pogriješena", "pogriješenih"];
-/** "iz 1 teme", "iz 2 teme", "iz 5 tema". */
-const FROM_TOPICS: Forms = ["teme", "teme", "tema"];
+/** "iz 1 cjeline", "iz 2 cjeline", "iz 5 cjelina". */
+const FROM_TOPICS: Forms = ["cjeline", "cjeline", "cjelina"];
 /** Duration as a question count, about 80 seconds a question; a generated session holds at most 20. */
 export const DURATIONS = [{ label: "10 min", count: 7 }, { label: "20 min", count: 14 }, { label: "30 min", count: 20 }] as const;
 const SUGGESTION_NOTES = ["Najslabija", "Druga najslabija"];
@@ -98,13 +98,13 @@ export function TopicPicker({ courseId, active, initialUnitIds, onStarted, onCus
   }, [active, catalog, courseId, key]);
 
   if (loadError) return <div className="max-w-prose space-y-3">
-    <Alert>Teme kolegija nisu učitane.</Alert>
+    <Alert>Cjeline kolegija nisu učitane.</Alert>
     <div className="flex flex-wrap gap-2">
       <Button variant="secondary" onClick={() => setReload(value => value + 1)}>Pokušaj ponovno</Button>
       <Button variant="ghost" onClick={onCustom}>Vježba po mjeri</Button>
     </div>
   </div>;
-  if (!catalog || noTopics) return <LoadingState>Učitavam teme…</LoadingState>;
+  if (!catalog || noTopics) return <LoadingState>Učitavam cjeline…</LoadingState>;
 
   const checking = selected.length > 0 && topicCounts?.key !== key;
   const wanted = DURATIONS[duration].count;
@@ -115,9 +115,9 @@ export function TopicPicker({ courseId, active, initialUnitIds, onStarted, onCus
     plan.fromTopics ? `${plan.fromTopics} iz ${selected.length} ${pluralForm(selected.length, FROM_TOPICS)}` : null,
   ].filter(Boolean).join(" · ");
   let help = "";
-  if (!selected.length && !withMistakes) help = "Odaberite barem jednu temu.";
+  if (!selected.length && !withMistakes) help = "Odaberite barem jednu cjelinu.";
   else if (checking) help = "Provjeravam pitanja…";
-  else if (plan.pool === 0) help = "U odabranim temama još nema pitanja za vježbu. Odaberite drugu temu.";
+  else if (plan.pool === 0) help = "U odabranim cjelinama još nema pitanja za vježbu. Odaberite drugu cjelinu.";
   else if (plan.pool < wanted) help = `Uz ovaj odabir dostupno je ${plural(plan.pool, QUESTIONS)}.`;
   const canStart = !checking && plan.count > 0 && !starting;
 
@@ -137,18 +137,18 @@ export function TopicPicker({ courseId, active, initialUnitIds, onStarted, onCus
     <div className="min-w-0">
       {onCancel && <Button variant="ghost" className="-ml-1 mb-4 px-1 text-muted hover:text-foreground" onClick={onCancel}><X aria-hidden="true" className="size-4" />Odustani</Button>}
       <h3 id={`${id}-heading`} tabIndex={-1} className="text-[2rem] leading-tight font-extrabold tracking-tight">Što vježbate?</h3>
-      <p className="mt-2 max-w-prose text-soft">{weakest.length ? "Predložene su vaše najslabije teme. Promijenite odabir ako želite." : "Odaberite teme koje želite vježbati."}</p>
+      <p className="mt-2 max-w-prose text-soft">{weakest.length ? "Predložene su vaše najslabije cjeline. Promijenite odabir ako želite." : "Odaberite cjeline koje želite vježbati."}</p>
       {mistakes > 0 && <label className="mt-6 flex! w-full items-start gap-4 border-2 border-line bg-surface p-5 has-checked:border-accent">
         <input type="checkbox" className="mt-1" checked={withMistakes} onChange={event => setMistakesChoice(event.target.checked)}
           aria-labelledby={`${id}-mistakes-name`} aria-describedby={`${id}-mistakes`} />
         <span className="min-w-0 flex-1">
           <span id={`${id}-mistakes-name`} className="block font-extrabold">Pitanja koja ste pogriješili</span>
-          <span id={`${id}-mistakes`} className="mt-1 block text-sm text-muted">{plural(mistakes, QUESTIONS)} iz prijašnjih vježbi, iz svih tema · dolaze prva</span>
+          <span id={`${id}-mistakes`} className="mt-1 block text-sm text-muted">{plural(mistakes, QUESTIONS)} iz prijašnjih vježbi, iz svih cjelina · dolaze prva</span>
         </span>
         <span className="label-caps shrink-0 text-accent">Predloženo</span>
       </label>}
       <fieldset className="mt-6 min-w-0">
-        <legend className="label-caps mb-3">Teme</legend>
+        <legend className="label-caps mb-3">Cjeline</legend>
         <ul className="divide-y divide-line border-y-2 border-line">{units.map(unit => {
           const result = resultOf.get(unit.id);
           const state = unitState({ attempts: result?.attempts ?? 0, percent: result?.last_percent ?? null });
@@ -181,7 +181,7 @@ export function TopicPicker({ courseId, active, initialUnitIds, onStarted, onCus
       {help && <p id={`${id}-help`} role={checking ? "status" : undefined} className="mt-3 text-sm text-muted">{help}</p>}
       {error && <Alert className="mt-3">{error}</Alert>}
       <Button className="mt-5 h-12 w-full" disabled={!canStart} aria-describedby={help ? `${id}-help` : undefined} onClick={() => void start()}>
-        {starting ? "Pokrećem…" : plan.count ? `Započni · ${plural(plan.count, QUESTIONS)}` : "Odaberite temu"}
+        {starting ? "Pokrećem…" : plan.count ? `Započni · ${plural(plan.count, QUESTIONS)}` : "Odaberite cjelinu"}
       </Button>
       <Button variant="ghost" className="mt-3 w-full justify-start px-1 text-left text-sm text-muted hover:text-foreground" onClick={onCustom}>
         Trebate vrste pitanja ili izvor? Vježba po mjeri <span aria-hidden="true">→</span>

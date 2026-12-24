@@ -176,7 +176,7 @@ export function ExamEstimateView({ courseId, active = true, onPracticeUnit, onMo
             </div>
             <RangeScale estimate={range} max={max} threshold={estimate.pass_threshold} goal={shownGoal} />
             {shownGoal != null && <p className="text-sm text-soft">{goalNote(range, shownGoal)}</p>}
-            <p className="max-w-prose text-sm text-soft">Iz vaše točnosti po temama i bodova na objavljenim prošlim ispitima. Raspon se sužava sa svakim riješenim pitanjem.</p>
+            <p className="max-w-prose text-sm text-soft">Iz vaše točnosti po cjelinama i bodova na objavljenim prošlim ispitima. Raspon se sužava sa svakim riješenim pitanjem.</p>
           </div> : <div>
             <p className="font-semibold">Još nema dovoljno odgovora</p>
             <p className="mt-1 max-w-prose text-sm text-muted">Riješite još {plural(remaining, ["pitanje", "pitanja", "pitanja"])} iz cjelina ovog roka da vidite raspon bodova. U zadnjih {estimate.window_days} dana imate {plural(estimate.answer_count, ANSWERS)}.</p>
@@ -201,13 +201,13 @@ export function ExamEstimateView({ courseId, active = true, onPracticeUnit, onMo
 
     {loaded && estimate.paper_count > 0 && <section aria-labelledby={`${id}-topics`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
-        <h3 id={`${id}-topics`} className="text-xl font-extrabold">Sve teme roka</h3>
+        <h3 id={`${id}-topics`} className="text-xl font-extrabold">Sve cjeline roka</h3>
         <p className="text-sm text-muted">{plural(estimate.paper_count, ["prošli ispit", "prošla ispita", "prošlih ispita"])} · {plural(estimate.answer_count, ANSWERS)} u zadnjih {estimate.window_days} dana</p>
       </div>
       <div className="overflow-x-auto"><table className="w-full min-w-[46rem] border-t-2 border-line text-left text-sm">
         <caption className="sr-only">Cjeline ovog roka, najviše bodova za dobiti prvo</caption>
         <thead><tr className="label-caps">
-          <th scope="col" className="py-3 pr-4 font-medium">Tema</th>
+          <th scope="col" className="py-3 pr-4 font-medium">Cjelina</th>
           <th scope="col" className="py-3 pr-4 font-medium">Na ispitu</th>
           <th scope="col" className="py-3 pr-4 font-medium">Vaša točnost</th>
           <th scope="col" className="py-3 pr-4 font-medium">Očekivano</th>

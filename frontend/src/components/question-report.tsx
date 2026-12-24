@@ -120,9 +120,9 @@ export function ReportIssue({ questionId, label = "Prijavi problem", bordered = 
             <Button type="submit" disabled={busy || (reason === "OTHER" && !details.trim())}>{busy ? "Slanje…" : "Pošalji prijavu"}</Button>
           </div>
         </form> : <form aria-label="Prijedlog novog pitanja" onSubmit={suggest} className="mt-5 space-y-4">
-          <label className="block text-sm font-medium">Tema
+          <label className="block text-sm font-medium">Cjelina
             <Select className="mt-2" value={unitId} disabled={busy} onChange={event => setUnitId(event.target.value)}>
-              <option value="">Bez teme</option>
+              <option value="">Bez cjeline</option>
               {topics.map(topic => <option key={topic.id} value={topic.id}>{topic.title}</option>)}
             </Select>
           </label>

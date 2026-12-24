@@ -266,7 +266,7 @@ export function AppShell() {
     nav={nav} settingsActive={view === "settings"} wide={view === "management"}
     onNavigate={href => { if (href === "/faculty") setManagementVisited(true); navigate(href); }}>
     {error && <Alert className="mb-5">{error}</Alert>}
-    {view === "unavailable" && <section><h1 id="unavailable-heading" tabIndex={-1} className="text-2xl font-semibold">Stranica nije dostupna</h1><Button className="mt-4" onClick={() => navigate("/")}>Natrag na početnu</Button></section>}
+    {view === "unavailable" && <section><h1 id="unavailable-heading" tabIndex={-1} className="text-2xl font-extrabold">Stranica nije dostupna</h1><Button className="mt-4" onClick={() => navigate("/")}>Natrag na početnu</Button></section>}
     {deletedNotice && <Alert tone="info" className="mb-5">{deletedNotice}</Alert>}
     <div hidden={view !== "home"}>
       <TodayHome courses={courses} loading={loadingCourses} userName={user.display_name} onOpen={selectCourse} onLeave={course => changeCourseStatus(course, "HIDDEN")}
@@ -289,7 +289,7 @@ export function AppShell() {
     {view === "settings" && <SettingsPage email={user.email} onAccountDeleted={signedOut} />}
     {view === "course" && (loadingCourses || !courses.some(course => course.id === routeCourseId) || selectedId !== routeCourseId) && <section>
       {loadingCourses || courses.some(course => course.id === routeCourseId) ? <LoadingState>Učitavam kolegij…</LoadingState> : <>
-        <h1 className="text-2xl font-semibold">Kolegij nije dostupan</h1>
+        <h1 className="text-2xl font-extrabold">Kolegij nije dostupan</h1>
         <p className="mt-3 text-muted">Otvorite jedan od svojih kolegija ili upišite kolegij s početne stranice.</p>
         <div className="mt-4 flex gap-3"><Button onClick={() => navigate("/")}>Natrag na početnu</Button><Button variant="secondary" onClick={() => { setError(""); setLoadingCourses(true); setCourseRetry(value => value + 1); }}>Ponovno učitaj kolegije</Button></div>
       </>}

@@ -219,7 +219,7 @@ export function PracticeQuiz({ courseId, active = true, defaultView = "custom", 
         {picking ? <TopicPicker key={picker.revision} courseId={courseId} active={active} initialUnitIds={picker.unitIds}
           onStarted={next => { adopt(next); onAttemptRoute?.(next); }} onCustom={showCustom} onNoTopics={topicsMissing} onCancel={onBackToCourse} />
         : <>
-        {defaultView === "picker" && !noTopics && <Button variant="ghost" className="-ml-1 self-start px-1 text-muted hover:text-foreground" onClick={() => setView("picker")}><span aria-hidden="true">←</span> Odabir tema</Button>}
+        {defaultView === "picker" && !noTopics && <Button variant="ghost" className="-ml-1 self-start px-1 text-muted hover:text-foreground" onClick={() => setView("picker")}><span aria-hidden="true">←</span> Odabir cjelina</Button>}
         <PracticeSetup courseId={courseId} active={active} ready={historyReady} busy={busy}
           hasUnfinishedSession={Boolean(knownResumableId)} mode={selectionMode} setMode={setSelectionMode}
           count={count} setCount={setCount} length={length} setLength={setLength}

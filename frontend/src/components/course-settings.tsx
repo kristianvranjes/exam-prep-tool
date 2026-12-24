@@ -112,15 +112,15 @@ export function CourseSettings({ course, canEdit = true, canSetYear = false, onU
 
   // A course row without the flag reads as active.
   const archived = course.is_active === false;
-  return <section id="course-settings" aria-label="Postavke kolegija" className="mt-8 space-y-6 border-t border-line pt-8">
+  return <section id="course-settings" aria-label="Postavke kolegija" className="mt-8 space-y-6 border-t-2 border-line pt-8">
     {canEdit && <Surface>
       <DraftForm resetKey={JSON.stringify([course.name, course.code, course.description, course.year_of_study, savedRevision])} aria-label="Uređivanje kolegija" onSubmit={event => void save(event)} className="space-y-4">
-        <div><h3 className="text-lg font-semibold">Postavke kolegija</h3><p className="mt-1 text-sm text-muted">Ažurirajte podatke o kolegiju koje vide članovi.</p></div>
+        <div><h3 className="text-lg font-extrabold">Postavke kolegija</h3><p className="mt-1 text-sm text-muted">Ažurirajte podatke o kolegiju koje vide članovi.</p></div>
         <fieldset disabled={busy !== null} className="space-y-4">
           <label className="block text-sm font-medium">Naziv kolegija<Input className="mt-2" value={name} onChange={event => setName(event.target.value)} required maxLength={150} /></label>
           <label className="block text-sm font-medium">Šifra kolegija<Input className="mt-2" value={code} onChange={event => setCode(event.target.value)} maxLength={50} /></label>
           {canSetYear && <label className="block text-sm font-medium">Godina studija (neobavezno)<YearOfStudy className="mt-2" value={year} onChange={event => setYear(event.target.value)} /></label>}
-          <label className="block text-sm font-medium">Opis<textarea className="mt-2 w-full rounded-control border border-line-strong bg-surface p-3 text-base" value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} rows={4} /></label>
+          <label className="block text-sm font-medium">Opis<textarea className="mt-2 w-full border-2 border-line-strong bg-surface p-3 text-base" value={description} onChange={event => setDescription(event.target.value)} maxLength={2000} rows={4} /></label>
           <Button type="submit" disabled={busy !== null}>{busy === "save" ? "Spremanje…" : "Spremi kolegij"}</Button>
         </fieldset>
         {saveError && <Alert>{saveError}</Alert>}
@@ -129,7 +129,7 @@ export function CourseSettings({ course, canEdit = true, canSetYear = false, onU
     </Surface>}
     <Surface className="space-y-4">
       <div>
-        <h3 className="text-lg font-semibold">Arhiviranje i brisanje</h3>
+        <h3 className="text-lg font-extrabold">Arhiviranje i brisanje</h3>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <span>Stanje:</span>
           <Badge tone={archived ? "pending" : "neutral"}>{archived ? "Arhiviran" : "Aktivan"}</Badge>
@@ -179,10 +179,10 @@ function DeleteCourseDialog({ courseName, busy, onDelete, onClose }: {
   }
 
   return <dialog ref={dialog} aria-labelledby="delete-course-heading" aria-describedby="delete-course-loss"
-    className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-card text-foreground backdrop:bg-foreground/30 sm:p-card-lg"
+    className="m-auto w-[min(32rem,calc(100%-2rem))] border-2 border-line bg-surface p-card text-foreground backdrop:bg-foreground/30 sm:p-card-lg"
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <form aria-label="Brisanje kolegija" onSubmit={event => void submit(event)} className="space-y-4">
-      <h2 id="delete-course-heading" className="text-xl font-semibold text-danger">Trajno brisanje kolegija</h2>
+      <h2 id="delete-course-heading" className="text-xl font-extrabold text-danger">Trajno brisanje kolegija</h2>
       <div id="delete-course-loss" className="space-y-2 text-sm">
         <p>Brisanjem se trajno uklanjaju:</p>
         <ul className="list-disc space-y-1 pl-5">

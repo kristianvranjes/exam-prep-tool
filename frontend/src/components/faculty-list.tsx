@@ -63,7 +63,7 @@ export function FacultyList({ revision, onChanged }: {
   return <Surface className="mt-10">
     <section aria-labelledby="faculty-list-heading" className="space-y-4">
       <div>
-        <h2 id="faculty-list-heading" className="text-lg font-semibold">Fakulteti</h2>
+        <h2 id="faculty-list-heading" className="text-lg font-extrabold">Fakulteti</h2>
         <p className="mt-1 max-w-prose text-sm text-muted">Arhiviran fakultet skriven je iz kataloga i u njemu se ne mogu izrađivati kolegiji; njegovi kolegiji i članovi ostaju. Fakultet s kolegijima briše se zajedno sa svim kolegijima, uz upis njegova naziva. Fakultet koji ste arhivirali možete ovdje vratiti.</p>
       </div>
       {loadError ? <div className="space-y-3">

@@ -28,7 +28,7 @@ beforeEach(() => {
 
 it("lists the quizzes with what needs attention, in words", async () => {
   render(<QuizModeration courseId="course" />);
-  const table = await screen.findByRole("table", { name: "Kvizovi kolegija" });
+  const table = await screen.findByRole("table", { name: "Pregled cjelina kolegija" });
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows.map(item => within(item).getByRole("rowheader").firstChild?.textContent)).toEqual(["Bistabili", "Logička vrata", "Brojila"]);
   expect(within(rows[0]).getByText("2 bez objašnjenja")).toBeVisible();
@@ -43,14 +43,14 @@ it("opens a quiz page with its questions, flags and properties, and edits a ques
   });
   const onOpenQuestion = vi.fn();
   render(<QuizModeration courseId="course" onOpenQuestion={onOpenQuestion} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Otvori kviz: Logička vrata" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Otvori cjelinu: Logička vrata" }));
   expect(await screen.findByRole("heading", { name: "Logička vrata" })).toBeVisible();
-  const list = screen.getByRole("list", { name: "Pitanja kviza" });
+  const list = screen.getByRole("list", { name: "Pitanja cjeline" });
   const items = within(list).getAllByRole("listitem");
   expect(within(items[0]).getByText("2 prijave greške")).toBeVisible();
   expect(within(items[0]).getByText("Nema objašnjenja")).toBeVisible();
   expect(within(items[1]).getByText("Skica")).toBeVisible();
-  expect(within(screen.getByRole("complementary", { name: "Svojstva kviza" })).getByText("Marko K.")).toBeVisible();
+  expect(within(screen.getByRole("complementary", { name: "Svojstva cjeline" })).getByText("Marko K.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Uredi pitanje 2" }));
   expect(onOpenQuestion).toHaveBeenCalledExactlyOnceWith("q2");
 });
@@ -58,9 +58,9 @@ it("opens a quiz page with its questions, flags and properties, and edits a ques
 it("explains an empty course and a failed load", async () => {
   mock.unitModeration.mockResolvedValueOnce([]);
   const view = render(<QuizModeration courseId="course" />);
-  expect(await screen.findByText("Još nema kvizova")).toBeVisible();
+  expect(await screen.findByText("Još nema cjelina")).toBeVisible();
   view.unmount();
   mock.unitModeration.mockRejectedValueOnce(new Error("boom"));
   render(<QuizModeration courseId="course" />);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Kvizovi nisu učitani");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Cjeline nisu učitane");
 });

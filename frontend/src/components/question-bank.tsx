@@ -40,37 +40,28 @@ export type QuestionFocus = { id: string; request: number };
 /** The bank's unit filter: "" for every unit, "none" for questions without one, or a unit ID. */
 export type UnitFilter = string;
 
-export function QuestionBank({ courseId, focus, alwaysOpen = false, unitFilter, onUnitFilter }: {
+/** What a manager came to do from the bank's table; `request` tells a repeated wish from the previous one. */
+export type BankTask = { kind: "new" | "import" | "question"; request: number };
+
+export function QuestionBank({ courseId, focus = null, task, onDone, unitFilter, onUnitFilter }: {
   courseId: string; focus?: QuestionFocus | null;
-  /** In the course's "Pitanja" tab the bank is the page itself, so it opens without a toggle. */
-  alwaysOpen?: boolean;
+  /** In Upravljanje the table lists the questions, so this shows only the task; without it, the bank is the student's page. */
+  task?: BankTask; onDone?: () => void;
   /** Given together, the unit filter belongs to the caller (the tab's topic sidebar) and the bank's own unit select is left out. */
   unitFilter?: UnitFilter; onUnitFilter?: (unit: UnitFilter) => void;
 }) {
-  const [toggled, setOpen] = useState(false);
-  const open = alwaysOpen || toggled;
-  const [target, setTarget] = useState<QuestionFocus | null>(null);
-  useEffect(() => {
-    if (!focus) return;
-    let active = true;
-    queueMicrotask(() => { if (active) { setTarget(focus); setOpen(true); } });
-    return () => { active = false; };
-  }, [focus]);
   const controlled = unitFilter !== undefined && onUnitFilter !== undefined ? { unit: unitFilter, setUnit: onUnitFilter } : undefined;
-  return <section className={alwaysOpen ? "min-w-0" : "mt-8 min-w-0 border-t border-line pt-6"} aria-label="Baza pitanja">
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="max-w-prose">
-        <h3 className="text-xl font-semibold">Baza pitanja</h3>
-        <p className="mt-2 text-sm text-muted">Stvarajte privatne nacrte, vježbajte ih i šaljite pitanja na pregled fakulteta.</p>
-      </div>
-      {!alwaysOpen && <Button type="button" variant="secondary" aria-expanded={open} onClick={() => { setOpen(!open); setTarget(null); }}>{open ? "Zatvori bazu pitanja" : "Otvori bazu pitanja"}</Button>}
-    </div>
-    {open && <BankContents key={courseId} courseId={courseId} focus={target} controlled={controlled} />}
+  return <section className="min-w-0" aria-label="Baza pitanja">
+    {!task && <div className="max-w-prose">
+      <h3 className="text-xl font-extrabold tracking-tight">Baza pitanja</h3>
+      <p className="mt-2 text-sm text-muted">Stvarajte privatne nacrte, vježbajte ih i šaljite pitanja na pregled fakulteta.</p>
+    </div>}
+    <BankContents key={courseId} courseId={courseId} focus={focus} task={task} onDone={onDone} controlled={controlled} />
   </section>;
 }
 
-function BankContents({ courseId, focus, controlled }: {
-  courseId: string; focus: QuestionFocus | null;
+function BankContents({ courseId, focus, task, onDone, controlled }: {
+  courseId: string; focus: QuestionFocus | null; task?: BankTask; onDone?: () => void;
   controlled?: { unit: UnitFilter; setUnit: (unit: UnitFilter) => void };
 }) {
   const [joined, setJoined] = useState(false);
@@ -99,6 +90,12 @@ function BankContents({ courseId, focus, controlled }: {
   // The full-page editor: a new question (null) or one of the user's own; `session` remounts it for each question opened.
   const [editor, setEditor] = useState<{ session: number; question: OwnerQuestion | null } | null>(null);
   const sessions = useRef(0);
+  const [startedTask, setStartedTask] = useState(0);
+  // "Novo pitanje" opens the editor at once; one that is already open keeps its unsaved text.
+  if (task && task.request !== startedTask) {
+    setStartedTask(task.request);
+    if (task.kind === "new") { setSelected(null); setEditor((current) => current ?? { session: -task.request, question: null }); }
+  }
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const [revealed, setRevealed] = useState(0);
   // A new unit filter (from the select or the tab's sidebar) starts again on the first page.
@@ -218,28 +215,30 @@ function BankContents({ courseId, focus, controlled }: {
   }
 
   if (editor) return <QuestionEditor key={editor.session} question={editor.question} rows={rows} offset={offset} canEdit={canEditRow} units={units}
-    save={saveQuestion} openQuestion={openEditor} startNew={() => openEditor(null)} close={() => setEditor(null)} />;
+    save={saveQuestion} openQuestion={openEditor} startNew={() => openEditor(null)} close={() => { setEditor(null); if (task && !selected) onDone?.(); }} />;
 
-  return <div className="mt-5 min-w-0 space-y-6">
-    {joined && <Surface className="min-w-0 space-y-4">
+  const importing = !task || task.kind === "import";
+  return <div className={task ? "min-w-0 space-y-6" : "mt-5 min-w-0 space-y-6"}>
+    {task && <Button type="button" variant="ghost" className="-ml-1 px-1 text-muted hover:text-foreground" onClick={() => onDone?.()}><span aria-hidden="true">←</span> Tablica pitanja</Button>}
+    {joined && !task && <Surface className="min-w-0 space-y-4">
       <div>
-        <h4 className="text-lg font-semibold">Stvaranje pitanja</h4>
+        <h4 className="text-lg font-extrabold">Stvaranje pitanja</h4>
         <p className="mt-1 text-sm text-muted">Ovdje napišite privatni nacrt. Možete ga urediti i poslati na pregled fakulteta kad bude spreman.</p>
       </div>
       <Button type="button" variant="secondary" disabled={busy} onClick={() => openEditor(null)}>Stvori pitanje</Button>
     </Surface>}
 
-    <QuizImport courseId={courseId} disabled={busy} units={units.filter((u) => !u.is_archived)} canCreateUnits={owner} canApprove={owner && moderator} onImported={(imported) => {
+    <div hidden={!importing}><QuizImport open={!!task} courseId={courseId} disabled={busy} units={units.filter((u) => !u.is_archived)} canCreateUnits={owner} canApprove={owner && moderator} onImported={(imported) => {
       setStatus("DRAFT"); setType(""); setUnit(""); setOffset(0); setSelected(imported[0] ?? null); refresh();
       // The import may have created units; without them the new questions would name an unknown one.
       if (owner) void api.units(courseId, true).then((rows) => setUnits(rows ?? [])).catch(() => undefined);
-    }} />
+    }} /></div>
 
     {error && <Alert>{error}</Alert>}
 
-    <Surface className="min-w-0 space-y-4" role="region" aria-label="Pregled pitanja">
+    {!task && <Surface className="min-w-0 space-y-4" role="region" aria-label="Pregled pitanja">
       <div>
-        <h4 className="text-lg font-semibold">Pregled pitanja</h4>
+        <h4 className="text-lg font-extrabold">Pregled pitanja</h4>
         <p className="mt-1 text-sm text-muted">Odaberite pitanje kako biste vidjeli njegove detalje i dostupne radnje.</p>
       </div>
       <div className={units.length && !controlled ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
@@ -314,12 +313,12 @@ function BankContents({ courseId, focus, controlled }: {
         <span className="text-sm text-muted">Stranica {offset / 20 + 1}</span>
         <Button type="button" variant="secondary" disabled={busy || loading || !!listError || rows.length < 20 || offset >= 10000} onClick={() => { setOffset(offset + 20); setPicked([]); setLoading(true); }}>Sljedeća</Button>
       </div>
-    </Surface>
+    </Surface>}
 
-    {selected && <article aria-label="Odabrano pitanje" className="min-w-0 space-y-4 rounded-card border border-line bg-surface p-card sm:p-card-lg">
+    {selected && task?.kind !== "import" && <article aria-label="Odabrano pitanje" className="min-w-0 space-y-4 border-2 border-line bg-surface p-card sm:p-card-lg">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h4 ref={selectedHeading} tabIndex={-1} className="min-w-0 break-words text-lg font-semibold [overflow-wrap:anywhere]"><RichText text={selected.stem} /></h4>
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => setSelected(null)}>Zatvori pitanje</Button>
+        <h4 ref={selectedHeading} tabIndex={-1} className="min-w-0 break-words text-lg font-extrabold [overflow-wrap:anywhere]"><RichText text={selected.stem} /></h4>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => { setSelected(null); onDone?.(); }}>Zatvori pitanje</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2"><QuestionBadges type={selected.type} status={selected.status} />{selected.difficulty && <span className="text-sm text-muted">Težina {selected.difficulty}/5</span>}</div>
       {units.length > 0 && <p className="break-words text-sm [overflow-wrap:anywhere]"><span className="font-medium">Cjeline:</span> {unitNames(selected.unit_ids, units).join(", ") || "Nema"}</p>}
@@ -372,7 +371,7 @@ function OwnerReview({ question: q, creator, moderator, owner, busy, mutate, edi
       {(q.type === "NUMERIC" || q.type === "MULTIPLE_SELECT" || q.type === "MATCH" || isInteractive(q.type)) && <p>Točan odgovor: <RichText text={keyText(q) ?? ""} /></p>}
       {q.reference_answer && <p>Referentni odgovor: <RichText text={q.reference_answer} /></p>}
       {q.explanation && <p>Objašnjenje: <RichText text={q.explanation} /></p>}
-      {q.rejection_reason && <p className="rounded-control border border-danger/30 bg-danger-surface p-3 text-danger">Razlog odbijanja: {q.rejection_reason}</p>}
+      {q.rejection_reason && <p className="border-2 border-danger bg-danger-surface p-3 text-danger">Razlog odbijanja: {q.rejection_reason}</p>}
       {q.reviewed_at && <p className="text-muted">Pregledano {new Date(q.reviewed_at).toLocaleString("hr-HR")}</p>}
     </div>
 
@@ -391,7 +390,7 @@ function OwnerReview({ question: q, creator, moderator, owner, busy, mutate, edi
     </DraftForm>}
 
     {(versions.length > 0 || versionBusy || versionError) && <section className="min-w-0 space-y-3 border-t border-line pt-4" aria-label="Povijest pitanja">
-      <h5 className="font-semibold">Povijest verzija</h5>
+      <h5 className="font-extrabold">Povijest verzija</h5>
       {versionBusy && <p role="status" className="text-muted">Učitavanje povijesti pitanja…</p>}
       {versionError && <Alert>{versionError}</Alert>}
       {versions.length > 0 && <ol className="divide-y divide-line border-y border-line">{versions.map((v) => <li key={v.version_number} className="min-w-0">

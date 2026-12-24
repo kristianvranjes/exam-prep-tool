@@ -88,9 +88,9 @@ export function ExamScopes({ courseId, isOwner, units }: { courseId: string; isO
   const years = [...new Set(scopes.map((scope) => scope.academic_year))];
   const activeUnits = units.filter((unit) => !unit.is_archived);
 
-  return <section aria-labelledby="exam-scopes-heading" className="mt-8 min-w-0 space-y-5 border-t border-line pt-6">
+  return <section aria-labelledby="exam-scopes-heading" className="mt-8 min-w-0 space-y-5 border-t-2 border-line pt-6">
     <div className="max-w-prose">
-      <h3 id="exam-scopes-heading" className="text-xl font-semibold">Ispitni ciklusi</h3>
+      <h3 id="exam-scopes-heading" className="text-xl font-extrabold">Ispitni ciklusi</h3>
       <p className="mt-2 text-sm text-muted">{isOwner
         ? "Odredite koje cjeline pokriva pojedini ispit u akademskoj godini, npr. međuispit (MI), završni ispit (ZI) ili ispitni rok. Studenti tada mogu vježbati upravo to gradivo."
         : "Svaki ispitni ciklus navodi cjeline koje pokriva. Odaberite ciklus u Vježbi kako biste učili za taj ispit."}</p>
@@ -104,7 +104,7 @@ export function ExamScopes({ courseId, isOwner, units }: { courseId: string; isO
       ? (activeUnits.length ? "Dodajte prvi ispitni ciklus u nastavku." : "Prvo dodajte cjeline kolegija, a zatim odredite koje cjeline pokriva pojedini ispit.")
       : "Vlasnik kolegija još nije odredio ispitne cikluse."}</EmptyState>}
     {!loading && !loadError && years.map((year) => <div key={year} className="space-y-2">
-      <h4 className="font-semibold">Akademska godina {year}</h4>
+      <h4 className="font-extrabold">Akademska godina {year}</h4>
       <ul aria-label={`Ispitni ciklusi ${year}`} className="space-y-2">
         {scopes.filter((scope) => scope.academic_year === year).map((scope) => <ScopeRow key={scope.id} scope={scope} units={units}
           isOwner={isOwner} busy={busy} editing={editing === scope.id} confirming={confirmDelete === scope.id}
@@ -116,7 +116,7 @@ export function ExamScopes({ courseId, isOwner, units }: { courseId: string; isO
       {editing === "new"
         ? <ScopeForm units={units} busy={busy} onCancel={() => setEditing(null)} onSave={(body) => saveScope(null, body)} />
         : <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h4 className="text-lg font-semibold">Novi ispitni ciklus</h4><p className="mt-1 text-sm text-muted">Odaberite akademsku godinu, vrstu ispita i pokrivene cjeline.</p></div>
+          <div><h4 className="text-lg font-extrabold">Novi ispitni ciklus</h4><p className="mt-1 text-sm text-muted">Odaberite akademsku godinu, vrstu ispita i pokrivene cjeline.</p></div>
           <Button variant="secondary" disabled={busy} onClick={() => startEditing("new")}>Dodaj ispitni ciklus</Button>
         </div>}
       {years.length > 0 && editing !== "new" && <CopyYear years={years} busy={busy} onCopy={copyScopes} />}
@@ -131,7 +131,7 @@ function ScopeRow({ scope, units, isOwner, busy, editing, confirming, onEdit, on
 }) {
   const label = `${scope.name} ${scope.academic_year}`;
   const unitTitle = (id: string) => units.find((unit) => unit.id === id)?.title ?? "Arhivirana cjelina";
-  return <li className="min-w-0 rounded-control border border-line bg-surface p-4">
+  return <li className="min-w-0 border-2 border-line bg-surface p-4">
     {editing
       ? <ScopeForm scope={scope} units={units} busy={busy} onCancel={() => onEdit(null)} onSave={(body) => onSave(scope, body)} />
       : <>

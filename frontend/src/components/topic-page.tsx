@@ -14,7 +14,7 @@ type Loaded = { units: CourseUnit[]; result: UnitResult | null; scope: ExamScope
 
 /**
  * Handoff 22b, one topic's page: how the student stands in it, what it carries on the next exam, its questions, and
- * "Vježbaj temu". The handoff's "Najčešće pogreške" and per-topic materials are left out: wrong answers carry no
+ * "Vježbaj cjelinu". The handoff's "Najčešće pogreške" and per-topic materials are left out: wrong answers carry no
  * label to count, and the app keeps no materials.
  */
 export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartAttempt, onQuestions }: {
@@ -60,14 +60,14 @@ export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartA
 
   const back = <Button variant="ghost" className="-ml-1 px-1 text-muted hover:text-foreground" aria-label="Natrag na Učenje" onClick={onBack}><span aria-hidden="true">←</span> Učenje</Button>;
   if (failed) return <div className="max-w-prose space-y-3">{back}
-    <Alert>Tema nije učitana.</Alert>
+    <Alert>Cjelina nije učitana.</Alert>
     <Button variant="secondary" onClick={() => setReload(value => value + 1)}>Pokušaj ponovno</Button>
   </div>;
-  if (!data) return <LoadingState>Učitavam temu…</LoadingState>;
+  if (!data) return <LoadingState>Učitavam cjelinu…</LoadingState>;
   const index = data.units.findIndex(unit => unit.id === unitId);
   const unit = data.units[index];
   if (!unit) return <div className="max-w-prose space-y-3">{back}
-    <h2 className="text-2xl font-extrabold">Tema nije pronađena</h2>
+    <h2 className="text-2xl font-extrabold">Cjelina nije pronađena</h2>
     <p className="text-soft">Možda je arhivirana ili pripada drugom kolegiju.</p>
   </div>;
 
@@ -93,11 +93,11 @@ export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartA
     <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <div className="min-w-0">
         {back}
-        <p className="label-caps mt-3 tabular-nums">Tema {index + 1} od {data.units.length}</p>
+        <p className="label-caps mt-3 tabular-nums">Cjelina {index + 1} od {data.units.length}</p>
         <h2 id={`${id}-heading`} tabIndex={-1} className="mt-1 text-[2rem] leading-tight font-extrabold tracking-tight break-words">{unit.title}</h2>
       </div>
       {total > 0 && <Button className="h-12 px-6" disabled={!canStart || starting} aria-describedby={!canStart ? `${id}-busy` : undefined} onClick={() => void start()}>
-        {starting ? "Pokrećem…" : `Vježbaj temu · ${plural(sessionSize, QUESTIONS)}`}
+        {starting ? "Pokrećem…" : `Vježbaj cjelinu · ${plural(sessionSize, QUESTIONS)}`}
       </Button>}
     </div>
     {!canStart && <p id={`${id}-busy`} className="-mt-5 text-sm text-muted">Završite ili nastavite započetu vježbu prije nove.</p>}
@@ -107,12 +107,12 @@ export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartA
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
           <span className={cn("hero-number text-[4rem]", state.tone)}>{result?.last_percent != null ? `${result.last_percent} %` : "—"}</span>
           <p className="pb-2"><span className={cn("block font-extrabold", state.tone)}>{state.label}</span>
-            <span className="block text-sm text-muted">{result?.last_percent != null ? "točnost u zadnjoj vježbi" : "Tema još nije vježbana."}</span></p>
+            <span className="block text-sm text-muted">{result?.last_percent != null ? "točnost u zadnjoj vježbi" : "Cjelina još nije vježbana."}</span></p>
         </div>
         <ProgressBar className="mt-4" size="lg" value={state.value} tone={state.bar} label={`${unit.title}: ${state.label}`} />
         {facts && <p className="mt-4 text-sm text-soft tabular-nums">{facts}</p>}
         {data.estimate && data.scope && <p className="mt-4 border-t border-line pt-4 text-[0.9375rem]">
-          Na ispitu {data.scope.name} ova tema nosi oko <span className="font-extrabold tabular-nums">{formatPoints(Math.round(data.estimate.topic.exam_points))}</span>
+          Na ispitu {data.scope.name} ova cjelina nosi oko <span className="font-extrabold tabular-nums">{formatPoints(Math.round(data.estimate.topic.exam_points))}</span>
           {data.estimate.max != null ? ` od ${formatPoints(Math.round(data.estimate.max))}` : ""} bodova.
         </p>}
         {unit.description && <p className="mt-4 max-w-prose text-soft">{unit.description}</p>}
@@ -121,9 +121,9 @@ export function TopicPage({ courseId, unitId, active, canStart, onBack, onStartA
         <h3 className="label-caps">Pitanja</h3>
         <ul className="mt-3 divide-y divide-line border-y-2 border-line">
           <li><button type="button" onClick={onQuestions} className="flex min-h-11 w-full items-center justify-between gap-3 py-4 text-left hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-            <span className="font-semibold">Sva pitanja iz teme <span className="tabular-nums text-muted">({total})</span></span><span aria-hidden="true">→</span></button></li>
+            <span className="font-semibold">Sva pitanja iz cjeline <span className="tabular-nums text-muted">({total})</span></span><span aria-hidden="true">→</span></button></li>
         </ul>
-        {total === 0 && <p className="mt-3 text-sm text-muted">Ova tema još nema odobrenih pitanja.</p>}
+        {total === 0 && <p className="mt-3 text-sm text-muted">Ova cjelina još nema odobrenih pitanja.</p>}
       </div>
     </div>
   </section>;

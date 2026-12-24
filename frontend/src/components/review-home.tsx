@@ -93,13 +93,13 @@ export function ReviewHome({ courses, due, loading, onOpen, onEnrol, onStartAtte
 
         <div className="mt-10 grid min-w-0 gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <section aria-labelledby="decks-heading" className="min-w-0">
-            <h2 id="decks-heading" className="text-lg">Špilovi po temama</h2>
-            <p className="mt-1 text-sm text-muted">Pitanja nastaju iz vaših odgovora; svaka tema je jedna cjelina kolegija.</p>
+            <h2 id="decks-heading" className="text-lg">Špilovi po cjelinama</h2>
+            <p className="mt-1 text-sm text-muted">Pitanja nastaju iz vaših odgovora; svaki špil je jedna cjelina kolegija.</p>
             {decks.length === 0 ? <p className="mt-3 border-y border-line py-4 text-sm text-muted">Špilovi se pojavljuju nakon prve vježbe.</p>
               : <table className="mt-3 w-full border-t-2 border-line text-left text-sm">
                 <caption className="sr-only">Pitanja za ponavljanje po cjelinama</caption>
                 <thead><tr className="label-caps">
-                  <th scope="col" className="py-3 pr-4 font-medium">Tema</th>
+                  <th scope="col" className="py-3 pr-4 font-medium">Cjelina</th>
                   <th scope="col" className="py-3 pr-4 text-right font-medium">Pitanja</th>
                   <th scope="col" className="py-3 pr-4 text-right font-medium">Za danas</th>
                   <th scope="col" className="py-3 text-right font-medium">Točnost</th>

@@ -27,7 +27,7 @@ it("roundtrips a topic page (22b) and names it in the tab", () => {
   expect(parseWorkspaceRoute(topicPath("course", "unit 1"))).toEqual({ view: "course", courseId: "course", destination: "topic", attemptId: null, results: false, unitId: "unit 1" });
   expect(canonicalWorkspacePath(topicPath("course", "unit"))).toBeNull();
   expect(parseWorkspaceRoute("/courses/course/topics/%2Fother")).toBeNull();
-  expect(documentTitle(parseWorkspaceRoute(topicPath("course", "unit")), "Digitalna logika")).toBe("Tema · Digitalna logika · ExamPrep");
+  expect(documentTitle(parseWorkspaceRoute(topicPath("course", "unit")), "Digitalna logika")).toBe("Cjelina · Digitalna logika · ExamPrep");
 });
 it.each(["/courses/%ZZ", "/courses/%2Fother", "/courses/course/attempts/%3Fid", "/courses/course/unknown", "javascript:alert(1)"])("rejects malformed or unsupported destination %s", path => {
   expect(parseWorkspaceRoute(path)).toBeNull();

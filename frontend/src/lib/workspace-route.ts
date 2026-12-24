@@ -31,7 +31,7 @@ export const attemptPath = (courseId: string, id: string, submitted = false) =>
   `${coursePath(courseId)}/attempts/${encodeURIComponent(id)}${submitted ? "/results" : ""}`;
 
 const destinationTitles: Record<CourseDestination, string | null> = {
-  overview: null, practice: "Vježba", exam: "Ispit", progress: "Napredak", questions: "Pitanja", manage: "Upravljanje", more: "Cjeline i postavke", topic: "Tema",
+  overview: null, practice: "Vježba", exam: "Ispit", progress: "Napredak", questions: "Pitanja", manage: "Upravljanje", more: "Cjeline i postavke", topic: "Cjelina",
 };
 
 /**
