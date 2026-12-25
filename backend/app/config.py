@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     auth_rate_limit_mode: Literal["auto", "enabled", "disabled"] = "auto"
     auth_login_max_attempts: int = Field(default=10, ge=1, le=1000)
     auth_login_max_total_attempts: int = Field(default=100, ge=1, le=10000)
+    # Junk tokens count too, and behind the proxy everyone shares this total: keep it well above
+    # a class signing in, so a few junk requests cannot lock everyone out.
+    auth_google_max_total_attempts: int = Field(default=600, ge=1, le=10000)
     auth_login_window_seconds: int = Field(default=60, ge=1, le=3600)
     auth_register_max_attempts: int = Field(default=5, ge=1, le=1000)
     auth_register_max_total_attempts: int = Field(default=20, ge=1, le=10000)

@@ -29,7 +29,7 @@ from app.auth_limit import AuthRequestLimit
 from app.config import Settings
 from app.database import engine
 from app.origin_guard import OriginGuard
-from app.upload_limit import MaterialUploadLimit
+from app.upload_limit import RequestBodyLimit
 
 
 @asynccontextmanager
@@ -39,14 +39,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 settings = Settings()
-app = FastAPI(title="ExamPrep API", lifespan=lifespan)
-app.add_middleware(MaterialUploadLimit)
+# The interactive docs and the schema are for development; hosted, they only map the API.
+hosted = settings.app_env in ("staging", "production")
+app = FastAPI(
+    title="ExamPrep API", lifespan=lifespan, openapi_url=None if hosted else "/openapi.json"
+)
+app.add_middleware(RequestBodyLimit)
 app.add_middleware(AuthRequestLimit, settings=settings)
 app.add_middleware(
     OriginGuard,
     origin=settings.frontend_url,
-    enabled=settings.app_env in ("staging", "production")
-    or settings.session_cookie_samesite == "none",
+    enabled=hosted or settings.session_cookie_samesite == "none",
 )
 app.add_middleware(
     CORSMiddleware,

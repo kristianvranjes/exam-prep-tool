@@ -98,7 +98,7 @@ Set these **backend-only** variables in the service dashboard:
 | DATABASE_URL | Direct staging PostgreSQL connection string with TLS query settings |
 | SESSION_SECRET | New random secret of at least 32 characters; not a sample placeholder |
 | SESSION_COOKIE_SECURE | `true` |
-| SESSION_COOKIE_SAMESITE | `none` for unrelated platform domains; `lax` for same-site HTTPS custom domains |
+| SESSION_COOKIE_SAMESITE | `lax`: the browser reaches the backend through the frontend's own address |
 | SESSION_COOKIE_NAME | `examprep_session` (default); do not share a name/domain with unrelated applications |
 | SESSION_MAX_AGE_SECONDS | `14400` (default, 4 h lifetime; renewed after 2 h, so idle gaps up to 2 h are safe) |
 | MATERIAL_STORAGE_DIR | `/data/materials` on the mounted volume |
@@ -119,7 +119,8 @@ database migration or credentials:
 | --- | --- |
 | AUTH_RATE_LIMIT_MODE | `auto`; `enabled` also applies locally, `disabled` explicitly disables limits |
 | AUTH_LOGIN_MAX_ATTEMPTS | `10` admitted password logins per client per window; Google sign-in has no per-client limit |
-| AUTH_LOGIN_MAX_TOTAL_ATTEMPTS | `100` admitted requests across all clients per worker per window, counted separately for password login and Google sign-in |
+| AUTH_LOGIN_MAX_TOTAL_ATTEMPTS | `100` admitted requests across all clients per worker per window, for password login |
+| AUTH_GOOGLE_MAX_TOTAL_ATTEMPTS | `600` Google sign-ins across all clients per worker per login window |
 | AUTH_LOGIN_WINDOW_SECONDS | `60` |
 | AUTH_REGISTER_MAX_ATTEMPTS | `5` admitted registration requests per client per window |
 | AUTH_REGISTER_MAX_TOTAL_ATTEMPTS | `20` admitted registration requests across all clients per worker per window |
@@ -227,8 +228,8 @@ this guard in development. GET/HEAD and preflight OPTIONS are unaffected.
 
 Safari blocks third-party cookies by default, so on Vercel the browser never calls the
 backend directly: `frontend/next.config.ts` rewrites `/api/*` to `NEXT_PUBLIC_API_URL`,
-and the session cookie belongs to the frontend's own address. Backend settings stay the
-same: Secure + SameSite=None keeps working and the Origin check is unchanged. Vercel ends
+and the session cookie belongs to the frontend's own address. The cookie is
+therefore Secure + SameSite=Lax, and the Origin check is unchanged. Vercel ends
 a rewritten request after 120 seconds. It can cache a response that carries caching
 headers, so the backend must never send those with private data. Without Vercel, use HTTPS
 same-site custom domains you control, such as `study.example.com` and `api.example.com`,

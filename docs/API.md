@@ -8,7 +8,8 @@ faculty-scoped review. Course creation requires faculty moderator authority.
 It does not require PostgreSQL. `GET /health/db` executes SELECT 1 through SQLAlchemy
 and returns `{"status":"ok","database":"ok"}` on success or HTTP 503 when unavailable.
 Database credentials and internal errors are never returned. Interactive OpenAPI docs
-are at `/docs`; the schema is at `/openapi.json`.
+are at `/docs` and the schema is at `/openapi.json`, both only in development and test.
+A request body over about 2 MiB (material uploads: `MATERIAL_MAX_UPLOAD_BYTES`) returns 413.
 
 CORS permits the configured FRONTEND_URL origin and credentials for browser requests.
 Authentication uses an HttpOnly `session` cookie (the name is configurable with
