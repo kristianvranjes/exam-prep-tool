@@ -4,7 +4,7 @@ import { PracticeQuiz } from "../src/components/practice-quiz";
 import type { QuestionType } from "../src/lib/api";
 import type { Attempt, PracticeAnswer, PracticeAvailability, PracticeFocus } from "../src/lib/practice-api";
 
-const mock = vi.hoisted(() => ({ history: vi.fn(), start: vi.fn(), read: vi.fn(), save: vi.fn(), check: vi.fn(), selfReview: vi.fn(), rateAnswer: vi.fn(), clear: vi.fn(), submit: vi.fn(), availability: vi.fn(), units: vi.fn(), examScopes: vi.fn() }));
+const mock = vi.hoisted(() => ({ history: vi.fn(), start: vi.fn(), read: vi.fn(), save: vi.fn(), check: vi.fn(), selfReview: vi.fn(), rateAnswer: vi.fn(), clear: vi.fn(), submit: vi.fn(), availability: vi.fn(), units: vi.fn(), examScopes: vi.fn(), reportQuestion: vi.fn() }));
 vi.mock("../src/lib/practice-api", () => ({ practiceApi: mock }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 let current: Attempt;
@@ -1267,6 +1267,22 @@ it("answers numeric and multiple-select questions and shows their keys in result
   // The saved selection and the key read the same here (the second question is shown on its own).
   fireEvent.click(screen.getByRole("button", { name: "Skoči na pitanje 2" }));
   expect(screen.getAllByText("2; 3", { selector: "dd" })).toHaveLength(2);
+});
+
+it("sends a report while solving and keeps the unsaved answer", async () => {
+  current.questions[0] = { ...current.questions[0], source_question_id: "bank-mcq" };
+  mock.reportQuestion.mockResolvedValue({ status: "OPEN" });
+  await start();
+  fireEvent.click(screen.getByLabelText("Two"));
+  fireEvent.click(screen.getByRole("button", { name: "Prijavi grešku" }));
+  const form = within(screen.getByRole("dialog")).getByRole("form", { name: "Prijava problema s pitanjem" });
+  // jsdom submits a form nested in another one; a browser reloads the page instead.
+  expect(form.parentElement?.closest("form")).toBeNull();
+  fireEvent.click(within(form).getByRole("button", { name: "Pošalji prijavu" }));
+  await waitFor(() => expect(mock.reportQuestion).toHaveBeenCalledWith("bank-mcq", { reason: "UNCLEAR", details: null }));
+  expect(await screen.findByText("Prijava je poslana na pregled fakulteta.")).toBeVisible();
+  expect(screen.getByLabelText("Two")).toBeChecked();
+  expect(mock.save).not.toHaveBeenCalled();
 });
 
 it("reports a question while solving, without answer shortcuts firing inside the dialog (22f)", async () => {

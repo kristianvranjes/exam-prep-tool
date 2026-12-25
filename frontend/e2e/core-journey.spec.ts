@@ -249,6 +249,11 @@ test("moderator and student complete the core exam-preparation journey", async (
     await expect(todayCard.getByRole("button", { name: "Nastavi vježbu", exact: true })).toBeVisible();
     await todayCard.getByRole("button", { name: "Nastavi vježbu", exact: true }).click();
     await expect(student.getByRole("radio", { name: correctOption })).toBeChecked();
+    // A report sent while solving reaches the server and keeps the chosen answer.
+    await student.getByRole("button", { name: "Prijavi grešku", exact: true }).click();
+    await student.getByRole("dialog").getByRole("button", { name: "Pošalji prijavu" }).click();
+    await expect(student.getByText("Prijava je poslana na pregled fakulteta.")).toBeVisible();
+    await expect(student.getByRole("radio", { name: correctOption })).toBeChecked();
     // Guided practice checks the answer immediately and reveals only its key.
     await student.getByRole("radio", { name: "Siguran sam", exact: true }).check();
     await student.getByRole("button", { name: "Provjeri odgovor" }).click();
