@@ -51,23 +51,25 @@ def import_quiz(
     duplicates: DuplicatePolicy = "REJECT",
     import_as: ImportAs = "DRAFT",
     skip_invalid: bool = False,
+    create_units: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     document: QuizImport = Depends(read_import),
 ) -> list[OwnerQuestion]:
     return import_questions(
-        db, user, course_id, document, unit_ids, duplicates, import_as, skip_invalid
+        db, user, course_id, document, unit_ids, duplicates, import_as, skip_invalid, create_units
     )
 
 
 @router.post("/courses/{course_id}/questions/import/check", response_model=ImportReport)
 def check_quiz_import(
     course_id: UUID,
+    create_units: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     body: bytes = Depends(read_body),
 ) -> ImportReport:
-    return check_import(db, user, course_id, body)
+    return check_import(db, user, course_id, body, create_units)
 
 
 @router.get("/courses/{course_id}/questions", response_model=list[QuestionResponse])

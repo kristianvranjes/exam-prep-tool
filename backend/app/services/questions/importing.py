@@ -31,8 +31,13 @@ from app.schemas.question_import import (
     IssueCode,
     Severity,
 )
-from app.services.course_units import replace_question_units, validate_unit_links
-from app.services.courses import get_member_course
+from app.services.course_units import (
+    add_unit,
+    lock_course,
+    replace_question_units,
+    validate_unit_links,
+)
+from app.services.courses import get_member_course, get_owner_course
 from app.services.questions.service import (
     add_version,
     apply_transition,
@@ -204,9 +209,17 @@ def units_by_title(db: Session, course_id: UUID) -> dict[str, CourseUnit]:
     }
 
 
-def check_import(db: Session, user: User, course_id: UUID, body: bytes) -> ImportReport:
-    """Report on every question of a file, saving nothing."""
-    get_member_course(db, user, course_id)
+def check_import(
+    db: Session, user: User, course_id: UUID, body: bytes, create_units: bool = False
+) -> ImportReport:
+    """Report on every question of a file, saving nothing.
+
+    With `create_units`, as in the import, a unit the course lacks is a warning: it will be made.
+    """
+    if create_units:
+        get_owner_course(db, user, course_id)
+    else:
+        get_member_course(db, user, course_id)
     try:
         parsed = parse_document(body, Settings().question_import_max_count)
     except Unreadable as exc:
@@ -238,7 +251,11 @@ def check_import(db: Session, user: User, course_id: UUID, body: bytes) -> Impor
             if title is not None:
                 unit = units.get(normalize(title))
                 if unit is None:
-                    item.add("UNKNOWN_UNIT", "ERROR", f"The course has no unit called “{title}”")
+                    item.add(
+                        "UNKNOWN_UNIT",
+                        "WARNING" if create_units else "ERROR",
+                        f"The course has no unit called “{title}”",
+                    )
                 elif unit.is_archived:
                     item.add("ARCHIVED_UNIT", "ERROR", f"The unit “{title}” is archived")
             stem = stem_key(content)
@@ -288,6 +305,7 @@ def import_questions(
     duplicates: DuplicatePolicy = "REJECT",
     import_as: ImportAs = "DRAFT",
     skip_invalid: bool = False,
+    create_units: bool = False,
 ) -> list[OwnerQuestion]:
     """Import drafts (or questions sent straight to review) in one transaction.
 
@@ -295,8 +313,13 @@ def import_questions(
     whole import (409), SKIP leaves it out, REPLACE overwrites it while it is still a DRAFT or
     REJECTED (a question already under review or published is left as it is). With
     `skip_invalid`, a question naming an unknown or archived unit is left out instead of failing.
+    With `create_units`, which only the course OWNER may ask for, units the course lacks are
+    created in the order the file names them.
     """
-    get_member_course(db, user, course_id)
+    if create_units:
+        get_owner_course(db, user, course_id)
+    else:
+        get_member_course(db, user, course_id)
     count = len(document.questions)
     # Counts skipped and replaced questions too: a rough ceiling is enough here.
     check_member_quota(
@@ -309,8 +332,18 @@ def import_questions(
     try:
         # The `unit_ids` selection is the default for questions that do not name a unit.
         default_units = validate_unit_links(db, course_id, unit_ids or [])
-        titles = {c.course_unit or document.course_unit for c in document.questions} - {None}
+        titles = [
+            title for c in document.questions if (title := c.course_unit or document.course_unit)
+        ]
+        if create_units:
+            # Locked before reading, so two imports cannot both create the same unit.
+            lock_course(db, course_id)
         by_title = units_by_title(db, course_id) if titles else {}
+        if create_units:
+            for title in titles:
+                if normalize(title) not in by_title:
+                    by_title[normalize(title)] = add_unit(db, user, course_id, title)
+                    db.flush()  # the next unit counts this one for its position
         existing: dict[str, Question] = {}
         if duplicates != "REJECT":
             stems = {stem_key(c) for c in document.questions}

@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from studio.appschema import import_error, question_module
 from studio.config import App, StudioError
-from studio.course import Unit
+from studio.course import CourseFile, Unit
 from studio.publish import Accepted, import_document, out_dir, unit_decisions
 from studio.review import content_hash
 from studio.sources import fold
@@ -166,6 +166,14 @@ class AppClient:
             "POST", f"/courses/{self.app.course_id}/units", "creating a unit", json={"title": title}
         )
         return dict(created or {})
+
+    def exam_scopes(self) -> list[dict[str, Any]]:
+        path = f"/courses/{self.app.course_id}/exam-scopes"
+        return list(self._send("GET", path, "listing exam cycles") or [])
+
+    def create_exam_scope(self, body: dict[str, Any]) -> None:
+        path = f"/courses/{self.app.course_id}/exam-scopes"
+        self._send("POST", path, f"creating exam cycle {body['name']}", json=body)
 
     def import_questions(self, document: dict[str, object], unit_id: str | None) -> list[Any]:
         result = self._send(
@@ -325,3 +333,44 @@ def push(
     finally:
         client.close()
     return results
+
+
+def push_cycles(
+    app: App,
+    course: CourseFile,
+    credential: Callable[[bool], str],
+    *,
+    transport: httpx.BaseTransport | None = None,
+) -> list[str]:
+    """Create the exam cycles of course.yaml that the application lacks; one line per cycle.
+
+    A cycle with the same academic year and name is left as it is in the application.
+    """
+    ready = [c for c in course.exam_cycles if c.academic_year and c.kind]
+    lines = [
+        f"{c.name}: skipped, add academic_year and kind in course.yaml"
+        for c in course.exam_cycles
+        if c not in ready
+    ]
+    if not ready:
+        return lines
+    units = {unit.id: unit for unit in course.units}
+    client = AppClient(app, transport)
+    try:
+        client.login(credential)
+        app_units = client.units()
+        existing = {(s["academic_year"], fold(str(s["name"]))) for s in client.exam_scopes()}
+        # Every unit is matched before anything is created; units may share one application unit.
+        targets = [
+            list(dict.fromkeys(match_unit(units[u], app_units) for u in c.units)) for c in ready
+        ]
+        for cycle, unit_ids in zip(ready, targets, strict=True):
+            if (cycle.academic_year, fold(cycle.name)) in existing:
+                lines.append(f"{cycle.name} {cycle.academic_year}: already in the app")
+                continue
+            body = cycle.model_dump(mode="json", exclude={"units"}, exclude_none=True)
+            client.create_exam_scope(body | {"unit_ids": unit_ids})
+            lines.append(f"{cycle.name} {cycle.academic_year}: created, {len(unit_ids)} units")
+    finally:
+        client.close()
+    return lines

@@ -60,7 +60,7 @@ from studio.ocr import ocr_pages
 from studio.prompts import QUESTIONS_SYSTEM
 from studio.proposal import proposal_header, propose
 from studio.publish import publish
-from studio.push import SESSION_COOKIE, push
+from studio.push import SESSION_COOKIE, push, push_cycles
 from studio.push import plan as push_plan
 from studio.review import make_server
 from studio.rewrite import rewrite
@@ -588,6 +588,16 @@ def credential_for(app: App, password_login: bool) -> str:
     return getpass.getpass(f"{SESSION_COOKIE}: ")
 
 
+def cmd_cycles(args: argparse.Namespace) -> int:
+    config = load_config(args.dir)
+    if config.app is None:
+        raise StudioError(f"add an [app] table to {args.dir / CONFIG_NAME} to create exam cycles")
+    course = confirmed_course(args.dir)
+    lines = push_cycles(config.app, course, partial(credential_for, config.app))
+    print("\n".join(lines) or f"{COURSE_NAME} names no exam cycles")
+    return 0
+
+
 def cmd_push(args: argparse.Namespace) -> int:
     studio_dir: Path = args.dir
     config = load_config(studio_dir)
@@ -777,6 +787,12 @@ def parser() -> argparse.ArgumentParser:
     publish_cmd.add_argument("dir", type=Path)
     publish_cmd.add_argument("--unit", action="append", help="unit id; repeat for several")
     publish_cmd.set_defaults(run=cmd_publish)
+
+    cycles_cmd = commands.add_parser(
+        "cycles", help="create the exam cycles of course.yaml that the app lacks"
+    )
+    cycles_cmd.add_argument("dir", type=Path)
+    cycles_cmd.set_defaults(run=cmd_cycles)
 
     push_cmd = commands.add_parser("push", help="import accepted questions through the app API")
     push_cmd.add_argument("dir", type=Path)

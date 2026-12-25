@@ -58,7 +58,8 @@ approval claims. The existing strict question-content schemas validate each item
 (a quiz), at the top level for the whole file and/or on a question, which wins. (It is not `unit`:
 a numeric question uses that for its measurement unit.) Titles are matched
 ignoring case and extra spaces. An unknown or archived unit is an error for that question (the
-whole import fails unless `skip_invalid` is used). A question without a unit takes the unit
+whole import fails unless `skip_invalid` is used); a course owner may let the import create the
+unknown ones (`create_units`, which the app always does for the owner and says so before importing). A question without a unit takes the unit
 chosen in the request, if any. `quiz-import-v1` rejects `course_unit`.
 
 Text fields may use the [formula and code syntax](QUESTIONS.md#formulas-and-code)

@@ -4,6 +4,7 @@
 `course.yaml`. The studio never writes `course.yaml` itself.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Literal, Self
 
@@ -71,6 +72,11 @@ class Unit(Strict):
 class ExamCycle(Strict):
     name: str = Field(min_length=1, max_length=100)
     units: list[str] = Field(min_length=1)
+    # What the application also needs; `studio cycles` sends only the cycles that have both.
+    academic_year: str | None = Field(default=None, pattern=r"^\d{4}/\d{2}$")
+    kind: Literal["MIDTERM", "FINAL", "FULL_EXAM", "LAB", "QUIZ"] | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
 
 
 class CourseFile(Strict):

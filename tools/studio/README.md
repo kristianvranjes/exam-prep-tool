@@ -43,6 +43,7 @@ studio publish ../../../srs/studio     # accepted questions as quiz-import-v2 fi
 studio push ../../../srs/studio --dry-run    # what would be imported, nothing sent
 studio push ../../../srs/studio --approve    # import new accepted questions and approve them
 studio push ../../../srs/studio --create-units --approve   # also create the course units the app lacks
+studio cycles ../../../srs/studio             # create the exam cycles of course.yaml the app lacks
 ```
 
 `ingest` rereads only PDFs whose bytes changed (`--force` rereads all). After it, check
@@ -271,6 +272,11 @@ refuses to write anything if a unit's file would fail the application's import s
 (for example two accepted questions with the same stem). A unit with nothing accepted
 loses its earlier file. The files can be imported by hand in the question bank, one
 unit at a time.
+
+`studio cycles` creates the exam cycles of `course.yaml` in the application. Besides `name` and `units` a
+cycle needs `academic_year` (`2026/27`) and `kind` (`MIDTERM`, `FINAL`, `FULL_EXAM`, `LAB` or `QUIZ`), and may
+have `starts_on` and `ends_on`; one without them is skipped, and one the application already has (same year
+and name) is left alone. Run it after `push --create-units`, because it needs the units.
 
 `studio push` does the import through the application's API instead. It needs an
 `[app]` table in `studio.toml` (API address, the frontend origin the API trusts,

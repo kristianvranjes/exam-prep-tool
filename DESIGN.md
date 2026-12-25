@@ -247,7 +247,7 @@ Implemented in `application-frame.tsx` (`ApplicationFrame`); routes in
     segmented control: inverted fill (`foreground` background, `background` text).
   - `ghost`: accent text, for link-like actions.
   - `danger`: filled `danger`, the final destructive step.
-  - `tab`: the course tabs (Učenje, Ispit, Napredak, Pitanja i materijali, Upravljanje), underlined (2px, accent) on
+  - `tab`: the course tabs (Učenje, Ispit, Napredak, Pitanja, Upravljanje), underlined (2px, accent) on
     `aria-current="page"`.
 - **Choices**: no round radio is ever visible. One of several is a `ChoiceChip kind="radio"` (filled when chosen) or, for an
   answer, an `OptionRow`; any number from a short list is `ChoiceChip kind="checkbox"` (tick and accent). A single yes/no and
@@ -500,7 +500,7 @@ Implemented:
 - Exam estimate 9c ("Procjena za ispit", first a page of its own at `/courses/<id>/estimate`, now part of the Ispit tab): the expected points as one large figure with the range on a scale that also marks the pass threshold, stated in words as well; a table "Gdje možete dobiti najviše bodova" (topic, points on the exam, accuracy of the last 30 days, expected, points to gain at 85 %) with "Vježbaj" where at least a point is left. Without published papers it says so, and until enough answers exist it asks for them instead of showing a range. Points use a decimal comma. Backed by `GET /exam-scopes/{id}/estimate` (`exam-estimate-v1`).
 
 - Student v3, course tabs (21a-21d, #171 first part): the header with the exam countdown and the tabs Učenje, Ispit,
-  Napredak, Pitanja i materijali and, for managers, Upravljanje with its open count, as described under Navigation and
+  Napredak, Pitanja and, for managers, Upravljanje with its open count, as described under Navigation and
   the patterns above. They replace the single-page course 2b, the separate past exams (9a) and estimate (9c) pages and
   the students' "Više"; the course page no longer shows the readiness range (Danas and the course list still do). Managers
   reach units, item analysis and settings through "Cjeline i postavke" in Upravljanje. Without the study plan: where

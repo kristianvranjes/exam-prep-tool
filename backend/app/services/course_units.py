@@ -102,10 +102,10 @@ def commit_unit(db: Session, unit: CourseUnit) -> CourseUnitResponse:
     return responses(db, unit.course_id, [unit])[0]
 
 
-def create_unit(
-    db: Session, user: User, course_id: UUID, data: CourseUnitCreate
-) -> CourseUnitResponse:
-    get_owner_course(db, user, course_id)
+def add_unit(
+    db: Session, user: User, course_id: UUID, title: str, description: str | None = None
+) -> CourseUnit:
+    """Append a unit to the course; the caller has checked the owner and handles a taken title."""
     lock_course(db, course_id)
     total, last = db.execute(
         select(func.count(), func.max(CourseUnit.position)).where(CourseUnit.course_id == course_id)
@@ -116,14 +116,21 @@ def create_unit(
     unit = CourseUnit(
         course_id=course_id,
         position=0 if last is None else last + 1,
-        title=data.title,
-        normalized_title=normalize(data.title),
-        description=data.description,
+        title=title,
+        normalized_title=normalize(title),
+        description=description,
         is_archived=False,
         created_by_user_id=user.id,
     )
     db.add(unit)
-    return commit_unit(db, unit)
+    return unit
+
+
+def create_unit(
+    db: Session, user: User, course_id: UUID, data: CourseUnitCreate
+) -> CourseUnitResponse:
+    get_owner_course(db, user, course_id)
+    return commit_unit(db, add_unit(db, user, course_id, data.title, data.description))
 
 
 def load_owned_unit(db: Session, user: User, unit_id: UUID) -> CourseUnit:

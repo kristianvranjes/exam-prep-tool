@@ -229,8 +229,10 @@ function BankContents({ courseId, focus, controlled }: {
       <Button type="button" variant="secondary" disabled={busy} onClick={() => openEditor(null)}>Stvori pitanje</Button>
     </Surface>}
 
-    <QuizImport courseId={courseId} disabled={busy} units={units.filter((u) => !u.is_archived)} onImported={(imported) => {
+    <QuizImport courseId={courseId} disabled={busy} units={units.filter((u) => !u.is_archived)} canCreateUnits={owner} canApprove={owner && moderator} onImported={(imported) => {
       setStatus("DRAFT"); setType(""); setUnit(""); setOffset(0); setSelected(imported[0] ?? null); refresh();
+      // The import may have created units; without them the new questions would name an unknown one.
+      if (owner) void api.units(courseId, true).then((rows) => setUnits(rows ?? [])).catch(() => undefined);
     }} />
 
     {error && <Alert>{error}</Alert>}

@@ -345,8 +345,10 @@ no unit in the file), and these options, all optional:
 | `duplicates` | `REJECT` (default: 409, nothing saved), `SKIP` (leave out a question whose text you already have) or `REPLACE` (overwrite it while it is a DRAFT or REJECTED; one under review or approved is left out like `SKIP`). |
 | `import_as` | `DRAFT` (default) or `PENDING_REVIEW`: send each imported question straight to review (history: CREATED, then SUBMITTED). |
 | `skip_invalid` | `true` imports the questions that pass and leaves out the rest, including those naming an unknown or archived unit; 422 if none passes. |
+| `create_units` | `true` (course OWNER only, else 403) creates the units the file names and the course lacks, in file order, together with the questions; 409 above 50 units. An archived unit stays an error. |
 
-`POST /courses/{course_id}/questions/import/check` takes the same body and saves nothing. It
+`POST /courses/{course_id}/questions/import/check` takes the same body and saves nothing (with `create_units=true` an
+`UNKNOWN_UNIT` is a warning). It
 answers 200 with a report: `readable`/`message` (the file as a whole cannot be read), counts
 `total`/`ok`/`warnings`/`errors` and, for every question, `position`, `line`, `type`, `stem`,
 `course_unit`, `status` (`OK`, `WARNING`, `ERROR`) and `issues[]` (`code`, `severity`, `message`).
