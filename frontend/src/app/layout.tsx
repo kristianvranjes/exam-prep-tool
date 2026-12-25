@@ -9,7 +9,7 @@ const archivo = Archivo({ subsets: ["latin", "latin-ext"], weight: ["400", "600"
 
 // No title here: every route is rendered by the client AppShell, which sets a per-route <title>
 // ("Practice · <course> · ExamPrep") that React hoists into <head>. Two titles would compete.
-export const metadata: Metadata = { description: "University courses, study materials and practice for your next exam." };
+export const metadata: Metadata = { description: "Vježba za ispite na fakultetu: pitanja po temama, stari rokovi i pregled napretka." };
 // The interface is Croatian only: the students and the course content are Croatian.
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="hr" className={archivo.variable} suppressHydrationWarning><body><ThemeProvider>{children}</ThemeProvider></body></html>;

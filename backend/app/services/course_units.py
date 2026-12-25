@@ -72,15 +72,12 @@ def responses(db: Session, course_id: UUID, units: list[CourseUnit]) -> list[Cou
             .group_by(QuestionUnit.unit_id)
         )
     }
-    named = people(
-        db, {id_ for unit in units for id_ in (unit.created_by_user_id, unit.reviewer_id)}
-    )
+    named = people(db, {unit.created_by_user_id for unit in units})
     result = []
     for unit in units:
         row = CourseUnitResponse.model_validate(unit)
         row.approved_question_count = counts.get(unit.id, 0)
         row.author = named.get(unit.created_by_user_id)
-        row.reviewer = named.get(unit.reviewer_id) if unit.reviewer_id else None
         result.append(row)
     return result
 

@@ -12,7 +12,6 @@ from community_helpers import create_course, delete_course, review_question
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import IntegrityError
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 from test_practice_database import save_all, start
 from test_quiz_import import document

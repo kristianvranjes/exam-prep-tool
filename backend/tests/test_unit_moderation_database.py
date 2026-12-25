@@ -1,4 +1,4 @@
-"""Quiz (unit) review status, moderator counters and author/reviewer names (0034)."""
+"""Moderator counters of quizzes (units) and author/reviewer names (0034)."""
 
 import os
 from uuid import uuid4
@@ -6,7 +6,6 @@ from uuid import uuid4
 import pytest
 from community_helpers import provision, review_question
 from fastapi.testclient import TestClient
-from test_materials import clients as clients
 
 from app.main import app
 
@@ -50,42 +49,12 @@ def moderator(clients):
         yield client
 
 
-def test_new_units_are_drafts_with_their_author(clients):
+def test_new_units_name_their_author(clients):
     owner, member, _, course = clients
     unit = make_unit(owner, course)
-    assert unit["status"] == "DRAFT" and unit["reviewer"] is None and unit["reviewed_at"] is None
     assert unit["author"]["display_name"] == "owner"
     listed = member.get(f"/courses/{course}/units").json()
-    assert listed[0]["author"]["display_name"] == "owner" and listed[0]["status"] == "DRAFT"
-
-
-def test_status_goes_draft_review_published_and_back(clients, moderator):
-    owner, member, stranger, course = clients
-    unit = make_unit(owner, course)
-    path = f"/units/{unit['id']}/status"
-    for client, expected in ((member, 403), (stranger, 404)):
-        assert client.post(path, json={"status": "PENDING_REVIEW"}).status_code == expected
-    # A moderator who does not own the course cannot send the unit for review, nor skip review.
-    assert moderator.post(path, json={"status": "PENDING_REVIEW"}).status_code == 403
-    assert moderator.post(path, json={"status": "PUBLISHED"}).status_code == 409
-    assert owner.post(path, json={"status": "DRAFT"}).status_code == 409
-    sent = owner.post(path, json={"status": "PENDING_REVIEW"})
-    assert sent.status_code == 200 and sent.json()["status"] == "PENDING_REVIEW"
-    assert owner.post(path, json={"status": "PENDING_REVIEW"}).status_code == 409
-    assert member.post(path, json={"status": "PUBLISHED"}).status_code == 403
-    published = moderator.post(path, json={"status": "PUBLISHED"}).json()
-    assert published["status"] == "PUBLISHED" and published["reviewed_at"] is not None
-    assert published["reviewer"]["display_name"] == "Mia Moderator"
-    assert published["author"]["display_name"] == "owner"
-    back = owner.post(path, json={"status": "DRAFT"}).json()
-    assert back["status"] == "DRAFT" and back["reviewer"] is None and back["reviewed_at"] is None
-    # The course owner is a faculty moderator here, so they may publish their own draft.
-    mine = owner.post(path, json={"status": "PUBLISHED"}).json()
-    assert mine["reviewer"]["display_name"] == "owner"
-    owner.post(f"/units/{unit['id']}/archive")
-    assert owner.post(path, json={"status": "DRAFT"}).status_code == 409
-    assert owner.post(path, json={"status": "NOPE"}).status_code == 422
-    assert owner.post(f"/units/{uuid4()}/status", json={"status": "DRAFT"}).status_code == 404
+    assert listed[0]["author"]["display_name"] == "owner"
 
 
 def test_moderator_list_and_detail_count_the_questions(clients, moderator):
@@ -118,7 +87,7 @@ def test_moderator_list_and_detail_count_the_questions(clients, moderator):
         assert row["approved_question_count"] == 1
         assert row["without_explanation_count"] == 1
         assert row["open_report_count"] == 1 and row["open_suggestion_count"] == 0
-        assert row["author"]["display_name"] == "owner" and row["status"] == "DRAFT"
+        assert row["author"]["display_name"] == "owner"
         assert row["last_changed_at"] >= row["updated_at"]
         assert empty["question_count"] == 0 and empty["last_changed_at"] == empty["updated_at"]
 
@@ -146,7 +115,6 @@ def test_faculty_counters_and_review_queue_names(clients, moderator):
     assert owner.post(f"/questions/{rows[1]['id']}/submit").status_code == 200
     assert review_question(owner, f"/questions/{rows[1]['id']}/approve").status_code == 200
     member.post(f"/questions/{rows[1]['id']}/reports", json={"reason": "TYPO"})
-    owner.post(f"/units/{unit['id']}/status", json={"status": "PENDING_REVIEW"})
     faculty = owner.get(f"/courses/{course}").json()["faculty_id"]
 
     path = f"/faculties/{faculty}/moderation-counts"
@@ -156,7 +124,6 @@ def test_faculty_counters_and_review_queue_names(clients, moderator):
         "pending_questions": 1,
         "open_reports": 1,
         "open_suggestions": 0,
-        "pending_units": 1,
     }
     assert moderator.get(path, params={"course_id": course}).json() == counts
     assert moderator.get(path, params={"course_id": str(uuid4())}).status_code == 404

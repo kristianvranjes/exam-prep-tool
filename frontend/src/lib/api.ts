@@ -186,7 +186,6 @@ export const api = {
     return request<UnitModerationDetail>(`/units/${unitId}/moderation${params.size ? `?${params}` : ""}`);
   },
   /** Owner sends a draft for review, a faculty moderator publishes it or takes it back to draft. */
-  setUnitStatus: (unitId: string, status: UnitStatus) => request<CourseUnit>(`/units/${unitId}/status`, { method: "POST", body: JSON.stringify({ status }) }),
   units: (courseId: string, includeArchived = false) => request<CourseUnit[]>(`/courses/${courseId}/units${includeArchived ? "?include_archived=true" : ""}`),
   createUnit: (courseId: string, body: { title: string; description: string | null }) => request<CourseUnit>(`/courses/${courseId}/units`, { method: "POST", body: JSON.stringify(body) }),
   updateUnit: (id: string, body: { title?: string; description?: string | null }) => request<CourseUnit>(`/units/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
@@ -214,14 +213,6 @@ export const api = {
   copyExamScopes: (courseId: string, fromYear: string, toYear: string) => request<ExamScope[]>(`/courses/${courseId}/exam-scopes/copy`, { method: "POST", body: JSON.stringify({ from_year: fromYear, to_year: toYear }) }),
   reorderUnits: (courseId: string, unitIds: string[]) => request<CourseUnit[]>(`/courses/${courseId}/units/order`, { method: "PATCH", body: JSON.stringify({ unit_ids: unitIds }) }),
   questionVersions: (id: string, offset = 0) => request<QuestionVersion[]>(`/questions/${id}/versions?limit=50&offset=${offset}`),
-  materials: (courseId: string) => request<Material[]>(`/courses/${courseId}/materials`),
-  material: (id: string) => request<MaterialDetail>(`/materials/${id}`),
-  uploadMaterial: (courseId: string, file: File) => {
-    const body = new FormData();
-    body.append("file", file);
-    return request<Material>(`/courses/${courseId}/materials`, { method: "POST", body });
-  },
-  deleteMaterial: (materialId: string) => request<void>(`/materials/${materialId}`, { method: "DELETE" }),
   me: () => request<User>("/auth/me"),
   register: (body: { email: string; password: string; display_name: string }) => request<User>("/auth/register", { method: "POST", body: JSON.stringify(body) }),
   login: (body: { email: string; password: string }) => request<User>("/auth/login", { method: "POST", body: JSON.stringify(body) }),
@@ -254,19 +245,16 @@ export const api = {
   deleteFaculty: (id: string, confirmName?: string) => request<void>(`/faculties/${id}${confirmName === undefined ? "" : `?with_courses=true&confirm_name=${encodeURIComponent(confirmName)}`}`, { method: "DELETE" }),
 };
 
-export type Material = { id: string; course_id: string; uploaded_by_user_id: string; original_filename: string; media_type: string; file_size_bytes: number; status: 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED'; processing_error: string | null; created_at: string; updated_at: string };
-export type MaterialDetail = Material & { extracted_markdown: string | null; sections: { id: string; ordinal: number; title: string | null; level: number | null; content: string }[]; chunk_count: number };
 
 /** A unit is a quiz: its author wrote it and a faculty moderator publishes it. The status labels it; it does not hide approved questions. */
-export type UnitStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED";
 export type UnitPerson = { id: string; display_name: string };
 export type CourseUnit = {
   id: string; course_id: string; position: number; title: string; description: string | null; is_archived: boolean; approved_question_count: number; created_at: string; updated_at: string;
-  status?: UnitStatus; author?: UnitPerson | null; reviewer?: UnitPerson | null; reviewed_at?: string | null;
+  author?: UnitPerson | null;
 };
 /** A unit on the moderator's list of quizzes (6a): counters over its questions that are not archived. */
 export type UnitModerationRow = CourseUnit & {
-  status: UnitStatus; question_count: number; draft_count: number; rejected_count: number; pending_review_count: number;
+  question_count: number; draft_count: number; rejected_count: number; pending_review_count: number;
   without_explanation_count: number; open_report_count: number; open_suggestion_count: number; last_changed_at: string;
 };
 export type UnitQuestionRow = {

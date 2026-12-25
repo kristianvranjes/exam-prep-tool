@@ -1,5 +1,4 @@
 import re
-from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -35,10 +34,6 @@ class Settings(BaseSettings):
     # Unset: password sign-in stays on without a Google client ID, and in development and test.
     # Kept out of repr: a setting named "password" must never look like a leaked one in logs.
     password_login_enabled: bool | None = Field(default=None, repr=False)
-    material_storage_dir: Path = Path("data/materials")
-    material_max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
-    material_chunk_target_chars: int = Field(default=2500, ge=2)
-    material_chunk_overlap_chars: int = Field(default=250, ge=0)
     question_import_max_bytes: int = Field(default=2097152, ge=1, le=2097152)
     question_import_max_count: int = Field(default=500, ge=1, le=500)
     # Comma-separated IDs of the accounts that run the platform; they may manage every course.
@@ -122,16 +117,6 @@ class Settings(BaseSettings):
                 raise ValueError("Hosted environments require HTTPS frontend and Secure cookies")
             if make_url(self.database_url).query.get("sslmode") not in ("require", "verify-full"):
                 raise ValueError("Hosted DATABASE_URL requires sslmode=require or verify-full")
-            if not self.material_storage_dir.is_absolute():
-                raise ValueError(
-                    "Hosted MATERIAL_STORAGE_DIR must be an absolute mounted volume path"
-                )
-        return self
-
-    @model_validator(mode="after")
-    def validate_chunk_sizes(self) -> "Settings":
-        if self.material_chunk_overlap_chars >= self.material_chunk_target_chars:
-            raise ValueError("Chunk overlap must be smaller than target size")
         return self
 
     model_config = SettingsConfigDict(

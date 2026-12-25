@@ -12,7 +12,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 from test_community_database import community as community
-from test_materials import clients as clients
 from test_question_reports_database import BODY, approved, question_history
 from test_question_suggestions_database import decide, rows_for, submit
 

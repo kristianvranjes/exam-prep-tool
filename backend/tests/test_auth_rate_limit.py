@@ -1,6 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
@@ -226,7 +225,6 @@ def test_hosted_mode_enables_throttling_by_default(mode, expected):
         session_secret="test-only-random-secret-at-least-32-characters",
         session_cookie_secure=True,
         database_url="postgresql://test:test@db.example.com/test?sslmode=require",
-        material_storage_dir=Path.cwd() / "data",
     )
     app, _ = service(config, lambda: 0.0)
     with TestClient(app) as client:

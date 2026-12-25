@@ -4,14 +4,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-def test_declared_upload_request_limit(monkeypatch):
-    monkeypatch.setenv("MATERIAL_MAX_UPLOAD_BYTES", "10")
-    with TestClient(app) as client:
-        response = client.post("/courses/any/materials", content=b"x" * 65547)
-        assert response.status_code == 413
-
-
-def test_every_other_request_is_limited_too():
+def test_declared_request_limit():
     with TestClient(app) as client:
         body = b'{"email": "' + b"x" * (2 * 1024 * 1024 + 65536) + b'"}'
         response = client.post(
@@ -21,12 +14,12 @@ def test_every_other_request_is_limited_too():
 
 
 @pytest.mark.anyio
-async def test_streaming_upload_request_limit(monkeypatch):
+async def test_streaming_request_limit(monkeypatch):
     from starlette.exceptions import HTTPException
 
-    from app.upload_limit import RequestBodyLimit
+    from app.request_limit import RequestBodyLimit
 
-    monkeypatch.setenv("MATERIAL_MAX_UPLOAD_BYTES", "10")
+    monkeypatch.setenv("QUESTION_IMPORT_MAX_BYTES", "10")
 
     async def downstream(scope, receive, send):
         await receive()
@@ -47,7 +40,12 @@ async def test_streaming_upload_request_limit(monkeypatch):
 
     with pytest.raises(HTTPException) as error:
         await RequestBodyLimit(downstream)(
-            {"type": "http", "method": "POST", "path": "/courses/any/materials", "headers": []},
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/courses/any/questions/import",
+                "headers": [],
+            },
             receive,
             send,
         )

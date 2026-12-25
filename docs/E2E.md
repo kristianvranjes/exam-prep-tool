@@ -7,8 +7,8 @@ result), so match them to the labels in `frontend/e2e/core-journey.spec.ts`.
 Two Chromium specs run. `url-routing.spec.ts` checks deep links, refresh and
 Back/Forward on a protected route at 1280 px and 390 px. `core-journey.spec.ts` proves
 one real, two-session journey: a seeded faculty moderator
-logs in, creates a course and uploads a tiny PDF as its owner; a separate student
-joins it, is offered no materials, authors and submits an MCQ; the moderator approves it; the student reports the
+logs in, creates a course as its owner; a separate student
+joins it, authors and submits an MCQ; the moderator approves it; the student reports the
 approved question as UNCLEAR with fixed details and the moderator dismisses it in
 Reports; the student proposes difficulty 3 with a fixed note; the moderator compares
 base version 3 and the proposed value in Suggestions and applies it; the student
@@ -47,7 +47,7 @@ use the accepted `example.com` documentation domain.
 Run from the repository root with Docker Compose v2, Node 24 and npm installed.
 Stop any local stack using ports 3000 or 8000 first. The E2E database publishes on
 host port 55460, leaving a normal local database on 5432 untouched. Project
-`examprep-e2e` has its own database and material volumes. The normal `.env` file
+`examprep-e2e` has its own database volume. The normal `.env` file
 is copied only if absent; shell variables below override its Compose settings.
 
 Linux/macOS:
@@ -84,7 +84,7 @@ docker compose -p examprep-e2e down -v
 ```
 
 Run `docker compose -p examprep-e2e down -v` even if a preceding step fails;
-`-v` deliberately removes only this project's disposable database/material volumes.
+`-v` deliberately removes only this project's disposable database volume.
 Re-seed before each run because the browser flow creates persistent course data.
 For the focused PostgreSQL seed safety test, use this same disposable database with
 `RUN_DB_TESTS=1` and `RUN_E2E_SEED_TESTS=1`; it also resets application tables.

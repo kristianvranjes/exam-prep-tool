@@ -134,21 +134,16 @@ it("reads an open session once when only its id is known, so its progress still 
   expect(mock.read).toHaveBeenCalledExactlyOnceWith("course", "attempt");
 });
 
-it("offers materials to managers and a way to suggest questions when the course has none to practise", async () => {
+it("sends a manager of an empty course to add questions, and offers a student to suggest one", async () => {
   mock.availability.mockResolvedValue(counts(0));
-  const p = { ...props(), onMaterials: vi.fn() };
-  render(<CourseOverview {...p} onStartAttempt={vi.fn()} />);
+  const p = props();
+  const view = render(<CourseOverview {...p} manager onStartAttempt={vi.fn()} />);
   expect(await screen.findByText("Ovaj kolegij još nema pitanja za vježbu.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Započni preporučenu vježbu" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Predloži pitanje" })); expect(p.onQuestions).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "Otvori materijale" })); expect(p.onMaterials).toHaveBeenCalledOnce();
-});
-
-it("never offers materials to a student", async () => {
-  mock.availability.mockResolvedValue(counts(0));
-  render(<CourseOverview {...props()} onStartAttempt={vi.fn()} />);
-  expect(await screen.findByText("Ovaj kolegij još nema pitanja za vježbu.")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Otvori materijale" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Dodaj pitanja" })); expect(p.onQuestions).toHaveBeenCalledOnce();
+  view.unmount();
+  render(<CourseOverview {...p} onStartAttempt={vi.fn()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Predloži pitanje" })); expect(p.onQuestions).toHaveBeenCalledTimes(2);
 });
 
 it("keeps failures distinct from empty data", async () => {

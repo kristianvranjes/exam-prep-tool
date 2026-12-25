@@ -16,8 +16,6 @@ from migration_helpers import (
 )
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import DataError, IntegrityError
-from test_materials import clients as clients
-from test_materials import upload
 from test_practice_database import assert_no_keys, save_all, start
 from test_practice_database import bank as bank
 from test_quiz_import import document
@@ -276,15 +274,11 @@ def historical_rows():
 
 def test_legacy_roundtrip_preserves_courses_and_all_children(bank):
     owner, member, _, course, _ = bank
-    assert upload(owner, course).status_code == 201
     attempt = start(member, course)
     path = save_all(member, course, attempt)
     frozen = member.post(path + "/submit").json()
     before = historical_rows()
-    assert all(
-        before[t]
-        for t in ("materials", "questions", "quizzes", "answers", "question_review_progress")
-    )
+    assert all(before[t] for t in ("questions", "quizzes", "answers", "question_review_progress"))
     config = Config("alembic.ini")
     try:
         for _ in range(2):

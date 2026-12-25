@@ -3,19 +3,16 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from app.models import Course, CourseMembership, MembershipRole, User
 from app.models.faculty import Faculty
-from app.models.material import Material
 from app.schemas.course import (
     CourseCreate,
     CourseUpdate,
     MembershipStatus,
 )
 from app.services.faculties import active_faculty
-from app.services.materials.cleanup import cleanup_sources, queue_sources
-from app.services.materials.storage import MaterialStorage
 from app.services.moderation import is_moderator, require_moderator
 from app.services.platform_owner import is_platform_owner
 
@@ -145,25 +142,14 @@ def set_course_active(db: Session, user: User, course_id: UUID, active: bool) ->
     return course
 
 
-def delete_course(
-    db: Session, user: User, course_id: UUID, storage: MaterialStorage, confirm_name: str | None
-) -> None:
-    """Delete an archived course whose name the caller typed; the source PDFs are cleaned up."""
+def delete_course(db: Session, user: User, course_id: UUID, confirm_name: str | None) -> None:
+    """Delete an archived course whose name the caller typed; everything in it cascades."""
     try:
-        # Serialize deletes and keep new child rows from appearing during cleanup.
         course = lock_managed_course(db, user, course_id)
         if course.is_active:
             raise HTTPException(409, "Archive the course before deleting it")
         if (confirm_name or "").strip() != course.name.strip():
             raise HTTPException(422, "Type the course name to confirm deletion")
-        materials = db.scalars(
-            select(Material)
-            .where(Material.course_id == course_id)
-            .order_by(Material.id)
-            .with_for_update()
-        )
-        keys = [material.storage_key for material in materials]
-        cleanup_ids = queue_sources(db, keys)
         db.delete(course)
         db.commit()
     except HTTPException:
@@ -172,8 +158,6 @@ def delete_course(
     except Exception:
         db.rollback()
         raise HTTPException(503, "Could not delete course") from None
-
-    cleanup_sources(sessionmaker(bind=db.get_bind()), storage, cleanup_ids=cleanup_ids)
 
 
 def join_course(db: Session, user: User, course_id: UUID) -> CourseMembership:

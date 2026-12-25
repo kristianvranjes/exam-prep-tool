@@ -17,7 +17,6 @@ const mock = vi.hoisted(() => ({
 }));
 vi.mock("../src/lib/api", () => ({ api: mock }));
 vi.mock("../src/lib/practice-api", () => ({ practiceApi: mock, FOCUSED_PRACTICE_QUESTIONS: 10 }));
-vi.mock("../src/components/course-materials", () => ({ CourseMaterials: () => <section aria-label="Course materials">Materials</section> }));
 vi.mock("../src/components/progress-panel", () => ({ ProgressPanel: ({ onOpenAdaptiveReview }: { onOpenAdaptiveReview: () => void }) => <section aria-label="Napredak">Progress<button onClick={onOpenAdaptiveReview}>Započni preporučenu vježbu</button></section> }));
 
 const user = { id: "student", display_name: "Student", email: "student@example.com" };
@@ -64,27 +63,18 @@ it("keeps the requested deep link through authentication", async () => {
   expect(window.location.pathname).toBe("/courses/course/progress");
 });
 
-it("keeps materials to course managers: a student's old link lands on the questions, an owner gets the Materijali part", async () => {
+it("sends an old materials link to the questions, which for a manager point to the bank in Upravljanje", async () => {
   window.history.replaceState(null, "", "/courses/course/materials");
   const view = render(<AppShell />);
   await waitFor(() => expect(window.location.pathname).toBe("/courses/course/questions"));
   expect(await screen.findByRole("region", { name: "Baza pitanja" })).toBeVisible();
   const tabs = screen.getByRole("navigation", { name: "Navigacija kolegija" });
-  expect(within(tabs).getByRole("button", { name: "Pitanja i materijali" })).toHaveAttribute("aria-current", "page");
-  expect(screen.queryByRole("group", { name: "Pitanja i materijali" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Course materials" })).not.toBeInTheDocument();
+  expect(within(tabs).getByRole("button", { name: "Pitanja" })).toHaveAttribute("aria-current", "page");
   view.unmount();
   mock.membership.mockResolvedValue({ role: "OWNER" });
-  window.history.replaceState(null, "", "/courses/course/materials");
   render(<AppShell />);
-  expect(await screen.findByRole("region", { name: "Course materials" })).toBeVisible();
-  expect(window.location.pathname).toBe("/courses/course/materials");
-  // A manager's questions are the bank in Upravljanje, so the Pitanja part points there instead of mounting a second bank.
-  const parts = screen.getByRole("group", { name: "Pitanja i materijali" });
-  fireEvent.click(within(parts).getByRole("button", { name: "Pitanja" }));
-  expect(window.location.pathname).toBe("/courses/course/questions");
+  fireEvent.click(await screen.findByRole("button", { name: "Otvori banku pitanja" }));
   expect(screen.queryByRole("region", { name: "Baza pitanja" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Otvori banku pitanja" }));
   expect(window.location.pathname).toBe("/courses/course/manage");
   expect(screen.getByRole("button", { name: "Banka pitanja" })).toHaveAttribute("aria-pressed", "true");
 });
@@ -220,7 +210,7 @@ function leaveToHome() {
 }
 /**
  * The course tabs (handoff 21a-21d): "Pregled" is Učenje, custom practice is reached from it, and "Više" is the managers'
- * "Cjeline i postavke" in Upravljanje or, for a student, the question bank in "Pitanja i materijali".
+ * "Cjeline i postavke" in Upravljanje or, for a student, the question bank in "Pitanja".
  */
 function navigate(name: string) {
   const tabs = screen.queryByRole("navigation", { name: "Navigacija kolegija" });
@@ -232,7 +222,7 @@ function navigate(name: string) {
   else if (name === "Ispit") tab("Ispit");
   else if (name === "Napredak") tab("Napredak");
   else if (name === "Više" && manage) { fireEvent.click(manage); fireEvent.click(screen.getByRole("button", { name: "Otvori: Cjeline i postavke" })); }
-  else tab("Pitanja i materijali");
+  else tab("Pitanja");
 }
 /** Danas lists the courses with their names as links into the course. */
 async function enterCourse() {
@@ -455,7 +445,7 @@ it("keeps the active unsaved answer when Recommended practice is requested from 
   expect(mock.start).toHaveBeenCalledOnce(); expect(mock.read).not.toHaveBeenCalled(); expect(mock.save).not.toHaveBeenCalled();
 });
 
-it("opens progress from its tab, offers students no materials and leads contribution to the questions tab", async () => {
+it("opens progress from its tab and leads contribution to the questions tab", async () => {
   mock.availability.mockResolvedValue({ course_total: 0, total: 0, by_type: [], by_unit: [] });
   render(<AppShell />); await enterCourse();
   await screen.findByText("Ovaj kolegij još nema pitanja za vježbu.");
@@ -463,8 +453,6 @@ it("opens progress from its tab, offers students no materials and leads contribu
   expect(screen.getByRole("region", { name: "Napredak" })).toBeVisible();
   navigate("Pregled");
   await screen.findByText("Ovaj kolegij još nema pitanja za vježbu.");
-  expect(screen.queryByRole("button", { name: "Otvori materijale" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Materijali" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Predloži pitanje" }));
   expect(window.location.pathname).toBe("/courses/course/questions");
   expect(screen.getByRole("region", { name: "Baza pitanja" })).toBeVisible();

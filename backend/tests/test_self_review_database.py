@@ -8,7 +8,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from test_paper_sessions_database import published, take
 from test_practice_database import bank as bank
-from test_practice_database import clients as clients
 from test_practice_database import payload, save_all, start
 
 from alembic import command

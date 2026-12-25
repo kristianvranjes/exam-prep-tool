@@ -47,7 +47,7 @@ what enters the bank.
 
 ## Capabilities and Constraints
 
-- Hierarchy: Faculty → Course → units, exam scopes, materials and a shared question
+- Hierarchy: Faculty → Course → units, exam scopes and a shared question
   bank. Question types today: multiple choice, true/false, short answer, numeric,
   multiple-select and matching, with formulas and code highlighting in question text.
 - Student project, local-first and cloud-optional; infrastructure cost must stay near

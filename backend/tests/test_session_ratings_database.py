@@ -8,7 +8,6 @@ import pytest
 from alembic.config import Config
 from sqlalchemy import text, update
 from test_exam_scopes_database import draft, unit
-from test_materials import clients as clients
 from test_practice_modes_database import add_progress
 from test_srs_ratings import card
 

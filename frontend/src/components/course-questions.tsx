@@ -7,9 +7,8 @@ import { QuestionBank, type QuestionFocus, type UnitFilter } from "./question-ba
 import { Button } from "./ui";
 
 /**
- * Handoff 21d for students, "Pitanja i materijali": the course's topics on the left and the question bank for the chosen
- * one, with suggestions and reports as the bank has them. Materials are for course managers only (`docs/MATERIALS.md`),
- * so a student's tab has no Materijali part.
+ * Handoff 21d for students, "Pitanja": the course's topics on the left and the question bank for the chosen
+ * one, with suggestions and reports as the bank has them.
  */
 export function CourseQuestions({ courseId, focus, onPractice }: {
   courseId: string; focus: QuestionFocus | null;

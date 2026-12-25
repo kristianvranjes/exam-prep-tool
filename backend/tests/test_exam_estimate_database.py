@@ -4,7 +4,6 @@ from uuid import uuid4
 import pytest
 from test_course_dashboard_database import link, submit_true_false, true_false
 from test_exam_scopes_database import scope, unit
-from test_materials import clients as clients
 from test_paper_sessions_database import POINTS, published
 from test_practice_database import bank as bank
 

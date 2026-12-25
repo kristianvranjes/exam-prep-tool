@@ -129,11 +129,10 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole("button", { name: "Natrag na vježbu", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Natrag na vježbu", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/courses/${otherId}/practice$`));
-      // Materials are for course managers: a student's old link lands on the questions instead.
+      // The materials page is gone; an old link lands on the questions.
       await page.goto(`http://localhost:3000${base}/materials`);
       await expect(page).toHaveURL(new RegExp(`${base}/questions$`));
       await expect(page.getByRole("region", { name: "Baza pitanja", exact: true })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Materijali kolegija", exact: true })).toHaveCount(0);
       await page.goto("http://localhost:3000/courses/00000000-0000-0000-0000-000000000000");
       await expect(page.getByRole("heading", { name: "Kolegij nije dostupan" })).toBeVisible();
       await page.getByRole("button", { name: "Natrag na početnu", exact: true }).click();

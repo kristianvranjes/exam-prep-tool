@@ -176,7 +176,6 @@ function DeleteCourseDialog({ courseName, busy, onDelete, onClose }: {
         <p>Brisanjem se trajno uklanjaju:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>pokušaji, rezultati i povijest učenja svih članova,</li>
-          <li>učitani materijali, uključujući izvorne PDF-ove,</li>
           <li>sva pitanja, cjeline, ispiti i ostali podaci kolegija.</li>
         </ul>
         <p className="font-semibold">Brisanje se ne može poništiti.</p>

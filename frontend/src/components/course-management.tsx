@@ -46,8 +46,8 @@ export function openCountLabel({ reports, suggestions }: OpenCounts) {
  * with the quizzes, the question bank and, for faculty moderators, the report and suggestion queues.
  * Every sub-tab stays mounted once opened so a half-written question or rejection reason is not lost.
  */
-export function CourseManagement({ course, currentUserId, isOwner, isModerator, tab, onTab, focus, onOpenQuestion, onMore, counts: givenCounts, onRefreshCounts }: {
-  course: Course; currentUserId: string; isOwner: boolean; isModerator: boolean;
+export function CourseManagement({ course, currentUserId, isModerator, tab, onTab, focus, onOpenQuestion, onMore, counts: givenCounts, onRefreshCounts }: {
+  course: Course; currentUserId: string; isModerator: boolean;
   tab: ManageTab; onTab: (tab: ManageTab) => void;
   focus: QuestionFocus | null; onOpenQuestion: (id: string) => void;
   /** Opens the course's units, item analysis and settings ("Cjeline i postavke"). */
@@ -94,7 +94,7 @@ export function CourseManagement({ course, currentUserId, isOwner, isModerator, 
     </div>
 
     {shown.has("quizzes") && <div hidden={tab !== "quizzes"}>
-      <QuizModeration courseId={course.id} isOwner={isOwner} isModerator={isModerator} onOpenQuestion={onOpenQuestion} />
+      <QuizModeration courseId={course.id} onOpenQuestion={onOpenQuestion} />
     </div>}
     <div hidden={tab !== "bank"}><BankArea courseId={course.id} active={tab === "bank"} focus={focus} /></div>
     {isModerator && shown.has("reports") && <div hidden={tab !== "reports"}>

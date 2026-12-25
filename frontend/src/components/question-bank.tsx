@@ -42,7 +42,7 @@ export type UnitFilter = string;
 
 export function QuestionBank({ courseId, focus, alwaysOpen = false, unitFilter, onUnitFilter }: {
   courseId: string; focus?: QuestionFocus | null;
-  /** In the course's "Pitanja i materijali" tab the bank is the page itself, so it opens without a toggle. */
+  /** In the course's "Pitanja" tab the bank is the page itself, so it opens without a toggle. */
   alwaysOpen?: boolean;
   /** Given together, the unit filter belongs to the caller (the tab's topic sidebar) and the bank's own unit select is left out. */
   unitFilter?: UnitFilter; onUnitFilter?: (unit: UnitFilter) => void;

@@ -21,7 +21,7 @@ export type SetupView = "picker" | "custom";
 /** A request to open setup, optionally focused on one exam cycle. Without a view it opens the full form. */
 export type PracticeSetupRequest = { id: number; mode: SelectionMode; scopeId?: string; unitIds?: string[]; view?: SetupView };
 
-export function PracticeQuiz({ courseId, active = true, defaultView = "custom", customRequest = 0, adaptiveReviewRequest = 0, setupRequest, resumeAttemptId, routeAttemptId, routeResults = false, onAttemptRoute, onAttemptChange, onAnswerDirtyChange, onResumableAttemptChange, onOpenMaterials, onOpenQuestions, onOpenProgress, onBackToCourse, onPracticeMistakes, onPracticeTopic, onBackHome }: {
+export function PracticeQuiz({ courseId, active = true, defaultView = "custom", customRequest = 0, adaptiveReviewRequest = 0, setupRequest, resumeAttemptId, routeAttemptId, routeResults = false, onAttemptRoute, onAttemptChange, onAnswerDirtyChange, onResumableAttemptChange, onOpenQuestions, onOpenProgress, onBackToCourse, onPracticeMistakes, onPracticeTopic, onBackHome }: {
   courseId: string; active?: boolean;
   /** The setup shown when practice opens without a request, for example from its address. */
   defaultView?: SetupView;
@@ -31,7 +31,7 @@ export function PracticeQuiz({ courseId, active = true, defaultView = "custom", 
   routeAttemptId?: string | null; routeResults?: boolean; onResumableAttemptChange?: (id: string | null) => void;
   onAttemptRoute?: (attempt: Attempt | null, replace?: boolean) => void;
   onAttemptChange?: (attempt: Attempt | null) => void; onAnswerDirtyChange?: (dirty: boolean) => void;
-  onOpenMaterials?: () => void; onOpenQuestions?: () => void;
+  onOpenQuestions?: () => void;
   onOpenProgress?: () => void; onBackToCourse?: () => void;
   /** The results' next step (22e) and its way back to Danas. */
   onPracticeMistakes?: () => void; onPracticeTopic?: (unitId: string) => void; onBackHome?: () => void;
@@ -232,7 +232,7 @@ export function PracticeQuiz({ courseId, active = true, defaultView = "custom", 
             const feedbackMode = experience === "STUDY" ? "IMMEDIATE" : "END";
             const next = await practiceApi.start(courseId, count, selectedTypes, selectionMode, focused, feedbackMode);
             if (mounted.current && requestRevision === revision.current) { adopt(next); onAttemptRoute?.(next); }
-          })} onOpenMaterials={onOpenMaterials} onOpenQuestions={onOpenQuestions} />
+          })} onOpenQuestions={onOpenQuestions} />
         </>}
         <details open={historyOpen} onToggle={event => setHistoryOpen(event.currentTarget.open)} className="max-w-2xl border-t border-line pt-3">
           <summary className="min-h-11 cursor-pointer py-2 font-medium">Povijest vježbi</summary>

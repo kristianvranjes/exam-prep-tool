@@ -93,7 +93,7 @@ export function FacultyList({ revision, onChanged }: {
               </div>
             </form> : confirmingDelete === faculty.id ? <div className="space-y-3 border-2 border-danger p-4">
               <p className="text-sm">{withCourses
-                ? <>Fakultet {faculty.name} bit će trajno obrisan <strong>zajedno sa svim kolegijima ({plural(faculty.course_count, COURSES)})</strong>: njihovim pitanjima, materijalima, vježbama i povijesti svih članova, te s popisom moderatora. Brisanje se ne može poništiti.</>
+                ? <>Fakultet {faculty.name} bit će trajno obrisan <strong>zajedno sa svim kolegijima ({plural(faculty.course_count, COURSES)})</strong>: njihovim pitanjima, vježbama i povijesti svih članova, te s popisom moderatora. Brisanje se ne može poništiti.</>
                 : <>Fakultet {faculty.name} bit će trajno obrisan zajedno s popisom njegovih moderatora. Brisanje se ne može poništiti.</>}</p>
               {withCourses && <label className="block text-sm font-medium">Upišite naziv fakulteta za potvrdu
                 <Input className="mt-2" value={typedName} disabled={rowBusy} autoComplete="off" onChange={event => setTypedName(event.target.value)} />
@@ -163,7 +163,7 @@ function FacultyCourses({ facultyId, onChanged }: { facultyId: string; onChanged
           {confirming !== course.id && <Button variant="secondary" className="text-danger" disabled={busy} aria-label={`Obriši kolegij ${course.name}`} onClick={() => { setConfirming(course.id); setTyped(""); setError(""); }}>Obriši kolegij…</Button>}
         </div>
         {confirming === course.id && <div className="space-y-2 border-2 border-danger p-3">
-          <p className="text-sm">Kolegij {course.name} bit će arhiviran i trajno obrisan sa svim pitanjima, materijalima, vježbama i poviješću članova.</p>
+          <p className="text-sm">Kolegij {course.name} bit će arhiviran i trajno obrisan sa svim pitanjima, vježbama i poviješću članova.</p>
           <label className="block text-sm font-medium">Upišite naziv kolegija za potvrdu
             <Input className="mt-1" value={typed} disabled={busy} autoComplete="off" onChange={event => setTyped(event.target.value)} />
           </label>

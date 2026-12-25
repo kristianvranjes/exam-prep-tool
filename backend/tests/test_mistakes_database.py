@@ -5,7 +5,6 @@ import pytest
 from community_helpers import review_question
 from test_exam_scopes_database import draft, scope, unit
 from test_favorites_database import approved
-from test_materials import clients as clients
 from test_practice_modes_database import (
     answer_and_submit,
     available,

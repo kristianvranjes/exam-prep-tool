@@ -4,7 +4,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from test_exam_scopes_database import draft, unit
-from test_materials import clients as clients
 from test_practice_modes_database import add_progress, start, started, stems
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="Requires PostgreSQL")

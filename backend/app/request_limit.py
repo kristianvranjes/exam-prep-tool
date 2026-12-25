@@ -1,14 +1,12 @@
 """Bound request bytes before Starlette or Pydantic can read an arbitrarily large body."""
 
-import re
-
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings
 
-# Bounded multipart overhead; it also lets the import endpoint report its own, exact limit.
+# Lets the import endpoint report its own, exact limit.
 MARGIN_BYTES = 65536
 
 
@@ -20,11 +18,7 @@ class RequestBodyLimit:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             await self.app(scope, receive, send)
             return
-        settings = Settings()
-        upload = re.fullmatch(r"/courses/[^/]+/materials", scope["path"])
-        limit = MARGIN_BYTES + (
-            settings.material_max_upload_bytes if upload else settings.question_import_max_bytes
-        )
+        limit = Settings().question_import_max_bytes + MARGIN_BYTES
         headers = dict(scope["headers"])
         try:
             declared = int(headers.get(b"content-length", b"0"))

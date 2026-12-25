@@ -14,7 +14,6 @@ from app.api.faculties import router as faculties_router
 from app.api.favorites import router as favorites_router
 from app.api.health import router as health_router
 from app.api.item_analysis import router as item_analysis_router
-from app.api.materials import router as materials_router
 from app.api.mistakes import router as mistakes_router
 from app.api.moderation import router as moderation_router
 from app.api.preferences import router as preferences_router
@@ -29,7 +28,7 @@ from app.auth_limit import AuthRequestLimit
 from app.config import Settings
 from app.database import engine
 from app.origin_guard import OriginGuard
-from app.upload_limit import RequestBodyLimit
+from app.request_limit import RequestBodyLimit
 
 
 @asynccontextmanager
@@ -69,7 +68,6 @@ app.include_router(exam_scopes_router)
 app.include_router(exam_papers_router)
 app.include_router(faculties_router)
 app.include_router(moderation_router)
-app.include_router(materials_router)
 app.include_router(questions_router)
 app.include_router(reports_router)
 app.include_router(suggestions_router)

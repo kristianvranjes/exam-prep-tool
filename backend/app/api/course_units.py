@@ -17,7 +17,6 @@ from app.schemas.unit_moderation import (
     TableFilter,
     UnitModerationDetail,
     UnitModerationRow,
-    UnitStatusChange,
 )
 from app.services import course_units as service
 from app.services import unit_moderation
@@ -119,13 +118,3 @@ def moderation_detail(
     db: Session = Depends(get_db),
 ) -> UnitModerationDetail:
     return unit_moderation.unit_detail(db, user, unit_id, limit, offset)
-
-
-@router.post("/units/{unit_id}/status", response_model=CourseUnitResponse)
-def change_status(
-    unit_id: UUID,
-    data: UnitStatusChange,
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> CourseUnitResponse:
-    return unit_moderation.set_status(db, user, unit_id, data.status)

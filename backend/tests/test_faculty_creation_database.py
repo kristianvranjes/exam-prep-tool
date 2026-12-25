@@ -3,7 +3,6 @@ from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import delete
-from test_materials import clients as clients
 
 from app.database import SessionLocal
 from app.models.faculty import Faculty

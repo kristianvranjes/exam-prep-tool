@@ -26,8 +26,8 @@ persisted. Matching ORM constraints/defaults/indexes are verified against Postgr
 Course/FAILED-material deletion commits intents atomically with domain deletion.
 Fresh cleanup sessions read only committed intents and lock each during physical
 deletion and outcome persistence. Storage failure retains the intent with a bounded
-attempt counter/timestamp; success removes it. See [MATERIALS.md](MATERIALS.md) for
-the idempotent operator command. Downgrade **0014 -> 0013** drops only cleanup
+attempt counter/timestamp; success removes it. The command that worked
+through them was removed with the PDF uploads. Downgrade **0014 -> 0013** drops only cleanup
 infrastructure and loses pending intents; it never restores deleted domain rows or
 PDFs, touches storage, or alters reports/suggestions/questions/practice history.
 Drain/inspect pending intents before intentionally downgrading. Migration tests
@@ -99,8 +99,9 @@ status constrained in the DB. Course, uploader and status are indexed.
 `material_chunks` holds ordered content, its section reference and checked char_count.
 Both have unique (material_id, ordinal), material indexes and cascading material
 foreign keys. Section deletion cascades its chunks. Uploader deletion is restricted.
-Deleting a course cascades material database rows; source-file retention is described
-in [materials](MATERIALS.md). READY and derived rows commit atomically.
+The application no longer uploads or reads PDFs, so nothing uses these three tables or
+`material_storage_cleanups`; they stay, with their rows, until a migration drops them.
+Deleting a course still cascades them.
 
 To roll back just Phase 3 on a disposable database, run
 `python -m alembic downgrade 0002`, then `python -m alembic upgrade head`.
@@ -276,8 +277,8 @@ Revision **0034** (`down_revision = 0033`) adds `course_units.status` (`DRAFT`, 
 `PUBLISHED`, `ck_course_unit_status`; units that exist are backfilled as `PUBLISHED`, new units start as
 `DRAFT`), nullable `reviewer_id` (FK users, `ON DELETE SET NULL`) and `reviewed_at`. `ck_course_unit_reviewed`
 allows a reviewer only on a published unit. The author is the existing `created_by_user_id`; no `quizzes`
-table exists. The status is a label for moderators: it never hides a unit's approved questions from
-students. Downgrade drops the three columns.
+table exists. The status never hid a unit's approved questions from students, so the application no longer
+shows or changes it; the columns stay. Downgrade drops the three columns.
 
 ## Faculty catalog migration 0010
 

@@ -59,7 +59,6 @@ it("uses course-unit paths and sends unit filters and selections", async () => {
   await api.checkImport("course", "{\"a\":1}");
   await api.unitModeration("course");
   await api.unitModerationDetail("u1", { limit: 20, offset: 40 });
-  await api.setUnitStatus("u1", "PUBLISHED");
   const calls = fetchMock.mock.calls;
   expect(calls[0][0]).toMatch(/\/courses\/course\/units$/);
   expect(calls[1][0]).toContain("/courses/course/units?include_archived=true");
@@ -81,8 +80,6 @@ it("uses course-unit paths and sends unit filters and selections", async () => {
   expect(calls[13][1]).toMatchObject({ method: "POST", body: "{\"a\":1}" });
   expect(calls[14][0]).toMatch(/\/courses\/course\/units\/moderation$/);
   expect(calls[15][0]).toContain("/units/u1/moderation?limit=20&offset=40");
-  expect(calls[16][0]).toMatch(/\/units\/u1\/status$/);
-  expect(calls[16][1]).toMatchObject({ method: "POST", body: JSON.stringify({ status: "PUBLISHED" }) });
 });
 
 it("uses exam-scope paths for listing, saving, deleting and copying", async () => {

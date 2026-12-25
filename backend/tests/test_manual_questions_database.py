@@ -5,7 +5,6 @@ import pytest
 from community_helpers import provision
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
-from test_materials import clients as clients
 
 from app.database import SessionLocal
 from app.main import app

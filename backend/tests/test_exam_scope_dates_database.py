@@ -4,7 +4,6 @@ import pytest
 from alembic.config import Config
 from sqlalchemy import text
 from test_exam_scopes_database import scope, unit
-from test_materials import clients as clients
 from test_practice_database import bank as bank
 from test_practice_database import save_all, start
 

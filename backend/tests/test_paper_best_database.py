@@ -1,7 +1,6 @@
 import os
 
 import pytest
-from test_materials import clients as clients
 from test_paper_sessions_database import published, take
 from test_practice_database import bank as bank
 from test_practice_database import payload

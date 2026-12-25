@@ -6,7 +6,6 @@ import pytest
 from alembic.config import Config
 from sqlalchemy import text, update
 from test_exam_scopes_database import draft, scope, unit
-from test_materials import clients as clients
 from test_selection_mode_database import recorded
 
 from alembic import command

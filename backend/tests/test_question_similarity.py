@@ -3,7 +3,6 @@ from uuid import uuid4
 
 import pytest
 from community_helpers import review_question
-from test_materials import clients as clients
 from test_unit_moderation_database import moderator as moderator
 
 from app.services.question_similarity import jaccard, words

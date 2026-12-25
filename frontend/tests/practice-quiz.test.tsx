@@ -617,8 +617,8 @@ it("keeps submitted history available only through its secondary disclosure", as
 it("waits for eligibility, then replaces setup with an intentional empty state and existing navigation", async () => {
   let resolve!: (value: PracticeAvailability) => void;
   mock.availability.mockReturnValueOnce(new Promise<PracticeAvailability>(done => { resolve = done; }));
-  const materials = vi.fn(), questions = vi.fn();
-  render(<PracticeQuiz courseId="course" onOpenMaterials={materials} onOpenQuestions={questions} />);
+  const questions = vi.fn();
+  render(<PracticeQuiz courseId="course" onOpenQuestions={questions} />);
   const start = await screen.findByRole("button", { name: "Započni vježbu" });
   expect(start).toBeDisabled();
   expect(screen.queryByText("Ovaj kolegij još nema pitanja za vježbu.")).not.toBeInTheDocument();
@@ -626,7 +626,6 @@ it("waits for eligibility, then replaces setup with an intentional empty state a
   await act(async () => resolve(reply({}, ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "NUMERIC", "MULTIPLE_SELECT", "MATCH", "TABLE", "CIRCUIT", "WAVEFORM"], 0)));
   expect(await screen.findByText("Ovaj kolegij još nema pitanja za vježbu.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Započni vježbu" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Otvori materijale" })); expect(materials).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("button", { name: "Predloži pitanje" })); expect(questions).toHaveBeenCalledOnce();
   expect(mock.start).not.toHaveBeenCalled();
 });

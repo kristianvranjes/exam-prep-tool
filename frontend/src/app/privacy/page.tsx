@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       <ul className="list-disc space-y-2 pl-5">
         <li><strong>Račun:</strong> ime i adresu e-pošte. Uz prijavu Googleom spremamo i oznaku vašeg Google računa, a lozinku od Googlea ne dobivamo. Uz prijavu lozinkom spremamo samo njezin zaštićeni zapis iz kojeg se lozinka ne može pročitati.</li>
         <li><strong>Učenje:</strong> upisane kolegije, odgovore, rezultate, raspored ponavljanja, omiljena pitanja i plan učenja.</li>
-        <li><strong>Sadržaj koji dodate:</strong> pitanja, cjeline, materijale, prijedloge izmjena i prijave pogrešaka.</li>
+        <li><strong>Sadržaj koji dodate:</strong> pitanja, cjeline, prijedloge izmjena i prijave pogrešaka.</li>
         <li><strong>Postavke izgleda:</strong> uz račun i u pregledniku kojim se koristite.</li>
       </ul>
       <p>Koristimo jedan kolačić, koji pamti da ste prijavljeni. Nema oglasa ni alata za praćenje.</p>

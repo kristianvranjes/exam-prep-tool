@@ -9,7 +9,6 @@ from alembic.migration import MigrationContext
 from community_helpers import create_course, review_question
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
-from test_materials import clients as clients
 from test_quiz_import import document
 
 from app.database import Base, SessionLocal, engine

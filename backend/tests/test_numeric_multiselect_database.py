@@ -6,7 +6,6 @@ from alembic.migration import MigrationContext
 from community_helpers import review_question
 from migration_helpers import schema_differences
 from test_practice_database import bank as bank
-from test_practice_database import clients as clients
 
 from alembic import command
 from app.database import engine

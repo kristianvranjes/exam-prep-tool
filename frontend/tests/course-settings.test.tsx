@@ -117,7 +117,6 @@ it("requires exact case-sensitive confirmation and warns about permanent data lo
   view(archived);
   const dialog = openDelete();
   expect(dialog).toHaveTextContent(/pokušaji, rezultati i povijest učenja svih članova/);
-  expect(dialog).toHaveTextContent(/učitani materijali, uključujući izvorne PDF-ove/);
   expect(dialog).toHaveTextContent(/sva pitanja/);
   expect(dialog).toHaveTextContent("Brisanje se ne može poništiti.");
   const confirmation = within(dialog).getByLabelText("Za potvrdu upišite točan naziv kolegija");

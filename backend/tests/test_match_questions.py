@@ -10,7 +10,6 @@ import pytest
 from alembic.config import Config
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import text
-from test_materials import clients as clients
 from test_numeric_multiselect_database import approve
 from test_practice_database import bank as bank
 

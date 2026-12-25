@@ -8,7 +8,7 @@ Students ─▶ Vercel (Next.js, unchanged) ─▶ https://examprep-api.<id>.<re
                                               │  Container Apps ingress: HTTPS
                                               ▼
                                            backend replica (FastAPI, migrations at start)
-                                              │  /data: Azure Files share with the uploaded PDFs
+                                              │
                                               ▼
                                            Neon PostgreSQL (unchanged)
 ```
@@ -23,8 +23,7 @@ GitHub Container Registry (GHCR).
 - One replica runs all the time with 0.5 vCPU and 1 GiB (`standard`). After the
   monthly free grant of Container Apps this costs about **USD 10–12 a month**, so the
   USD 100 student credit lasts roughly 8–10 months; the `small` size (0.25 vCPU,
-  0.5 GiB) costs about half but leaves little memory for PDF imports. Storage for the
-  PDFs costs cents. Prices change: check the
+  0.5 GiB) costs about half. Prices change: check the
   [pricing page](https://azure.microsoft.com/pricing/details/container-apps/).
 - When the credit runs out or the student year ends, Azure disables the subscription
   (it does not charge you) and the backend stops until you renew. Check the balance
@@ -88,7 +87,7 @@ az account show --query name -o tsv
 ```
 
 ```bash
-for ns in Microsoft.App Microsoft.Storage Microsoft.ManagedIdentity; do az provider register --namespace "$ns" --wait; done
+for ns in Microsoft.App Microsoft.ManagedIdentity; do az provider register --namespace "$ns" --wait; done
 ```
 
 The first command must print *Azure for Students*.
@@ -138,7 +137,7 @@ Then print the results:
 az deployment group show --resource-group examprep --name examprep --query properties.outputs
 ```
 
-Note `url`, `storageAccount`, `azureClientId`, `azureTenantId` and
+Note `url`, `azureClientId`, `azureTenantId` and
 `azureSubscriptionId`.
 
 ## 6. Check the backend
@@ -161,20 +160,12 @@ az containerapp logs show --name examprep-api --resource-group examprep --type c
 The backend refuses to start with unsafe hosted values (no HTTPS frontend, short
 secret, missing `sslmode`), and the console log names the setting.
 
-## 7. Uploaded PDFs
+## 7. PDFs from before December 2026
 
-The PDFs live in the Azure Files share `materials` under `materials/`. If you can still
-reach the Railway service, archive its `/data/materials` there (for example with
-`railway ssh`, then `tar czf materials.tgz -C /data materials`), upload the archive to
-Cloud Shell (**Manage files** → **Upload**) and copy it into the share:
-
-```bash
-tar xzf materials.tgz && az storage file upload-batch --account-name <storageAccount> --destination materials --destination-path materials --source materials
-```
-
-If the Railway service is gone, the database still has all extracted text, sections,
-questions and practice history; only downloading an original PDF fails until it is
-uploaded again.
+The app no longer stores PDFs, and the template no longer creates the storage account. Running the
+template again does not delete an existing one: check that nothing in its `materials` share is needed,
+download what is (`az storage file download-batch --account-name <storageAccount> --source materials
+--destination backup`), then delete the storage account by hand.
 
 ## 8. Point Vercel at the new backend
 
@@ -232,10 +223,8 @@ with `read -rs VALUE` and use `"$VALUE"`.
 | Replace the package token | `az containerapp registry set -n examprep-api -g examprep --server ghcr.io --username kristianvranjes --password "$VALUE"` |
 | Roll back to an earlier commit | `az containerapp update -n examprep-api -g examprep --image ghcr.io/kristianvranjes/exam-prep-tool/backend:<sha>` |
 | Pause between semesters | `az containerapp update -n examprep-api -g examprep --min-replicas 0` (the first request after a pause waits while it starts); undo with `--min-replicas 1` |
-| Back up PDFs | `az storage file download-batch --account-name <storageAccount> --source materials --destination backup`, then **Manage files** → **Download** |
 
-Running the template again (step 5) is safe; it asks for the secrets again and keeps
-the PDFs. It resets the image to the `main` tag, which is the latest build of `main`.
+Running the template again (step 5) is safe; it asks for the secrets again. It resets the image to the `main` tag, which is the latest build of `main`.
 
 The GitHub deploy (step 9) only swaps the image. Settings changed in
 `deploy/aca/main.bicep` reach the running app only when you run the template again or
@@ -246,8 +235,7 @@ set them with `--set-env-vars` as above.
 schedule. GitHub switches scheduled workflows off after 60 days without a commit and e-mails about
 that first; **Actions → Uptime → Enable workflow** turns it back on.
 
-**Backups.** Neon keeps its own restore history (check how long on your plan); copy the
-PDFs off Azure after uploads that matter.
+**Backups.** Neon keeps its own restore history (check how long on your plan).
 
 ## Troubleshooting
 
