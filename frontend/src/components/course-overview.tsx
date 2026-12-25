@@ -13,7 +13,7 @@ import { cn } from "../lib/utils";
 
 type Availability = "loading" | "available" | "empty" | "unknown";
 type TopicFilter = "ALL" | "NEW" | "WEAK";
-const topicFilters = [{ value: "ALL", label: "Sve teme" }, { value: "NEW", label: "Nezapočete" }, { value: "WEAK", label: "Ispod 60 %" }] as const;
+const topicFilters = [{ value: "ALL", label: "Sve cjeline" }, { value: "NEW", label: "Nezapočete" }, { value: "WEAK", label: "Ispod 60 %" }] as const;
 /** A topic at or above this latest result counts as mastered, so it is not offered as a weak one. */
 const MASTERED = 80;
 
@@ -151,12 +151,12 @@ export function CourseOverview({ courseId, active, onPractice, knownAttemptId, k
       {due ? <span className="text-sm tabular-nums text-muted">{plural(due, QUESTIONS)} za ponavljanje</span> : null}
     </p>
     <h2 id={`${id}-now`} className="mt-4 text-2xl leading-tight font-extrabold break-words sm:text-[2rem]">{weakest.length ? weakest.map(unit => unit.title).join(", ") : "Preporučena vježba"}</h2>
-    <p className="mt-2 max-w-prose text-soft">{weakest.length === 2 ? "Vaše dvije najslabije teme, prvo pitanja koja treba ponoviti."
-      : weakest.length === 1 ? "Vaša najslabija tema, prvo pitanja koja treba ponoviti."
+    <p className="mt-2 max-w-prose text-soft">{weakest.length === 2 ? "Vaše dvije najslabije cjeline, prvo pitanja koja treba ponoviti."
+      : weakest.length === 1 ? "Vaša najslabija cjelina, prvo pitanja koja treba ponoviti."
       : "Prvo pitanja koja treba ponoviti, zatim nova iz kolegija."}</p>
     <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
       <Button className="h-12 px-6" aria-label="Započni preporučenu vježbu" onClick={() => onRecommendedPractice(weakest.length ? weakest.map(unit => unit.unit_id) : undefined)}>Vježbaj</Button>
-      <span className="text-sm text-muted">Teme možete promijeniti prije početka.</span>
+      <span className="text-sm text-muted">Cjeline možete promijeniti prije početka.</span>
     </div>
   </section> : null;
 
@@ -177,7 +177,7 @@ export function CourseOverview({ courseId, active, onPractice, knownAttemptId, k
       <section aria-labelledby={`${id}-ways`} className="min-w-0">
         <h2 id={`${id}-ways`} className="label-caps">Drugi načini vježbe</h2>
         <ul className="mt-3 flex flex-col gap-2.5">
-          {onPractice && <WayRow name="Vježba po mjeri" note="Teme, vrste pitanja i izvor po izboru" label="Otvori: Vježba po mjeri" onClick={onPractice} />}
+          {onPractice && <WayRow name="Vježba po mjeri" note="Cjeline, vrste pitanja i izvor po izboru" label="Otvori: Vježba po mjeri" onClick={onPractice} />}
           {onOpenReview && <WayRow name="Kartice za ponavljanje" label="Otvori: Kartice za ponavljanje"
             note={due === null ? "Pitanja kojima je došao red" : due > 0 ? `${plural(due, ["kartica čeka", "kartice čekaju", "kartica čeka"])} ponavljanje` : "Danas ništa ne čeka ponavljanje"} onClick={onOpenReview} />}
           {canStart && !noQuestions && <WayRow name="Brzi kviz" note="5 pitanja iz cijelog kolegija, provjera odmah" label="Započni brzi kviz: Cijeli kolegij"
@@ -189,12 +189,12 @@ export function CourseOverview({ courseId, active, onPractice, knownAttemptId, k
 
     {unitCards.length > 0 && <section aria-labelledby={`${id}-units`} className="min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h2 id={`${id}-units`} className="text-xl font-extrabold">Teme</h2>
-        <p className="text-sm tabular-nums text-muted">{[results && results.units_total > 0 ? `${results.units_attempted} od ${results.units_total} ${pluralForm(results.units_total, ["teme", "teme", "tema"])} vježbano` : null,
+        <h2 id={`${id}-units`} className="text-xl font-extrabold">Cjeline</h2>
+        <p className="text-sm tabular-nums text-muted">{[results && results.units_total > 0 ? `${results.units_attempted} od ${results.units_total} ${pluralForm(results.units_total, ["cjeline", "cjeline", "cjelina"])} vježbano` : null,
           results?.average_percent != null ? `prosjek ${results.average_percent} %` : null, questionTotal ? plural(questionTotal, QUESTIONS) : null].filter(Boolean).join(" · ")}</p>
       </div>
-      <SegmentedControl className="mt-3" label="Prikaz tema" size="sm" value={topicFilter} onChange={setTopicFilter} options={topicFilters} />
-      {shownUnits.length === 0 ? <p className="mt-3 border-y border-line py-4 text-sm text-muted">Nema tema za ovaj prikaz.</p> : <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <SegmentedControl className="mt-3" label="Prikaz cjelina" size="sm" value={topicFilter} onChange={setTopicFilter} options={topicFilters} />
+      {shownUnits.length === 0 ? <p className="mt-3 border-y border-line py-4 text-sm text-muted">Nema cjelina za ovaj prikaz.</p> : <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shownUnits.map(unit => {
           const tag = unit.repeat ? "Ponovi" : unit.id === nextUnit ? "Sljedeća" : null;
           const body = <>
@@ -205,7 +205,7 @@ export function CourseOverview({ courseId, active, onPractice, knownAttemptId, k
               <span className="tabular-nums text-soft">{unit.total === null ? `Odgovoreno ${unit.answered}` : `Odgovoreno ${unit.answered} / ${unit.total}`} · najbolji {unit.best === null ? "—" : `${unit.best} %`}</span></span>
           </>;
           return <li key={unit.id} className="min-w-0">
-            {onOpenTopic ? <button type="button" aria-label={`Otvori temu: ${unit.title}`} onClick={() => onOpenTopic(unit.id)}
+            {onOpenTopic ? <button type="button" aria-label={`Otvori cjelinu: ${unit.title}`} onClick={() => onOpenTopic(unit.id)}
               className="block h-full w-full border-2 border-transparent bg-surface p-5 text-left hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{body}</button>
               : canStart && !noQuestions ? <button type="button" disabled={starting !== null} aria-label={`Vježbaj: ${unit.title}`} onClick={() => void focused({ unit_ids: [unit.id] })}
               className="block h-full w-full border-2 border-transparent bg-surface p-5 text-left hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{body}</button>

@@ -14,6 +14,7 @@ from app.models.question_edit_suggestion import QuestionEditSuggestion
 from app.models.question_report import QuestionReport
 from app.models.quiz import Answer, Quiz, QuizAttempt, QuizQuestion
 from app.schemas.course_unit import CourseUnitResponse
+from app.schemas.question import QuestionStatus
 from app.schemas.unit_moderation import (
     ModerationCounts,
     QuestionTable,
@@ -208,12 +209,13 @@ def question_table(
     unit: str | None,
     show: TableFilter,
     search: str | None,
+    status: QuestionStatus | None,
     limit: int,
     offset: int,
 ) -> QuestionTable:
     """The manager's bank (23b): questions that are not archived, with their quizzes, open
     reports and students' accuracy; filtered by unit ("none" for questions without one), by
-    reports or low accuracy, and by text."""
+    reports or low accuracy, by text and by status, the only way to list archived ones."""
     access(db, user, course_id)
     graded = (
         select(
@@ -241,7 +243,7 @@ def question_table(
     answers = func.coalesce(graded.c.answers, 0)
     share = cast(graded.c.correct, Float) / func.nullif(graded.c.answers, 0)
     base = [Question.course_id == course_id, Question.status != "ARCHIVED"]
-    filters = list(base)
+    filters = [base[0], Question.status == status] if status else list(base)
     if unit == "none":
         filters.append(_without_unit())
     elif unit:

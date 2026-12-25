@@ -211,6 +211,9 @@ def test_question_table_lists_quizzes_reports_and_accuracy(clients, moderator):
     assert [row["stem"] for row in owner.get(path, params={"q": "PLAIN"}).json()["rows"]] == [
         "Plain one"
     ]
+    drafts = owner.get(path, params={"status": "DRAFT"}).json()
+    assert {row["status"] for row in drafts["rows"]} == {"DRAFT"} and drafts["total"] == 2
+    assert owner.get(path, params={"status": "ARCHIVED"}).json()["total"] == 0
     # A literal percent sign matches only itself.
     assert owner.get(path, params={"q": "%"}).json()["total"] == 0
     paged = owner.get(path, params={"limit": 1, "offset": 1}).json()

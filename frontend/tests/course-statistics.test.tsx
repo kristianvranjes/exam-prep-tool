@@ -25,7 +25,7 @@ it("shows totals, sessions per week and topics, and says why a share is missing"
   const region = await screen.findByRole("region", { name: "Statistika" });
   expect(within(region).getAllByRole("definition").map(node => node.textContent)).toEqual(["42", "12", "28", "64 %"]);
   expect(within(screen.getByRole("list", { name: "Predane vježbe po tjednima" })).getAllByRole("listitem").at(-1)).toHaveTextContent("Tjedan od 14. 12.: 7 vježbi");
-  const topics = within(screen.getByRole("region", { name: "Točnost po temama, od najslabije" })).getAllByRole("listitem");
+  const topics = within(screen.getByRole("region", { name: "Točnost po cjelinama, od najslabije" })).getAllByRole("listitem");
   expect(topics[0]).toHaveTextContent("Automati48 %1 pitanje za vježbu · 200 odgovora");
   expect(topics[1]).toHaveTextContent("premalo studenata");
   expect(topics[2]).toHaveTextContent("nema odgovora");

@@ -101,8 +101,8 @@ function topicResults(questions: ResultQuestion[]) {
 }
 
 function TopicResults({ topics }: { topics: ReturnType<typeof topicResults> }) {
-  return <section aria-label="Rezultati po temama" className="space-y-4">
-    <h3 className="label-caps">Po temama</h3>
+  return <section aria-label="Rezultati po cjelinama" className="space-y-4">
+    <h3 className="label-caps">Po cjelinama</h3>
     <ul className="space-y-4">{topics.map(topic => {
       const share = topic.correct / topic.graded;
       return <li key={topic.title} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_3.5rem]">
@@ -234,15 +234,15 @@ export function QuizResults({ attempt, busy = false, onUpdate, onPracticeAgain, 
       const units = [...dashboard.units].sort((a, b) => a.position - b.position);
       const fresh = units.find(unit => !unit.attempts && !practised.has(unit.unit_id));
       const weakest = weakestUnits(units).find(unit => !practised.has(unit.unit_id));
-      setSuggestion(fresh ? { unitId: fresh.unit_id, title: fresh.title, note: `Tema „${fresh.title}“ još nije započeta.` }
-        : weakest ? { unitId: weakest.unit_id, title: weakest.title, note: `Zadnji rezultat u toj temi je ${weakest.last_percent} %.` } : null);
+      setSuggestion(fresh ? { unitId: fresh.unit_id, title: fresh.title, note: `Cjelina „${fresh.title}“ još nije započeta.` }
+        : weakest ? { unitId: weakest.unit_id, title: weakest.title, note: `Zadnji rezultat u toj cjelini je ${weakest.last_percent} %.` } : null);
     }).catch(() => undefined);
     return () => { current = false; };
   }, [wantsTopic, attempt.course_id, attempt.questions]);
   const mostWrong = topics.find(topic => topic.correct < topic.graded)?.title;
   const nextStep = weak && onPracticeMistakes ? {
     title: "Ponovite pogreške dok su svježe",
-    text: `${counts.INCORRECT} od ${graded} ocijenjenih pitanja je netočno${mostWrong ? `, najviše u temi „${mostWrong}“` : ""}. Kratko ponavljanje sada pomaže više od nove teme.`,
+    text: `${counts.INCORRECT} od ${graded} ocijenjenih pitanja je netočno${mostWrong ? `, najviše u cjelini „${mostWrong}“` : ""}. Kratko ponavljanje sada pomaže više od nove cjeline.`,
     cta: "Vježbaj pogreške", action: onPracticeMistakes,
   } : wantsTopic && suggestion && onPracticeTopic ? {
     title: `Sljedeće: ${suggestion.title}`, text: suggestion.note, cta: `Vježbaj: ${suggestion.title}`, action: () => onPracticeTopic(suggestion.unitId),

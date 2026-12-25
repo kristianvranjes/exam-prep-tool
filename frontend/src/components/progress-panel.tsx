@@ -80,7 +80,7 @@ function ProgressOverview({ summary, units, series, history, onOpenResults }: {
         </div>}
       </section>
       {topics.length > 0 && <section aria-labelledby={`${id}-topics`} className="min-w-0 bg-surface p-6">
-        <h3 id={`${id}-topics`} className="label-caps">Točnost po temama</h3>
+        <h3 id={`${id}-topics`} className="label-caps">Točnost po cjelinama</h3>
         <ul className="mt-3">{topics.map(unit => {
           const percent = unit.resolved_review_count > 0 ? Math.round(unit.correct_review_count / unit.resolved_review_count * 100) : null;
           const state = unitState({ attempts: unit.resolved_review_count, percent });
@@ -232,7 +232,7 @@ function CourseProgressPanel({ courseId, active = true, onOpenAdaptiveReview, on
         <div className="max-w-4xl space-y-8">
         <Surface className="min-w-0">
           <section aria-label="Što treba pažnju" className="space-y-4">
-            <h3 className="text-lg font-semibold">Što treba pažnju</h3>
+            <h3 className="text-lg font-extrabold">Što treba pažnju</h3>
             {!hasHistory ? <p className="max-w-prose">Napredak će se pojaviti kad završite vježbu s automatski ocijenjenim pitanjima.</p>
               : <>
                 <p className="text-2xl font-semibold leading-snug">{summary.due_now > 0
@@ -255,7 +255,7 @@ function CourseProgressPanel({ courseId, active = true, onOpenAdaptiveReview, on
         {hasHistory && <MistakesList courseId={courseId} version={listVersion} onPractice={onPracticeMistakes} />}
         <FavoritesList courseId={courseId} version={listVersion} onPractice={onPracticeFavorites} />
         {hasHistory && <section aria-label="Vaše vježbanje" className="space-y-4">
-          <h3 className="text-lg font-semibold">Vaše vježbanje</h3>
+          <h3 className="text-lg font-extrabold">Vaše vježbanje</h3>
           <p className="max-w-prose text-sm text-muted">Povijest vježbi uključuje prije ponavljana pitanja, i kad više nisu dostupna.</p>
           <dl className="grid gap-6 sm:grid-cols-3">
             <div className="min-w-0"><dt className="text-sm text-muted">Ponovljena pitanja</dt><dd className="mt-2 text-2xl font-semibold">{summary.reviewed_questions}</dd></div>
@@ -266,7 +266,7 @@ function CourseProgressPanel({ courseId, active = true, onOpenAdaptiveReview, on
         </section>}
         <ProgressHeatmap courseId={courseId} series={series} />
         {hasHistory && units.length > 0 && <section aria-labelledby="unit-progress-heading" className="space-y-4">
-          <h3 id="unit-progress-heading" className="text-lg font-semibold">Po cjelinama</h3>
+          <h3 id="unit-progress-heading" className="text-lg font-extrabold">Po cjelinama</h3>
           <p className="max-w-prose text-sm text-muted">Pitanje povezano s više cjelina broji se u svakoj od njih, pa zbroj po cjelinama može biti veći od ukupnog za kolegij. Točnost pokazuje koliko su često vaši automatski ocijenjeni odgovori bili točni; nije mjera znanja.</p>
           <ul className="divide-y divide-line border-y border-line">{units.map(unit => <li key={unit.unit_id} className="min-w-0 py-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -283,9 +283,9 @@ function CourseProgressPanel({ courseId, active = true, onOpenAdaptiveReview, on
           <div className="mt-4 space-y-6">
             <p className="text-sm text-muted">Stanje dospijeća na dan <time dateTime={summary.as_of}>{dateTime(summary.as_of)}</time>. Za ponavljanje se raspoređuju samo pitanja koja su trenutno dostupna za vježbu.</p>
             <p className="text-sm">Ocijenjeni odgovori {summary.resolved_review_count} · Točno {summary.correct_review_count} · Netočno {summary.incorrect_review_count}</p>
-            <div><h3 className="font-semibold">Faze rasporeda ponavljanja</h3><p className="mt-2 max-w-prose text-sm text-muted">Faze određuju kad se pitanje ponovno zakazuje; nisu mjera znanja. Brojevi po fazama uključuju sačuvanu povijest.</p><ul className="mt-3 flex flex-wrap gap-2">{summary.stage_counts.map(stage => <li key={stage.review_stage}><Badge>Faza {stage.review_stage}: {stage.question_count}</Badge></li>)}</ul></div>
+            <div><h3 className="font-extrabold">Faze rasporeda ponavljanja</h3><p className="mt-2 max-w-prose text-sm text-muted">Faze određuju kad se pitanje ponovno zakazuje; nisu mjera znanja. Brojevi po fazama uključuju sačuvanu povijest.</p><ul className="mt-3 flex flex-wrap gap-2">{summary.stage_counts.map(stage => <li key={stage.review_stage}><Badge>Faza {stage.review_stage}: {stage.question_count}</Badge></li>)}</ul></div>
             <section className="min-w-0 space-y-3" aria-label="Raspored ponavljanja pitanja">
-              <div><h3 className="font-semibold">Raspored i povijest pitanja</h3><p className="text-sm text-muted">Stranica {dashboard.offset / 20 + 1}</p></div>
+              <div><h3 className="font-extrabold">Raspored i povijest pitanja</h3><p className="text-sm text-muted">Stranica {dashboard.offset / 20 + 1}</p></div>
               {dashboard.rows.length === 0 && <EmptyState title="Na ovoj stranici nema pitanja">Sažetak vježbanja i dalje uključuje sačuvanu povijest. {dashboard.offset > 0 ? "Odaberite Prethodno za raniju stranicu ili osvježite napredak." : "Osvježite napredak da provjerite ima li novih podataka."}</EmptyState>}
               {dashboard.rows.length > 0 && <ul className="divide-y divide-line">{dashboard.rows.map((row, index) => <li key={row.question_id} className="min-w-0 space-y-2 py-5">
                 <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-medium">Ponovljeno pitanje {dashboard.offset + index + 1}</h4><Badge>{row.is_actionable ? (new Date(row.due_at).getTime() <= new Date(summary.as_of).getTime() ? "Dospjelo" : "Uskoro") : "Samo povijest"}</Badge></div>
@@ -295,7 +295,7 @@ function CourseProgressPanel({ courseId, active = true, onOpenAdaptiveReview, on
                 {row.is_actionable
                   ? <p className="text-sm">Sljedeće ponavljanje: <time dateTime={row.due_at}>{dateTime(row.due_at)}</time></p>
                   : <p className="text-sm text-muted">Ovo pitanje više nije dostupno za vježbu.</p>}
-                <details className="border border-line p-3">
+                <details className="border-2 border-line p-3">
                   <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">Tehnički detalji</summary>
                   <p className="mt-2 break-words text-sm [overflow-wrap:anywhere]">ID pitanja: {row.question_id}</p>
                   <Badge>Faza {row.review_stage}</Badge>

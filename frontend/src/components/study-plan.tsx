@@ -14,7 +14,7 @@ const DAYS = ["dan", "dana", "dana"] as const;
 const cycleRow = "relative flex! w-full items-center gap-3 border-2 border-line px-4 py-3 hover:border-muted has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent";
 
 /** A topic's work in a week, in words (docs/STUDY_PLAN.md). */
-export const WORK: Record<PlanWork, string> = { NEW: "Nova tema", REVIEW: "Ponavljanje", PRACTICE: "Vježba", MAINTAIN: "Održavanje" };
+export const WORK: Record<PlanWork, string> = { NEW: "Nova cjelina", REVIEW: "Ponavljanje", PRACTICE: "Vježba", MAINTAIN: "Održavanje" };
 const WORK_TONE: Record<PlanWork, string> = {
   NEW: "bg-foreground text-background", REVIEW: "bg-accent text-accent-foreground", PRACTICE: "bg-quiet text-foreground", MAINTAIN: "bg-track text-muted",
 };
@@ -38,7 +38,7 @@ const topicNames = (topics: PlanTopic[]) => topics.map(topic => topic.title).joi
 
 /**
  * 21a with the plan on: "Današnja sesija · po planu" in place of "Vježbaj sada", this week's topics and the day's
- * questions; the topic picker opens with them ("Teme možete promijeniti prije početka").
+ * questions; the topic picker opens with them ("Cjeline možete promijeniti prije početka").
  */
 export function PlanTodayHero({ plan, onStart }: { plan: StudyPlan; onStart: (unitIds: string[]) => void }) {
   const id = useId();
@@ -61,7 +61,7 @@ export function PlanTodayHero({ plan, onStart }: { plan: StudyPlan; onStart: (un
     ].filter(Boolean).join(" ")}</p>
     <div className="mt-6 flex flex-wrap items-center gap-4">
       <Button className="h-12 px-6" disabled={!shown.length} onClick={() => onStart(shown.map(topic => topic.unit_id))}>Započni sesiju</Button>
-      <span className="text-sm text-muted">Teme možete promijeniti prije početka.</span>
+      <span className="text-sm text-muted">Cjeline možete promijeniti prije početka.</span>
     </div>
   </section>;
 }
@@ -114,7 +114,7 @@ export function StudyPlanCard({ courseId, active, plan, onSaved }: {
       <p className="mt-1 max-w-prose text-sm text-soft">{settings.plan_enabled && plan.exam
         ? [`${plan.exam.name} za ${plan.exam.days} ${pluralForm(plan.exam.days, DAYS)}`, `${settings.daily_minutes} min dnevno`,
           settings.target_points != null ? `cilj ${formatPoints(settings.target_points)}${plan.exam.max_points ? ` od ${formatPoints(plan.exam.max_points)}` : ""} bodova` : null,
-          plan.covered_by ? `sve teme prijeđene do ${shortDate(plan.covered_by)}` : null].filter(Boolean).join(" · ")
+          plan.covered_by ? `sve cjeline prijeđene do ${shortDate(plan.covered_by)}` : null].filter(Boolean).join(" · ")
         : settings.plan_enabled ? "Plan je uključen, ali kolegij još nema ispitni rok s datumom."
         : "Dnevne sesije raspoređene do ispita. Bez plana vježbate kad želite."}</p>
     </div>
@@ -157,7 +157,7 @@ export function StudyPlanCard({ courseId, active, plan, onSaved }: {
       </div>
       <div className="min-w-0 space-y-4 border-t-2 border-line pt-5 lg:border-t-0 lg:border-l-2 lg:pt-0 lg:pl-8">
         <p className="label-caps">Vaš plan</p>
-        <p className="text-sm text-soft">{draft.enabled ? "Raspored se računa iz datuma ispita, bodova tema na starim rokovima i vaše točnosti, i prilagođava se kako vježbate." : "Bez plana Učenje nudi vaše najslabije teme."}</p>
+        <p className="text-sm text-soft">{draft.enabled ? "Raspored se računa iz datuma ispita, bodova cjelina na starim rokovima i vaše točnosti, i prilagođava se kako vježbate." : "Bez plana Učenje nudi vaše najslabije cjeline."}</p>
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => void save()}>{busy ? "Spremam…" : "Spremi"}</Button>
@@ -181,12 +181,12 @@ export function StudyPlanGrid({ plan, onEdit }: { plan: StudyPlan; onEdit: () =>
       <h2 id={`${id}-plan`} className="text-xl font-extrabold">Plan do ispita</h2>
       <Button variant="ghost" onClick={onEdit}>{plan.settings.daily_minutes} min dnevno · Uredi ili isključi</Button>
     </div>
-    <p className="mt-1 text-sm text-muted">{plan.exam.name} · {shortDate(plan.exam.starts_on)}{plan.covered_by ? ` · sve teme prijeđene do ${shortDate(plan.covered_by)}` : ""}{plan.weeks.some(week => week.exam_week) ? "" : ` · prikazano je prvih ${plan.weeks.length} tjedana`}</p>
+    <p className="mt-1 text-sm text-muted">{plan.exam.name} · {shortDate(plan.exam.starts_on)}{plan.covered_by ? ` · sve cjeline prijeđene do ${shortDate(plan.covered_by)}` : ""}{plan.weeks.some(week => week.exam_week) ? "" : ` · prikazano je prvih ${plan.weeks.length} tjedana`}</p>
     <div className="mt-4 overflow-x-auto">
       <table className="w-full min-w-[40rem] border-collapse text-left text-xs">
         <caption className="sr-only">Plan do ispita po tjednima</caption>
         <thead><tr className="border-b-2 border-line">
-          <th scope="col" className="w-44 py-2 pr-2 text-sm font-semibold">Tema</th>
+          <th scope="col" className="w-44 py-2 pr-2 text-sm font-semibold">Cjelina</th>
           {plan.weeks.map(week => <th key={week.index} scope="col" className={cn("px-0.5 py-2 text-center font-semibold", week.index === 0 ? "text-accent" : "text-muted")}>
             {label(week.index)}<span className="sr-only">, od {shortDate(week.starts_on)}{week.exam_week ? ", tjedan ispita" : ""}</span>
           </th>)}
@@ -209,6 +209,6 @@ export function StudyPlanGrid({ plan, onEdit }: { plan: StudyPlan; onEdit: () =>
         </tbody>
       </table>
     </div>
-    {plan.after_plan.length > 0 && <p className="mt-2 text-sm text-muted">Ne stane prije ispita: {plan.after_plan.length} {pluralForm(plan.after_plan.length, ["tema", "teme", "tema"])}. Dodajte vrijeme dnevno ili prvo vježbajte najslabije teme.</p>}
+    {plan.after_plan.length > 0 && <p className="mt-2 text-sm text-muted">Ne stane prije ispita: {plan.after_plan.length} {pluralForm(plan.after_plan.length, ["cjelina", "cjeline", "cjelina"])}. Dodajte vrijeme dnevno ili prvo vježbajte najslabije cjeline.</p>}
   </section>;
 }

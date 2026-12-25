@@ -39,11 +39,11 @@ it("suggests the two weakest topics and the mistakes, and starts a guided sessio
   mock.topicPractice.mockResolvedValue({ id: "attempt" });
   render(<TopicPicker {...p} />);
   expect(await screen.findByRole("heading", { name: "Što vježbate?" })).toBeVisible();
-  expect(screen.getByText("Predložene su vaše najslabije teme. Promijenite odabir ako želite.")).toBeVisible();
+  expect(screen.getByText("Predložene su vaše najslabije cjeline. Promijenite odabir ako želite.")).toBeVisible();
   const mistakes = screen.getByRole("checkbox", { name: /Pitanja koja ste pogriješili/ });
   expect(mistakes).toBeChecked();
-  expect(mistakes).toHaveAccessibleDescription("6 pitanja iz prijašnjih vježbi, iz svih tema · dolaze prva");
-  const topics = within(screen.getByRole("group", { name: "Teme" }));
+  expect(mistakes).toHaveAccessibleDescription("6 pitanja iz prijašnjih vježbi, iz svih cjelina · dolaze prva");
+  const topics = within(screen.getByRole("group", { name: "Cjeline" }));
   expect(topics.getByRole("checkbox", { name: "Minimizacija" })).toBeChecked();
   expect(topics.getByRole("checkbox", { name: "Minimizacija" })).toHaveAccessibleDescription("Najslabija · 48 %");
   expect(topics.getByRole("checkbox", { name: "Sklopovi" })).toHaveAccessibleDescription("Druga najslabija · 62 %");
@@ -52,7 +52,7 @@ it("suggests the two weakest topics and the mistakes, and starts a guided sessio
   // 20 minutes: 14 questions, six mistakes first, then eight from the two topics.
   expect(screen.getByRole("radio", { name: "20 min" })).toBeChecked();
   const start = await screen.findByRole("button", { name: "Započni · 14 pitanja" });
-  expect(screen.getByText("6 pogriješenih · 8 iz 2 teme")).toBeVisible();
+  expect(screen.getByText("6 pogriješenih · 8 iz 2 cjeline")).toBeVisible();
   fireEvent.click(start);
   await waitFor(() => expect(p.onStarted).toHaveBeenCalledWith({ id: "attempt" }));
   expect(mock.topicPractice).toHaveBeenCalledExactlyOnceWith("course", 14, ["u2", "u3"], true);
@@ -61,14 +61,14 @@ it("suggests the two weakest topics and the mistakes, and starts a guided sessio
 it("changes topics, length and the mistakes choice before starting", async () => {
   const p = props();
   render(<TopicPicker {...p} initialUnitIds={["u4"]} />);
-  const topics = within(await screen.findByRole("group", { name: "Teme" }));
+  const topics = within(await screen.findByRole("group", { name: "Cjeline" }));
   // Topics chosen on the way in win over the suggestion.
   expect(topics.getByRole("checkbox", { name: "Bistabili" })).toBeChecked();
   expect(topics.getByRole("checkbox", { name: "Minimizacija" })).not.toBeChecked();
   fireEvent.click(screen.getByRole("checkbox", { name: /Pitanja koja ste pogriješili/ }));
   fireEvent.click(screen.getByRole("radio", { name: "10 min" }));
   expect(await screen.findByRole("button", { name: "Započni · 7 pitanja" })).toBeEnabled();
-  expect(screen.getByText("7 iz 1 teme")).toBeVisible();
+  expect(screen.getByText("7 iz 1 cjeline")).toBeVisible();
   fireEvent.click(topics.getByRole("checkbox", { name: "Booleova algebra" }));
   fireEvent.click(screen.getByRole("radio", { name: "30 min" }));
   fireEvent.click(await screen.findByRole("button", { name: "Započni · 20 pitanja" }));
@@ -77,7 +77,7 @@ it("changes topics, length and the mistakes choice before starting", async () =>
 
 it("starts from the mistakes alone, and says so when the choice holds fewer questions than the length", async () => {
   render(<TopicPicker {...props()} />);
-  const topics = within(await screen.findByRole("group", { name: "Teme" }));
+  const topics = within(await screen.findByRole("group", { name: "Cjeline" }));
   fireEvent.click(topics.getByRole("checkbox", { name: "Minimizacija" }));
   fireEvent.click(topics.getByRole("checkbox", { name: "Sklopovi" }));
   expect(await screen.findByRole("button", { name: "Započni · 6 pitanja" })).toBeEnabled();
@@ -85,16 +85,16 @@ it("starts from the mistakes alone, and says so when the choice holds fewer ques
   expect(screen.getByText("6 pogriješenih")).toBeVisible();
   // Nothing chosen at all.
   fireEvent.click(screen.getByRole("checkbox", { name: /Pitanja koja ste pogriješili/ }));
-  expect(screen.getByRole("button", { name: "Odaberite temu" })).toBeDisabled();
-  expect(screen.getByText("Odaberite barem jednu temu.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Odaberite cjelinu" })).toBeDisabled();
+  expect(screen.getByText("Odaberite barem jednu cjelinu.")).toBeVisible();
 });
 
 it("suggests the first topic not started before any result, without a mistakes row", async () => {
   serve({ courseMistakes: 0 });
   mock.courseDashboard.mockResolvedValue({ as_of: "2026-11-18", units_total: 4, units_attempted: 0, average_percent: null, units: [] });
   render(<TopicPicker {...props()} />);
-  const topics = within(await screen.findByRole("group", { name: "Teme" }));
-  expect(screen.getByText("Odaberite teme koje želite vježbati.")).toBeVisible();
+  const topics = within(await screen.findByRole("group", { name: "Cjeline" }));
+  expect(screen.getByText("Odaberite cjeline koje želite vježbati.")).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: /Pitanja koja ste pogriješili/ })).not.toBeInTheDocument();
   expect(topics.getByRole("checkbox", { name: "Booleova algebra" })).toBeChecked();
   expect(await screen.findByRole("button", { name: "Započni · 10 pitanja" })).toBeEnabled();

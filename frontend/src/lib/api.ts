@@ -68,6 +68,7 @@ const BACKEND_MESSAGES: Readonly<Record<string, string>> = {
   "Invalid email or password": "Neispravna e-pošta ili lozinka",
   "Google sign-in failed": "Prijava Googleom nije uspjela. Pokušajte ponovno.",
   "Google is not reachable; try again": "Google trenutno nije dostupan. Pokušajte ponovno.",
+  "Creators cannot review their own question": "Vlastito pitanje mora pregledati drugi moderator fakulteta.",
   "This e-mail is linked to another Google account": "Ova adresa e-pošte već je povezana s drugim Google računom.",
   "Password sign-in is turned off; use Google": "Prijava lozinkom je isključena. Prijavite se Googleom.",
   "This account is disabled": "Ovaj račun je onemogućen.",
@@ -171,10 +172,11 @@ export const api = {
   bulkTransitionQuestions: (courseId: string, body: { question_ids: string[]; action: QuestionAction; reason?: string }) => request<{ changed: number }>(`/courses/${courseId}/questions/transition`, { method: "POST", body: JSON.stringify(body) }),
   bulkQuestionUnits: (courseId: string, body: { question_ids: string[]; unit_id: string; action: "ADD" | "REMOVE" }) => request<{ changed: number; unchanged: number }>(`/courses/${courseId}/questions/units`, { method: "POST", body: JSON.stringify(body) }),
   /** The manager's bank table (23b): `unit` is a unit ID, "none" or left out for all; `show` filters to reported or low-accuracy questions. */
-  questionTable: (courseId: string, params: { unit?: string; show?: TableFilter; q?: string; offset?: number; limit?: number } = {}) => {
+  questionTable: (courseId: string, params: { unit?: string; show?: TableFilter; status?: QuestionStatus; q?: string; offset?: number; limit?: number } = {}) => {
     const query = new URLSearchParams();
     if (params.unit) query.set("unit", params.unit);
     if (params.show && params.show !== "ALL") query.set("show", params.show);
+    if (params.status) query.set("status", params.status);
     if (params.q?.trim()) query.set("q", params.q.trim());
     query.set("limit", String(params.limit ?? 50)); query.set("offset", String(params.offset ?? 0));
     return request<QuestionTable>(`/courses/${courseId}/question-table?${query}`);

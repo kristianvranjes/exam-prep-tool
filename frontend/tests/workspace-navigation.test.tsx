@@ -359,7 +359,7 @@ it("opens a topic's page from Učenje and from its address, under the Učenje ta
   const topic = { id: "u1", course_id: "course", position: 0, title: "Booleova algebra", description: null, is_archived: false, approved_question_count: 4, created_at: "2026-10-01", updated_at: "2026-10-01" };
   mock.units.mockResolvedValue([topic]);
   render(<AppShell />); await enterCourse();
-  fireEvent.click(await screen.findByRole("button", { name: "Otvori temu: Booleova algebra" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Otvori cjelinu: Booleova algebra" }));
   expect(await screen.findByRole("heading", { name: "Booleova algebra", level: 2 })).toBeVisible();
   expect(window.location.pathname).toBe("/courses/course/topics/u1");
   const tabs = screen.getByRole("navigation", { name: "Navigacija kolegija" });

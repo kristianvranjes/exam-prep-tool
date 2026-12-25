@@ -42,9 +42,9 @@ export function FacultyWorkspace({ faculties, currentUserId, busy, createCourse,
 
   return <>
     <PageHeader title="Alati fakulteta" headingId="management-heading" kicker="Moderator" back={{ label: "Natrag na početnu", onClick: goHome }} />
-    <Surface className="mb-10">
+    <Surface className="mt-6 mb-10">
       <DraftForm onSubmit={createCourse} className="space-y-4" aria-label="Izradi kolegij">
-        <div><h2 className="text-lg font-semibold">Izradi kolegij</h2><p className="mt-1 text-sm text-muted">Zatim u kolegiju pod Upravljanje dodajte cjeline i uvezite pitanja.</p></div>
+        <div><h2 className="text-lg font-extrabold">Izradi kolegij</h2><p className="mt-1 text-sm text-muted">Zatim u kolegiju pod Upravljanje dodajte cjeline i uvezite pitanja.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium">Fakultet<Select key={faculties.length} name="faculty_id" required defaultValue={faculties.length === 1 ? faculties[0].id : ""} className="mt-2"><option value="" disabled>Odaberite fakultet</option>{faculties.map(faculty => <option key={faculty.id} value={faculty.id}>{faculty.name}</option>)}</Select></label>
           <label className="block text-sm font-medium">Naziv kolegija<Input name="name" required maxLength={150} placeholder="npr. Prevođenje programskih jezika" className="mt-2" /></label>
@@ -58,7 +58,7 @@ export function FacultyWorkspace({ faculties, currentUserId, busy, createCourse,
     <FacultyModeration currentUserId={currentUserId} moderatedFaculties={faculties} />
     <Surface className="mt-10">
       <DraftForm onSubmit={addFaculty} className="space-y-4" aria-label="Dodaj fakultet">
-        <div><h2 className="text-lg font-semibold">Dodaj fakultet</h2><p className="mt-1 text-sm text-muted">Moderatori fakulteta mogu dodati fakultet koji još nije na popisu. Vi postajete njegov prvi moderator; to ne mijenja tko moderira druge fakultete.</p></div>
+        <div><h2 className="text-lg font-extrabold">Dodaj fakultet</h2><p className="mt-1 text-sm text-muted">Moderatori fakulteta mogu dodati fakultet koji još nije na popisu. Vi postajete njegov prvi moderator; to ne mijenja tko moderira druge fakultete.</p></div>
         <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium">Naziv fakulteta<Input name="name" required maxLength={150} placeholder="npr. Fakultet elektrotehnike i računarstva" className="mt-2" /></label><label className="block text-sm font-medium">Sveučilište (neobavezno)<Input name="university_name" maxLength={200} placeholder="npr. Sveučilište u Zagrebu" className="mt-2" /></label></div>
         {addError && <Alert>{addError}</Alert>}
         <Button type="submit" disabled={adding}>{adding ? "Dodavanje…" : "Dodaj fakultet"}</Button>

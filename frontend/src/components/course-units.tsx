@@ -16,7 +16,7 @@ const UNITS = ["cjelina", "cjeline", "cjelina"] as const;
 export function unitTitles(text: string) {
   return text.split("\n").map((line) => line.replace(/^\s*(?:\d{1,2}[.)]|[-•*])\s+/, "").trim()).filter(Boolean);
 }
-const textareaClass = "mt-1 min-h-20 w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-foreground";
+const textareaClass = "mt-1 min-h-20 w-full border-2 border-line-strong bg-surface px-3 py-2 text-foreground";
 
 export function CourseUnits({ courseId, isOwner, canManageScopes = isOwner }: {
   courseId: string; isOwner: boolean;
@@ -86,7 +86,7 @@ export function CourseUnits({ courseId, isOwner, canManageScopes = isOwner }: {
     void run(async () => setUnits(await api.reorderUnits(courseId, ids)), `Cjelina ${activeUnits[index].title} pomaknuta ${offset < 0 ? "gore" : "dolje"}.`);
   }
 
-  return <section aria-labelledby="course-units-heading" className="mt-8 min-w-0 space-y-5 border-t border-line pt-6">
+  return <section aria-labelledby="course-units-heading" className="mt-8 min-w-0 space-y-5 border-t-2 border-line pt-6">
     <div className="max-w-prose">
       <h3 id="course-units-heading" className="text-2xl font-extrabold tracking-tight">Cjeline kolegija</h3>
       <p className="mt-2 text-sm text-muted">{isOwner
@@ -134,7 +134,7 @@ export function CourseUnits({ courseId, isOwner, canManageScopes = isOwner }: {
 
     {isOwner && !loading && !loadError && <Surface className="min-w-0">
       <DraftForm aria-label="Dodavanje cjeline kolegija" onSubmit={(event) => void create(event)} className="space-y-4">
-        <div><h4 className="text-lg font-semibold">Dodavanje cjelina</h4><p id="new-units-help" className="mt-1 text-sm text-muted">Zalijepite cijeli popis, npr. iz plana kolegija: svaki redak postaje jedna cjelina, istim redom. Redni brojevi i crtice na početku retka se izostavljaju. Opis možete dodati poslije, pod Uredi.</p></div>
+        <div><h4 className="text-lg font-extrabold">Dodavanje cjelina</h4><p id="new-units-help" className="mt-1 text-sm text-muted">Zalijepite cijeli popis, npr. iz plana kolegija: svaki redak postaje jedna cjelina, istim redom. Redni brojevi i crtice na početku retka se izostavljaju. Opis možete dodati poslije, pod Uredi.</p></div>
         <fieldset disabled={busy || units.length >= MAX_UNITS} className="space-y-4">
           <label className="block text-sm font-medium">Nazivi cjelina, jedan u svakom retku<textarea className={textareaClass} name="titles" required rows={4} aria-describedby="new-units-help" value={newTitles} onChange={(event) => setNewTitles(event.target.value)} /></label>
           <Button type="submit">{busy ? "Spremanje…" : unitTitles(newTitles).length > 1 ? `Dodaj ${plural(unitTitles(newTitles).length, ["cjelinu", "cjeline", "cjelina"])}` : "Dodaj cjelinu"}</Button>
@@ -143,10 +143,10 @@ export function CourseUnits({ courseId, isOwner, canManageScopes = isOwner }: {
       </DraftForm>
     </Surface>}
 
-    {isOwner && archivedUnits.length > 0 && <details className="rounded-control border border-line p-3">
+    {isOwner && archivedUnits.length > 0 && <details className="border-2 border-line p-3">
       <summary className="text-sm font-medium">Arhivirane cjeline ({archivedUnits.length})</summary>
       <ul aria-label="Popis arhiviranih cjelina" className="mt-3 space-y-2">
-        {archivedUnits.map((unit) => <li key={unit.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-control border border-line bg-subtle p-3">
+        {archivedUnits.map((unit) => <li key={unit.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-2 border-line bg-subtle p-3">
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">{unit.title} <span className="text-sm text-muted">· {questionCount(unit.approved_question_count)}</span></span>
           <Button variant="secondary" aria-label={`Vrati: ${unit.title}`} disabled={busy} onClick={() => void run(async () => replace(await api.restoreUnit(unit.id)), `Vraćena cjelina ${unit.title}.`)}>Vrati</Button>
         </li>)}

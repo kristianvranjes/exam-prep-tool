@@ -36,7 +36,7 @@ it("states the mock exam's length, rules, spread and last result, and starts it 
   // Only lengths the cycle can fill: 60 is more than its 45 questions.
   expect(screen.getByRole("radio", { name: "40 pitanja · 90 min" })).toBeChecked();
   expect(screen.queryByRole("radio", { name: /60 pitanja/ })).not.toBeInTheDocument();
-  const spread = within(screen.getByRole("list", { name: "Pitanja po temama" })).getAllByRole("listitem");
+  const spread = within(screen.getByRole("list", { name: "Pitanja po cjelinama" })).getAllByRole("listitem");
   expect(spread.map(item => item.textContent)).toEqual(["1Booleova algebra18 pit.", "2Minimizacija17 pit.", "3Bistabili5 pit."]);
   expect(screen.getByText("Zadnji: 26 / 40")).toBeVisible();
   const start = screen.getByRole("button", { name: "Započni · 90 min" });

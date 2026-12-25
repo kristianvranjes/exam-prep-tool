@@ -22,12 +22,12 @@ it("lists the weakest topics by their latest result and practises one", async ()
   mock.focusedPractice.mockResolvedValue({ id: "attempt", course_id: "c1" });
   const onStart = vi.fn();
   render(<ProgressHome courses={[course]} loading={false} onOpen={vi.fn()} onEnrol={vi.fn()} onStartAttempt={onStart} />);
-  const panel = await screen.findByRole("region", { name: "Ponovi ove teme: Digitalna logika" });
+  const panel = await screen.findByRole("region", { name: "Ponovi ove cjeline: Digitalna logika" });
   const items = within(panel).getAllByRole("listitem");
   expect(items).toHaveLength(2);
   expect(items[0]).toHaveTextContent("Minimizacija48 %");
   expect(items[1]).toHaveTextContent("Sklopovi55 %");
-  fireEvent.click(within(panel).getByRole("button", { name: "Vježbaj temu: Minimizacija" }));
+  fireEvent.click(within(panel).getByRole("button", { name: "Vježbaj cjelinu: Minimizacija" }));
   await waitFor(() => expect(onStart).toHaveBeenCalledWith({ id: "attempt", course_id: "c1" }));
   expect(mock.focusedPractice).toHaveBeenCalledWith("c1", { unit_ids: ["b"] });
 });
@@ -37,7 +37,7 @@ it("leaves the panel out when nothing is weak, and still opens the course progre
   const onOpen = vi.fn();
   render(<ProgressHome courses={[course]} loading={false} onOpen={onOpen} onEnrol={vi.fn()} />);
   await waitFor(() => expect(mock.courseDashboard).toHaveBeenCalled());
-  expect(screen.queryByRole("region", { name: /Ponovi ove teme/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: /Ponovi ove cjeline/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Otvori napredak: Digitalna logika" }));
   expect(onOpen).toHaveBeenCalledWith(course);
 });

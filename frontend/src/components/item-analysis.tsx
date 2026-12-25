@@ -62,9 +62,9 @@ export function ItemAnalysisView({ courseId, onOpenQuestion }: { courseId: strin
   function page(next: number) { setLoading(true); setOffset(next); }
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE)) : 1;
 
-  return <section className="mt-8 min-w-0 border-t border-line pt-6" aria-labelledby="item-analysis-heading">
+  return <section className="mt-8 min-w-0 border-t-2 border-line pt-6" aria-labelledby="item-analysis-heading">
     <div className="max-w-prose">
-      <h3 id="item-analysis-heading" className="text-xl font-semibold">Analiza pitanja</h3>
+      <h3 id="item-analysis-heading" className="text-xl font-extrabold">Analiza pitanja</h3>
       <p className="mt-2 text-sm text-muted">Kako studenti odgovaraju na pojedino odobreno pitanje, kako biste pronašli pogrešan ključ ili opciju u koju nitko ne vjeruje. Računa se prvi ocijenjeni odgovor svakog studenta na trenutnu verziju, a prikazuju se samo zbrojevi, nikada pojedini student. Ključevi odgovora ovdje su vidljivi.</p>
     </div>
     {loading && <LoadingState>Učitavanje analize pitanja…</LoadingState>}

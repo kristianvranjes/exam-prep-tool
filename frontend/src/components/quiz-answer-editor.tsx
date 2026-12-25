@@ -89,7 +89,7 @@ export function QuizAnswerEditor({ question, answer, change, disabled, feedback,
         <label className="block">Vaš odgovor
           <span className="mt-2 flex items-center gap-2">
             <input name="numeric-answer" inputMode="decimal" autoComplete="off" spellCheck={false} maxLength={40} aria-invalid={problem ? true : undefined} aria-describedby={`${question.id}-numeric-help`}
-              className="w-full max-w-60 rounded-control border border-line-strong bg-surface p-3 tabular-nums" value={typed}
+              className="w-full max-w-60 border-2 border-line-strong bg-surface p-3 tabular-nums" value={typed}
               onChange={event => change(event.target.value ? { type: "NUMERIC", value: event.target.value } : null)} />
             {question.unit && <span className="text-muted">{question.unit}</span>}
           </span>
@@ -99,6 +99,6 @@ export function QuizAnswerEditor({ question, answer, change, disabled, feedback,
       {question.type === "TRUE_FALSE" && (trueFirst(question.id) ? [true, false] : [false, true]).map((value, index) => choice(index, String(value), value ? "Točno" : "Netočno",
         answer?.type === "TRUE_FALSE" && answer.value === value, feedback?.correct_boolean === value,
         () => change({ type: "TRUE_FALSE", value })))}
-      {question.type === "SHORT_ANSWER" && <label>Vaš kratki odgovor<textarea name="short-answer" className="mt-2 w-full rounded-control border border-line-strong bg-surface p-3" rows={5} maxLength={2000} required value={answer?.type === "SHORT_ANSWER" ? answer.text : ""} onChange={event => change({ type: "SHORT_ANSWER", text: event.target.value })} /></label>}
+      {question.type === "SHORT_ANSWER" && <label>Vaš kratki odgovor<textarea name="short-answer" className="mt-2 w-full border-2 border-line-strong bg-surface p-3" rows={5} maxLength={2000} required value={answer?.type === "SHORT_ANSWER" ? answer.text : ""} onChange={event => change({ type: "SHORT_ANSWER", text: event.target.value })} /></label>}
     </fieldset>;
 }

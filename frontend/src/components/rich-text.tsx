@@ -47,7 +47,7 @@ function Formula({ tex, display, source }: { tex: string; display: boolean; sour
 }
 
 function CodeBlock({ code, language }: { code: string; language: string | null }) {
-  return <code data-language={language ?? undefined} className="my-2 block max-w-full overflow-x-auto whitespace-pre rounded-control bg-foreground/[0.05] px-3 py-2.5 text-[length:clamp(0.875rem,0.75em,1rem)] font-normal leading-normal [overflow-wrap:normal] [tab-size:4]">
+  return <code data-language={language ?? undefined} className="my-2 block max-w-full overflow-x-auto whitespace-pre bg-foreground/[0.05] px-3 py-2.5 text-[length:clamp(0.875rem,0.75em,1rem)] font-normal leading-normal [overflow-wrap:normal] [tab-size:4]">
     {highlightCode(code, language).map((token, index) => token.kind === "keyword" ? <b key={index} className="font-semibold">{token.text}</b>
       : token.kind === "comment" ? <span key={index} className="text-muted">{token.text}</span> : token.text)}
   </code>;
@@ -163,7 +163,7 @@ export function FormattingHelp({ id, children }: { id?: string; children?: React
 export function RichTextPreview({ text, label }: { text: string | null | undefined; label: string }) {
   const formatted = useMemo(() => hasFormatting(parseRichText(text)), [text]);
   if (!formatted) return null;
-  return <div role="group" aria-label={label} className="rounded-control border border-line bg-surface p-3">
+  return <div role="group" aria-label={label} className="border-2 border-line bg-surface p-3">
     <p className="text-sm font-medium text-muted">{label}</p>
     <p className="mt-1 font-display text-lg font-medium"><RichText text={text} /></p>
   </div>;

@@ -8,7 +8,7 @@ vi.mock("../src/lib/api", () => ({ api: mock }));
 const unit = (id: string, title: string, is_archived = false) => ({ id, course_id: "course", position: 0, title, description: null, is_archived, approved_question_count: 3, created_at: "2026-10-01", updated_at: "2026-10-01" });
 beforeEach(() => {
   vi.resetAllMocks();
-  mock.units.mockResolvedValue([unit("u1", "Booleova algebra"), unit("u2", "Minimizacija"), unit("u9", "Stara tema", true)]);
+  mock.units.mockResolvedValue([unit("u1", "Booleova algebra"), unit("u2", "Minimizacija"), unit("u9", "Stara cjelina", true)]);
   mock.createQuestion.mockResolvedValue({ id: "new-question" });
   mock.transitionQuestion.mockResolvedValue({ id: "new-question", status: "PENDING_REVIEW" });
   mock.reportQuestion.mockResolvedValue({ status: "OPEN" });
@@ -39,8 +39,8 @@ it("proposes a new short-answer question for a topic and sends it for review", a
   fireEvent.click(within(dialog).getByRole("button", { name: "Novo pitanje" }));
   const form = within(dialog).getByRole("form", { name: "Prijedlog novog pitanja" });
   // The course's active topics, the question's own chosen first.
-  await waitFor(() => expect(within(form).getAllByRole("option").map(option => option.textContent)).toEqual(["Bez teme", "Booleova algebra", "Minimizacija"]));
-  expect(within(form).getByLabelText("Tema")).toHaveValue("u2");
+  await waitFor(() => expect(within(form).getAllByRole("option").map(option => option.textContent)).toEqual(["Bez cjeline", "Booleova algebra", "Minimizacija"]));
+  expect(within(form).getByLabelText("Cjelina")).toHaveValue("u2");
   const send = within(form).getByRole("button", { name: "Pošalji prijedlog" });
   expect(send).toBeDisabled();
   fireEvent.change(within(form).getByLabelText("Tekst pitanja"), { target: { value: " Odredite minimalni oblik F = ΠM(1, 3, 5). " } });

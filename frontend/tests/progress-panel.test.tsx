@@ -91,7 +91,7 @@ it("leads with the average accuracy, accuracy by week and by topic, and the last
   const weeks = await screen.findByRole("list", { name: "Točnost po tjednima" });
   expect(within(weeks).getAllByRole("listitem")[0]).toHaveTextContent("40 posto, 5 odgovora");
   expect(within(weeks).getAllByRole("listitem")[1]).toHaveTextContent("75 posto, 20 odgovora");
-  const topics = screen.getByRole("region", { name: "Točnost po temama" });
+  const topics = screen.getByRole("region", { name: "Točnost po cjelinama" });
   expect(within(topics).getByText("Savladano · 90 %")).toBeVisible();
   expect(within(topics).getByText("Za ponavljanje · 40 %")).toBeVisible();
   expect(within(topics).getByText("Nije započeto")).toBeVisible();

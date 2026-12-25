@@ -24,11 +24,11 @@ export function CourseQuestions({ courseId, focus, onPractice }: {
     return () => { current = false; };
   }, [courseId]);
   const chosen = units.find(unit => unit.id === filter);
-  const topics = [{ id: "", title: "Sve teme", count: null as number | null }, ...units.map(unit => ({ id: unit.id, title: unit.title, count: unit.approved_question_count as number | null }))];
+  const topics = [{ id: "", title: "Sve cjeline", count: null as number | null }, ...units.map(unit => ({ id: unit.id, title: unit.title, count: unit.approved_question_count as number | null }))];
 
   return <div className={cn("grid min-w-0 gap-8", units.length > 0 && "lg:grid-cols-[14rem_minmax(0,1fr)]")}>
-    {units.length > 0 && <div role="group" aria-label="Teme" className="flex min-w-0 flex-col">
-      <p aria-hidden="true" className="label-caps pb-2">Teme</p>
+    {units.length > 0 && <div role="group" aria-label="Cjeline" className="flex min-w-0 flex-col">
+      <p aria-hidden="true" className="label-caps pb-2">Cjeline</p>
       <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
         {topics.map(topic => <button key={topic.id || "all"} type="button" aria-pressed={filter === topic.id} onClick={() => setFilter(topic.id)}
           className="flex min-h-11 shrink-0 items-center justify-between gap-3 px-3 py-2 text-left text-sm text-soft hover:bg-subtle aria-pressed:bg-surface aria-pressed:font-extrabold aria-pressed:text-foreground focus-visible:-outline-offset-2 lg:shrink">
@@ -39,10 +39,10 @@ export function CourseQuestions({ courseId, focus, onPractice }: {
     </div>}
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">{chosen ? `Tema: ${chosen.title}` : "Sva pitanja kolegija"}</p>
-        <Button variant="secondary" onClick={() => onPractice(chosen ? [chosen.id] : undefined)}>{chosen ? "Vježbaj ovu temu" : "Vježbaj sve teme"}</Button>
+        <p className="text-sm text-muted">{chosen ? `Cjelina: ${chosen.title}` : "Sva pitanja kolegija"}</p>
+        <Button variant="secondary" onClick={() => onPractice(chosen ? [chosen.id] : undefined)}>{chosen ? "Vježbaj ovu cjelinu" : "Vježbaj sve cjeline"}</Button>
       </div>
-      <QuestionBank courseId={courseId} focus={focus} alwaysOpen unitFilter={units.length > 0 ? filter : undefined} onUnitFilter={units.length > 0 ? setFilter : undefined} />
+      <QuestionBank courseId={courseId} focus={focus} unitFilter={units.length > 0 ? filter : undefined} onUnitFilter={units.length > 0 ? setFilter : undefined} />
     </div>
   </div>;
 }

@@ -64,7 +64,7 @@ it("offers the plan on Ispit, saves the exam, goal and time per day, and summari
   expect(mock.saveStudyPlan).toHaveBeenCalledWith("c", { exam_scope_id: "s1", target_points: 26.5, daily_minutes: 60, plan_enabled: true });
   view.rerender(<StudyPlanCard courseId="c" active plan={on} onSaved={onSaved} />);
   expect(screen.getByRole("region", { name: "Plan učenja neobavezno" }))
-    .toHaveTextContent("Završni ispit za 19 dana · 40 min dnevno · cilj 26 od 40 bodova · sve teme prijeđene do 29. 11. 2026.");
+    .toHaveTextContent("Završni ispit za 19 dana · 40 min dnevno · cilj 26 od 40 bodova · sve cjeline prijeđene do 29. 11. 2026.");
   expect(screen.getByRole("button", { name: "Uredi plan" })).toBeVisible();
 });
 
@@ -73,13 +73,13 @@ it("shows the plan by week with the work in words, the mock exams and what does 
   render(<StudyPlanGrid plan={on} onEdit={onEdit} />);
   const table = screen.getByRole("table", { name: "Plan do ispita po tjednima" });
   const rows = within(table).getAllByRole("row");
-  expect(rows[0]).toHaveTextContent("TemaOvaj tj., od 16. 11. 2026.Tj. 2, od 23. 11. 2026.Tj. 3, od 30. 11. 2026., tjedan ispita");
+  expect(rows[0]).toHaveTextContent("CjelinaOvaj tj., od 16. 11. 2026.Tj. 2, od 23. 11. 2026.Tj. 3, od 30. 11. 2026., tjedan ispita");
   expect(within(rows[1]).getByRole("rowheader")).toHaveTextContent("Minimizacija");
   expect(rows[1]).toHaveTextContent("Ponavljanje");
   expect(rows[2]).toHaveTextContent("Booleova algebraOdržavanje—Održavanje");
-  expect(rows[3]).toHaveTextContent("Bistabili—Nova tema—");
+  expect(rows[3]).toHaveTextContent("Bistabili—Nova cjelina—");
   expect(rows[4]).toHaveTextContent("Probni ispit—PIIspit");
-  expect(screen.getByText("Ne stane prije ispita: 1 tema. Dodajte vrijeme dnevno ili prvo vježbajte najslabije teme.")).toBeVisible();
+  expect(screen.getByText("Ne stane prije ispita: 1 cjelina. Dodajte vrijeme dnevno ili prvo vježbajte najslabije cjeline.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "40 min dnevno · Uredi ili isključi" }));
   expect(onEdit).toHaveBeenCalledOnce();
 });

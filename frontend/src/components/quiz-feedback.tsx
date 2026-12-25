@@ -82,7 +82,7 @@ export function CheckedFeedback({ question, feedback, headingRef, onSelfReview }
   const typed = question.type === "NUMERIC" || question.type === "SHORT_ANSWER";
   const yours = typed ? answerText(question.answer, feedback.options, question.unit) : undefined;
   const key = typed ? keyText({ ...question, ...feedback }) : null;
-  return <section aria-label="Povratna informacija" className={cn("max-w-prose rounded-control border px-4 py-3", verdict.tone)}>
+  return <section aria-label="Povratna informacija" className={cn("max-w-prose border-2 px-4 py-3", verdict.tone)}>
     <h3 ref={headingRef} tabIndex={-1} className={cn("flex items-center gap-2 font-semibold", verdict.text)}>
       <verdict.Icon aria-hidden="true" className="size-5 shrink-0" />{verdict.title}
     </h3>

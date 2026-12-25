@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Course } from "../lib/api";
-import { QuestionBank, type QuestionFocus } from "./question-bank";
+import { QuestionBank, type BankTask, type QuestionFocus } from "./question-bank";
 import { BankTable } from "./bank-table";
 import { QuestionSuggestionsQueue } from "./question-suggestions-queue";
 
@@ -66,7 +66,7 @@ export function CourseManagement({ course, currentUserId, isModerator, tab, onTa
 
   // The queues only open for faculty moderators; the badges say how much waits there.
   const tabs: { key: ManageTab; label: string; count: string | null; tone: "danger" | "info" | "neutral" }[] = [
-    { key: "quizzes", label: "Kvizovi", count: null, tone: "neutral" },
+    { key: "quizzes", label: "Pregled cjelina", count: null, tone: "neutral" },
     { key: "bank", label: "Banka pitanja", count: null, tone: "neutral" },
     ...(isModerator ? [
       { key: "reports" as const, label: "Prijave grešaka", count: countLabel(counts.reports), tone: "danger" as const },
@@ -81,7 +81,7 @@ export function CourseManagement({ course, currentUserId, isModerator, tab, onTa
     <div>
       <h2 id="course-management-heading" className="text-xl font-extrabold tracking-tight">Upravljanje</h2>
       <p className="mt-1 max-w-prose text-sm text-muted">
-        {isModerator ? "Kvizovi, banka pitanja te prijave i prijedlozi studenata na jednom mjestu." : "Kvizovi i banka pitanja ovog kolegija."}
+        {isModerator ? "Cjeline, banka pitanja te prijave i prijedlozi studenata na jednom mjestu." : "Cjeline i banka pitanja ovog kolegija."}
       </p>
     </div>
     <div role="group" aria-label="Područja upravljanja" className="flex flex-wrap gap-2">
@@ -96,7 +96,7 @@ export function CourseManagement({ course, currentUserId, isModerator, tab, onTa
     {shown.has("quizzes") && <div hidden={tab !== "quizzes"}>
       <QuizModeration courseId={course.id} onOpenQuestion={onOpenQuestion} />
     </div>}
-    <div hidden={tab !== "bank"}><BankArea courseId={course.id} active={tab === "bank"} focus={focus} /></div>
+    <div hidden={tab !== "bank"}><BankArea courseId={course.id} isModerator={isModerator} active={tab === "bank"} focus={focus} /></div>
     {isModerator && shown.has("reports") && <div hidden={tab !== "reports"}>
       <ReportReview facultyId={course.faculty_id} courseId={course.id} onEditQuestion={onOpenQuestion}
         onChanged={onRefreshCounts ?? (() => setCountRevision(value => value + 1))} />
@@ -130,27 +130,25 @@ function ProposalsArea({ facultyId, courseId, currentUserId, courses, onEditQues
 }
 
 /**
- * The bank area: the table (23b) first; editing one question, creating, importing or generating open the full bank,
- * which stays mounted so a half-written question is kept. A question opened from elsewhere goes straight to the full bank.
+ * The bank area: the table (23b) lists the questions; opening one, creating and importing take its place. Both stay
+ * mounted, so the table keeps its filters and a half-written question is kept.
  */
-function BankArea({ courseId, active, focus }: {
-  courseId: string; active: boolean; focus: QuestionFocus | null;
+function BankArea({ courseId, isModerator, active, focus }: {
+  courseId: string; isModerator: boolean; active: boolean; focus: QuestionFocus | null;
 }) {
-  const [full, setFull] = useState(Boolean(focus));
+  const [task, setTask] = useState<BankTask | null>(focus && { kind: "question", request: 1 });
+  const [open, setOpen] = useState(Boolean(focus));
   const [local, setLocal] = useState<QuestionFocus | null>(null);
   const [seen, setSeen] = useState(focus);
-  if (focus !== seen) { setSeen(focus); if (focus) setFull(true); }
+  function start(kind: BankTask["kind"]) { setTask(current => ({ kind, request: (current?.request ?? 0) + 1 })); setOpen(true); }
+  if (focus !== seen) { setSeen(focus); if (focus) start("question"); }
   const shownFocus = local && (!focus || local.request > focus.request) ? local : focus;
   function edit(id: string) {
     setLocal(current => ({ id, request: Math.max(current?.request ?? 0, focus?.request ?? 0) + 1 }));
-    setFull(true);
+    start("question");
   }
   return <>
-    {!full && <BankTable courseId={courseId} active={active} onEdit={edit} onNew={() => setFull(true)} />}
-    <div hidden={!full}>
-      <Button variant="ghost" className="-ml-1 mb-3 px-1 text-muted hover:text-foreground" onClick={() => setFull(false)}><span aria-hidden="true">←</span> Tablica pitanja</Button>
-      <QuestionBank courseId={courseId} focus={shownFocus} />
-    </div>
+    <div hidden={open}><BankTable courseId={courseId} active={active && !open} isModerator={isModerator} onEdit={edit} onNew={() => start("new")} onImport={() => start("import")} /></div>
+    {task && <div hidden={!open}><QuestionBank courseId={courseId} focus={shownFocus} task={task} onDone={() => setOpen(false)} /></div>}
   </>;
 }
-

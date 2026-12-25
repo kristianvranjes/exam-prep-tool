@@ -58,7 +58,7 @@ export function CourseStatisticsView({ courseId }: { courseId: string }) {
         </ol>}
     </section>
     {data.topics.length > 0 && <section aria-labelledby={`${id}-topics`} className="bg-surface p-5 sm:p-6">
-      <h4 id={`${id}-topics`} className="label-caps">Točnost po temama, od najslabije</h4>
+      <h4 id={`${id}-topics`} className="label-caps">Točnost po cjelinama, od najslabije</h4>
       <ul className="mt-3">{data.topics.map(topic => <li key={topic.unit_id} className="border-t border-line py-3">
         <p className="flex items-baseline justify-between gap-3 text-sm"><span className="min-w-0 break-words font-semibold">{topic.title}</span>
           <span className="shrink-0 font-extrabold tabular-nums">{topic.percent !== null ? `${topic.percent} %` : topic.answers > 0 ? "premalo studenata" : "nema odgovora"}</span></p>

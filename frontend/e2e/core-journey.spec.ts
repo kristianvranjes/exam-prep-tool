@@ -124,14 +124,14 @@ test("moderator and student complete the core exam-preparation journey", async (
     await selectedQuestion.getByRole("button", { name: "Pošalji na pregled" }).click();
     await expect(selectedQuestion).toContainText("Na pregledu");
 
-    await moderator.getByRole("button", { name: "Osvježi red" }).click();
-    const reviewCard = moderator.getByRole("article", { name: questionStem });
-    await expect(reviewCard).toBeVisible();
-    await expect(reviewCard).toContainText(`Točan odgovor: ${correctOption}`);
-    await expect(reviewCard).toContainText("Paris is the French capital.");
-    await reviewCard.getByRole("button", { name: "Odobri" }).click();
-    await expect(reviewCard).toHaveCount(0);
-    await expect(moderator.getByText("Pitanje je odobreno.")).toBeVisible();
+    await moderator.getByRole("button", { name: "Osvježi", exact: true }).click();
+    const review = moderator.getByRole("article", { name: `Prijedlog: ${questionStem}` });
+    await expect(review).toBeVisible();
+    await expect(review.getByRole("listitem").filter({ hasText: correctOption })).toContainText("točan odgovor");
+    await expect(review).toContainText("Paris is the French capital.");
+    await moderator.getByRole("button", { name: "Prihvati u banku" }).click();
+    await expect(review).toHaveCount(0);
+    await expect(moderator.getByText("Pitanje je prihvaćeno u banku.")).toBeVisible();
 
     // The bank in its tab has no close button; reading the page again shows the moderator's decision.
     await student.reload();
@@ -149,7 +149,7 @@ test("moderator and student complete the core exam-preparation journey", async (
     await moderator.getByRole("button", { name: "Prijave grešaka", exact: true }).click();
     const reportCard = moderator.getByRole("article", { name: `Prijava: ${questionStem}` });
     await expect(reportCard).toContainText(questionStem);
-    await expect(reportCard).toContainText("Razlog: Nejasno");
+    await expect(reportCard).toContainText("Prijava · Nejasno");
     await expect(reportCard).toContainText("E2E report: wording should be reviewed.");
     await reportCard.getByRole("button", { name: "Odbaci prijavu" }).click();
     await expect(reportCard).toHaveCount(0);
@@ -163,7 +163,7 @@ test("moderator and student complete the core exam-preparation journey", async (
     await expect(student.getByText("Prijedlog je poslan na pregled fakulteta.")).toBeVisible();
     await expect(selectedQuestion).not.toContainText("Težina 3/5");
 
-    await moderator.getByRole("button", { name: "Prijedlozi pitanja", exact: true }).click();
+    await moderator.getByRole("button", { name: "Izmjene pitanja", exact: true }).click();
     const suggestionCard = moderator.getByRole("article", { name: `Prijedlog: ${questionStem}` });
     await expect(suggestionCard).toContainText("Osnovna verzija 3");
     await expect(suggestionCard).toContainText("E2E suggestion: set difficulty to 3.");

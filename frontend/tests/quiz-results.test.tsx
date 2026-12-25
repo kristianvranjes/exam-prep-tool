@@ -326,7 +326,7 @@ it("summarises correct answers per unit, weakest first, and the time used, witho
     { ...mistake, units: [logic] }, { ...mistake, id: "m2", units: [logic, sets] },
     { ...correct, units: [sets] }, { ...correct, id: "c2", units: [sets] }, { ...short, units: [sets] },
   ]);
-  const topics = screen.getByRole("region", { name: "Rezultati po temama" });
+  const topics = screen.getByRole("region", { name: "Rezultati po cjelinama" });
   const bars = within(topics).getAllByRole("progressbar");
   expect(bars.map(bar => bar.getAttribute("aria-label"))).toEqual(["Logika: 0 od 2 točno", "Skupovi: 2 od 3 točno"]);
   expect(topics).toHaveTextContent("0/2");
@@ -401,7 +401,7 @@ describe("next step (22e)", () => {
     render(<QuizResults attempt={submitted([wrong("a"), wrong("b"), wrong("c"), { ...correct, units: topic("u2", "Sklopovi") }])} {...handlers} />);
     const step = screen.getByRole("region", { name: "Ponovite pogreške dok su svježe" });
     expect(step).toHaveTextContent("Sljedeći korak");
-    expect(step).toHaveTextContent("3 od 4 ocijenjenih pitanja je netočno, najviše u temi „Minimizacija“. Kratko ponavljanje sada pomaže više od nove teme.");
+    expect(step).toHaveTextContent("3 od 4 ocijenjenih pitanja je netočno, najviše u cjelini „Minimizacija“. Kratko ponavljanje sada pomaže više od nove cjeline.");
     expect(screen.getAllByRole("button").filter(button => button.classList.contains("bg-accent"))).toEqual([within(step).getByRole("button", { name: "Vježbaj pogreške" })]);
     fireEvent.click(within(step).getByRole("button", { name: "Vježbaj pogreške" }));
     expect(handlers.onPracticeMistakes).toHaveBeenCalledOnce();
@@ -420,7 +420,7 @@ describe("next step (22e)", () => {
     const handlers = actions();
     render(<QuizResults attempt={submitted([{ ...correct, units: topic("u1", "Minimizacija") }])} {...handlers} />);
     const step = await screen.findByRole("region", { name: "Sljedeće: Bistabili" });
-    expect(step).toHaveTextContent("Tema „Bistabili“ još nije započeta.");
+    expect(step).toHaveTextContent("Cjelina „Bistabili“ još nije započeta.");
     expect(appApi.courseDashboard).toHaveBeenCalledWith("course");
     fireEvent.click(within(step).getByRole("button", { name: "Vježbaj: Bistabili" }));
     expect(handlers.onPracticeTopic).toHaveBeenCalledExactlyOnceWith("u2");
@@ -432,7 +432,7 @@ describe("next step (22e)", () => {
       { unit_id: "u3", title: "Sklopovi", position: 1, attempts: 2, best_percent: 50, last_percent: 50 },
     ] });
     const view = render(<QuizResults attempt={submitted([{ ...correct, units: topic("u1", "Minimizacija") }])} {...actions()} />);
-    expect(await screen.findByRole("region", { name: "Sljedeće: Sklopovi" })).toHaveTextContent("Zadnji rezultat u toj temi je 50 %.");
+    expect(await screen.findByRole("region", { name: "Sljedeće: Sklopovi" })).toHaveTextContent("Zadnji rezultat u toj cjelini je 50 %.");
     view.unmount();
     open([mistake, mistake]);
     expect(screen.queryByText("Sljedeći korak")).not.toBeInTheDocument();

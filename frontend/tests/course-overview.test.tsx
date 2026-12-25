@@ -27,8 +27,8 @@ it("leads with Vježbaj sada on the two weakest practised topics and opens the s
   render(<CourseOverview {...p} onStartAttempt={vi.fn()} />);
   const hero = await screen.findByRole("region", { name: "Bistabili, Sklopovi" });
   expect(within(hero).getByText("Vježbaj sada")).toBeVisible();
-  expect(within(hero).getByText("Vaše dvije najslabije teme, prvo pitanja koja treba ponoviti.")).toBeVisible();
-  expect(within(hero).getByText("Teme možete promijeniti prije početka.")).toBeVisible();
+  expect(within(hero).getByText("Vaše dvije najslabije cjeline, prvo pitanja koja treba ponoviti.")).toBeVisible();
+  expect(within(hero).getByText("Cjeline možete promijeniti prije početka.")).toBeVisible();
   // The hero's button is the one primary action of the tab.
   expect(screen.getAllByRole("button").filter(button => button.classList.contains("bg-accent"))).toHaveLength(1);
   fireEvent.click(within(hero).getByRole("button", { name: "Započni preporučenu vježbu" }));
@@ -88,7 +88,7 @@ it("lists the units as cards with their state in words and how many questions we
   expect(weak).toHaveTextContent("Ponovi");
   expect(first).not.toHaveTextContent("Ponovi");
   expect(screen.getByRole("progressbar", { name: "Savladanost: Bistabili" })).toHaveAttribute("aria-valuenow", "12");
-  expect(screen.getByText("3 od 4 teme vježbano · prosjek 50 % · 66 pitanja", { exact: false })).toBeVisible();
+  expect(screen.getByText("3 od 4 cjeline vježbano · prosjek 50 % · 66 pitanja", { exact: false })).toBeVisible();
 });
 
 it("starts practice for a unit by clicking its card", async () => {
@@ -150,7 +150,7 @@ it("keeps failures distinct from empty data", async () => {
   mock.courseDashboard.mockRejectedValue(new Error("Offline")); mock.units.mockRejectedValue(new Error("Offline"));
   render(<CourseOverview {...props()} onStartAttempt={vi.fn()} />);
   expect(await screen.findByRole("region", { name: "Preporučena vježba" })).toBeVisible();
-  expect(screen.queryByRole("region", { name: "Teme" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Cjeline" })).not.toBeInTheDocument();
   expect(screen.queryByText("Ovaj kolegij još nema pitanja za vježbu.")).not.toBeInTheDocument();
 });
 
@@ -184,7 +184,7 @@ it("opens a topic's page from its card when the page is available (22b)", async 
   mock.units.mockResolvedValue([unit("u1", "Booleova algebra"), unit("u2", "Bistabili")]);
   const p = props(); const onOpenTopic = vi.fn();
   render(<CourseOverview {...p} onStartAttempt={vi.fn()} onOpenTopic={onOpenTopic} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Otvori temu: Bistabili" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Otvori cjelinu: Bistabili" }));
   expect(onOpenTopic).toHaveBeenCalledExactlyOnceWith("u2");
   expect(mock.focusedPractice).not.toHaveBeenCalled();
 });

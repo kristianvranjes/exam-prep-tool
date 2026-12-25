@@ -71,7 +71,7 @@ export function MockIntro({ courseId, scopeId, canStart, onBack, onStartAttempt 
   const lengths = offered.length ? offered : data.total > 0 ? [data.total] : [];
   const count = length !== null && lengths.includes(length) ? length : lengths[Math.min(1, lengths.length - 1)] ?? 0;
   const minutes = timed ? mockMinutes(count) : null;
-  const topics = data.scope.unit_ids.map(unitId => ({ id: unitId, title: data.units.find(unit => unit.id === unitId)?.title ?? "Arhivirana tema", available: data.byUnit.get(unitId) ?? 0 }));
+  const topics = data.scope.unit_ids.map(unitId => ({ id: unitId, title: data.units.find(unit => unit.id === unitId)?.title ?? "Arhivirana cjelina", available: data.byUnit.get(unitId) ?? 0 }));
   const spread = spreadCounts(topics.map(topic => topic.available), count);
 
   async function start() {
@@ -86,12 +86,12 @@ export function MockIntro({ courseId, scopeId, canStart, onBack, onStartAttempt 
     { label: "Trajanje", value: minutes ? `${minutes} min` : "Bez ograničenja" },
     { label: "Pitanja", value: String(count) },
     { label: "Bodovi", value: String(count) },
-    { label: "Teme", value: String(topics.length) },
+    { label: "Cjeline", value: String(topics.length) },
   ];
   return <section aria-labelledby={`${id}-heading`} className="min-w-0">
     {back}
     <h2 id={`${id}-heading`} tabIndex={-1} className="mt-3 text-[2.25rem] leading-[1.05] font-extrabold tracking-tight">Probni ispit · {data.scope.name}</h2>
-    <p className="mt-2 text-soft">Slučajna pitanja iz svih tema roka, raspoređena po temama kao na ispitu.</p>
+    <p className="mt-2 text-soft">Slučajna pitanja iz svih cjelina roka, raspoređena po cjelinama kao na ispitu.</p>
     {count === 0 ? <p className="mt-6 max-w-prose border-y border-line py-4 text-muted">Za ovaj rok još nema pitanja za probni ispit.</p> : <>
       <dl aria-label="Podaci o probnom ispitu" className="mt-8 grid grid-cols-2 border-y-2 border-line sm:grid-cols-4 sm:divide-x-2 sm:divide-line">
         {stats.map(stat => <div key={stat.label} className="px-0 py-5 sm:px-6 sm:first:pl-0"><dt className="label-caps">{stat.label}</dt><dd className="mt-2 text-3xl font-extrabold tabular-nums">{stat.value}</dd></div>)}
@@ -119,17 +119,17 @@ export function MockIntro({ courseId, scopeId, canStart, onBack, onStartAttempt 
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="text-lg font-extrabold">Pitanja po temama</h3>
+            <h3 className="text-lg font-extrabold">Pitanja po cjelinama</h3>
             <p className="text-sm text-soft tabular-nums">{data.lastMock ? `Zadnji: ${formatPoints(data.lastMock.earned)} / ${formatPoints(data.lastMock.max_points)}` : "Još niste rješavali probni ispit."}</p>
           </div>
-          <ol aria-label="Pitanja po temama" className="mt-3 border-t-2 border-line">
+          <ol aria-label="Pitanja po cjelinama" className="mt-3 border-t-2 border-line">
             {topics.map((topic, index) => <li key={topic.id} className="flex items-baseline gap-4 border-b border-line py-2.5">
               <span className="w-7 shrink-0 font-extrabold tabular-nums text-soft">{index + 1}</span>
               <span className="min-w-0 flex-1 text-sm">{topic.title}</span>
               <span className="shrink-0 font-extrabold tabular-nums">{spread[index]} pit.</span>
             </li>)}
           </ol>
-          <p className="mt-2 text-xs text-muted">Pitanje iz više tema broji se jednom, pa raspodjela može malo odstupati.</p>
+          <p className="mt-2 text-xs text-muted">Pitanje iz više cjelina broji se jednom, pa raspodjela može malo odstupati.</p>
         </div>
       </div>
     </>}

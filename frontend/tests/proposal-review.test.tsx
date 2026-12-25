@@ -40,7 +40,7 @@ it("reviews a proposal with its key in words, the author's explanation and the n
   expect(within(review).getAllByRole("listitem")[1]).toHaveTextContent("B4točan odgovor");
   expect(review).toHaveTextContent("Mooreov automat pamti zadnja dva simbola.");
   expect(await screen.findByText("Nije pronađeno slično pitanje.")).toBeVisible();
-  expect(screen.getByLabelText("Tema (kviz)")).toHaveValue("u1");
+  expect(screen.getByLabelText("Cjelina")).toHaveValue("u1");
 
   fireEvent.click(within(list).getAllByRole("button")[1]);
   review = screen.getByRole("article", { name: "Prijedlog: Odredite minimalni oblik F = ΠM(1, 3, 5)" });
@@ -56,7 +56,7 @@ it("reviews a proposal with its key in words, the author's explanation and the n
 it("accepts into the bank under the chosen topic, and rejects with a reason", async () => {
   const p = props();
   render(<ProposalReview {...p} />);
-  fireEvent.change(await screen.findByLabelText("Tema (kviz)"), { target: { value: "u2" } });
+  fireEvent.change(await screen.findByLabelText("Cjelina"), { target: { value: "u2" } });
   fireEvent.click(screen.getByRole("button", { name: "Prihvati u banku" }));
   expect(await screen.findByRole("status")).toHaveTextContent("Pitanje je prihvaćeno u banku.");
   expect(mock.setQuestionUnits).toHaveBeenCalledWith("p1", ["u2"]);
