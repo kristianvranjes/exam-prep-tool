@@ -40,19 +40,20 @@ const chipMulti = "has-[:checked]:border-accent has-[:checked]:bg-accent-surface
  * so it keeps its role, name and keyboard behaviour. A chosen radio is filled; a chosen
  * checkbox gets a tick, so the choice never rests on colour alone.
  */
-export function ChoiceChip({ kind, name, label, checked, onChange, describedBy, className, children }: {
+export function ChoiceChip({ kind, name, label, checked, onChange, disabled, describedBy, className, children }: {
   kind: "radio" | "checkbox";
   name?: string;
   /** The accessible name; the visible text is `children`, or this when there are none. */
   label: string;
   checked: boolean;
   onChange: () => void;
+  disabled?: boolean;
   describedBy?: string;
   className?: string;
   children?: React.ReactNode;
 }) {
   return <label className={cn(chipBase, kind === "radio" ? chipSingle : chipMulti, className)}>
-    <input className={OPTION_INPUT_CLASS} type={kind} name={name} aria-label={label} aria-describedby={describedBy} checked={checked} onChange={onChange} />
+    <input className={OPTION_INPUT_CLASS} type={kind} name={name} aria-label={label} aria-describedby={describedBy} checked={checked} disabled={disabled} onChange={onChange} />
     {kind === "checkbox" && <span aria-hidden="true" className="hidden group-has-[:checked]:inline">✓</span>}
     {children ?? label}
   </label>;

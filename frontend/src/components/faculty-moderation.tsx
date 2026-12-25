@@ -7,6 +7,7 @@ import type { ReportReason } from "../lib/api";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Course, type Faculty, type ModeratorReport, type OwnerQuestion } from "../lib/api";
 import { Alert, Button, EmptyState, Input, LoadingState, Select, Surface } from "./ui";
+import { shortDate } from "../lib/exam-dates";
 import { QuestionBadges } from "./question-badges";
 import { QuestionSuggestionsQueue } from "./question-suggestions-queue";
 import { RichText } from "./rich-text";
@@ -329,7 +330,7 @@ export function ReportsQueue({ facultyId, courseId, courses }: { facultyId: stri
         {question.explanation && <p>Objašnjenje: <RichText text={question.explanation} /></p>}
         <p>Razlog: {reportReasonLabel(report.reason)}</p>
         {report.details && <p className="break-words">Pojedinosti: {report.details}</p>}
-        <p className="text-sm text-muted">Prijavljeno {new Date(report.created_at).toLocaleString()}</p>
+        <p className="text-sm text-muted">Prijavljeno {shortDate(report.created_at)}</p>
         <div className="flex gap-2">
           <Button type="button" disabled={!!questionBusy} onClick={() => void decide(report, "dismiss")}>{action === "dismiss" ? "Odbacivanje…" : "Odbaci prijavu"}</Button>
           <Button type="button" variant="secondary" disabled={!!questionBusy} onClick={() => void decide(report, "archive")}>{action === "archive" ? "Arhiviranje…" : "Arhiviraj pitanje"}</Button>

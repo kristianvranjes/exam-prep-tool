@@ -6,10 +6,13 @@ import { daysBetween, localIsoDate, shortDate } from "../lib/exam-dates";
 import { formatPoints } from "../lib/points";
 import { QUESTIONS, plural, pluralForm } from "../lib/plural";
 import { cn } from "../lib/utils";
-import { Alert, Button, Input, LoadingState } from "./ui";
+import { Alert, Button, ChoiceChip, Input, LoadingState, OPTION_INPUT_CLASS } from "./ui";
 
 const MINUTES = [20, 40, 60];
 const DAYS = ["dan", "dana", "dana"] as const;
+/** One exam cycle to plan for; the chosen one is filled, like a chosen ChoiceChip. */
+const cycleRow = "relative flex! w-full items-center gap-3 border-2 border-line px-4 py-3 hover:border-muted has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent";
+
 /** A topic's work in a week, in words (docs/STUDY_PLAN.md). */
 export const WORK: Record<PlanWork, string> = { NEW: "Nova tema", REVIEW: "Ponavljanje", PRACTICE: "Vježba", MAINTAIN: "Održavanje" };
 const WORK_TONE: Record<PlanWork, string> = {
@@ -126,20 +129,20 @@ export function StudyPlanCard({ courseId, active, plan, onSaved }: {
           <legend className="text-lg font-extrabold">Kada je ispit?</legend>
           {scopes === null ? <LoadingState>Učitavam rokove…</LoadingState>
             : <div className="mt-3 space-y-2">
-              <label className="flex! w-full items-center gap-3 border-2 border-line px-4 py-3 has-checked:border-accent">
-                <input type="radio" name={`${id}-scope`} checked={draft.scope === ""} onChange={() => setDraft({ ...draft, scope: "" })} />
-                <span className="min-w-0 flex-1"><span className="block font-semibold">Sljedeći rok s datumom</span><span className="block text-sm text-muted">Plan prati prvi nadolazeći rok.</span></span>
+              <label className={cycleRow}>
+                <input type="radio" className={OPTION_INPUT_CLASS} name={`${id}-scope`} checked={draft.scope === ""} onChange={() => setDraft({ ...draft, scope: "" })} />
+                <span className="min-w-0 flex-1"><span className="block font-semibold">Sljedeći rok s datumom</span><span className="block text-sm opacity-80">Plan prati prvi nadolazeći rok.</span></span>
               </label>
-              {scopes.map(scope => <label key={scope.id} className="flex! w-full items-center gap-3 border-2 border-line px-4 py-3 has-checked:border-accent">
-                <input type="radio" name={`${id}-scope`} checked={draft.scope === scope.id} onChange={() => setDraft({ ...draft, scope: scope.id })} />
-                <span className="min-w-0 flex-1"><span className="block font-semibold">{scope.name}</span><span className="block text-sm text-muted">{shortDate(scope.starts_on!)}</span></span>
-                <span className="text-sm tabular-nums text-muted">{daysBetween(today, scope.starts_on!)} {pluralForm(daysBetween(today, scope.starts_on!), DAYS)}</span>
+              {scopes.map(scope => <label key={scope.id} className={cycleRow}>
+                <input type="radio" className={OPTION_INPUT_CLASS} name={`${id}-scope`} checked={draft.scope === scope.id} onChange={() => setDraft({ ...draft, scope: scope.id })} />
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{scope.name}</span><span className="block text-sm opacity-80">{shortDate(scope.starts_on!)}</span></span>
+                <span className="text-sm tabular-nums opacity-80">{daysBetween(today, scope.starts_on!)} {pluralForm(daysBetween(today, scope.starts_on!), DAYS)}</span>
               </label>)}
               {scopes.length === 0 && <p className="text-sm text-muted">Kolegij još nema rok s datumom; plan će krenuti kad ga moderator doda.</p>}
             </div>}
         </fieldset>
         <label className="block text-sm font-medium">Cilj u bodovima (neobavezno)
-          <Input className="mt-1 w-32" inputMode="decimal" value={draft.target} disabled={busy} placeholder="npr. 26" onChange={event => setDraft({ ...draft, target: event.target.value })} />
+          <Input className="mt-1 block w-32" inputMode="decimal" value={draft.target} disabled={busy} placeholder="npr. 26" onChange={event => setDraft({ ...draft, target: event.target.value })} />
         </label>
         <label className="flex! items-start gap-3">
           <input type="checkbox" className="mt-1" checked={draft.enabled} disabled={busy} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />
@@ -148,9 +151,8 @@ export function StudyPlanCard({ courseId, active, plan, onSaved }: {
         </label>
         {draft.enabled && <fieldset disabled={busy}>
           <legend className="label-caps mb-2">Vrijeme dnevno</legend>
-          <div className="flex flex-wrap gap-2">{MINUTES.map(minutes => <label key={minutes} className="border-2 border-line px-4 text-sm font-semibold has-checked:border-accent has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
-            <input type="radio" className="sr-only" name={`${id}-minutes`} checked={draft.minutes === minutes} onChange={() => setDraft({ ...draft, minutes })} />{minutes} min
-          </label>)}</div>
+          <div className="flex flex-wrap gap-2">{MINUTES.map(minutes => <ChoiceChip key={minutes} kind="radio" name={`${id}-minutes`} label={`${minutes} min`}
+            checked={draft.minutes === minutes} onChange={() => setDraft({ ...draft, minutes })} />)}</div>
         </fieldset>}
       </div>
       <div className="min-w-0 space-y-4 border-t-2 border-line pt-5 lg:border-t-0 lg:border-l-2 lg:pt-0 lg:pl-8">

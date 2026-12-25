@@ -3,7 +3,7 @@ import { CircleCheck, CircleDashed, CircleX } from "lucide-react";
 import type { ActiveQuestion, Confidence, QuestionFeedback, SelfReview } from "../lib/practice-api";
 import { answerText, keyText } from "../lib/question-types";
 import { RichText } from "./rich-text";
-import { Button } from "./ui";
+import { Button, ChoiceChip } from "./ui";
 import { cn } from "../lib/utils";
 
 export const confidenceLabels: Record<Confidence, string> = { SURE: "Siguran sam", UNSURE: "Nisam siguran", GUESS: "Pogađao sam" };
@@ -12,11 +12,10 @@ export const confidenceLabels: Record<Confidence, string> = { SURE: "Siguran sam
 export function ConfidencePicker({ name, value, onChange, disabled }: {
   name: string; value: Confidence | null; onChange: (value: Confidence | null) => void; disabled?: boolean;
 }) {
-  return <fieldset disabled={disabled} className="flex flex-wrap items-center gap-x-5 gap-y-1">
+  return <fieldset disabled={disabled} className="flex flex-wrap items-center gap-2">
     <legend className="mb-1 text-sm font-medium text-muted">Koliko ste sigurni? <span className="font-normal">(neobavezno)</span></legend>
-    {(Object.keys(confidenceLabels) as Confidence[]).map(option => <label key={option} className="text-sm">
-      <input type="radio" name={`confidence-${name}`} checked={value === option} onChange={() => onChange(option)} /> {confidenceLabels[option]}
-    </label>)}
+    {(Object.keys(confidenceLabels) as Confidence[]).map(option => <ChoiceChip key={option} kind="radio" name={`confidence-${name}`} label={confidenceLabels[option]}
+      checked={value === option} onChange={() => onChange(option)} />)}
     {value && <button type="button" className="min-h-11 text-sm text-muted underline underline-offset-4 hover:text-foreground" onClick={() => onChange(null)}>Poništi</button>}
   </fieldset>;
 }

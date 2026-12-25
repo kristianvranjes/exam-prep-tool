@@ -134,7 +134,14 @@ html[data-font-scale="1.3"] { font-size: 130%; }
   button, select, summary { min-height: 2.75rem; }
   input:not([type="checkbox"]):not([type="radio"]), select, textarea { min-height: 2.75rem; max-width: 100%; background-color: var(--surface); color: var(--foreground); }
   input, textarea { caret-color: var(--accent); }
-  input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+  input[type="radio"] { accent-color: var(--accent); width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
+  /* The sharp square box of the Kviz system. Radios have no look of their own: they are ChoiceChip or OptionRow. */
+  input[type="checkbox"] { appearance: none; display: inline-grid; place-content: center; width: 1.25rem; height: 1.25rem; flex-shrink: 0; border: 2px solid var(--line-strong); background: var(--surface); color: var(--background); cursor: pointer; }
+  input[type="checkbox"]:is(:checked, :indeterminate) { border-color: var(--accent); background: var(--accent); }
+  input[type="checkbox"]:checked::before { content: "✓"; font-size: .875rem; font-weight: 800; line-height: 1; }
+  input[type="checkbox"]:indeterminate::before { content: ""; width: .625rem; height: 2px; background: currentColor; }
+  input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
+  @media (forced-colors: active) { input[type="checkbox"] { appearance: auto; } }
   label:has(input[type="checkbox"], input[type="radio"]) { display: inline-flex; align-items: center; gap: .625rem; min-height: 2.75rem; cursor: pointer; }
   ::placeholder { color: var(--placeholder); opacity: 1; }
   ::selection { background: var(--highlight); color: var(--foreground); }

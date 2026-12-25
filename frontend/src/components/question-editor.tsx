@@ -14,7 +14,7 @@ import { MAX_QUESTION_UNITS, UnitChoices } from "./question-unit-choices";
 import { QuizAnswerEditor } from "./quiz-answer-editor";
 import { FormattingHelp, RichText } from "./rich-text";
 import { useUnsavedChanges } from "./unsaved-changes";
-import { Alert, Button, Input, SegmentedControl, Select } from "./ui";
+import { Alert, Button, Input, OPTION_INPUT_CLASS, SegmentedControl, Select } from "./ui";
 
 const textareaClass = "min-h-28 w-full border-2 border-line-strong bg-surface px-3 py-2 text-foreground hover:border-muted";
 const LETTERS = "ABCDEF";
@@ -165,11 +165,13 @@ export function QuestionEditor({ question, rows, offset, canEdit, units, save, o
           {(type === "MULTIPLE_CHOICE" || multiple) && <fieldset className="space-y-2">
             <legend className="font-medium">{multiple ? "Opcije (označite svaki točan odgovor)" : "Opcije (odaberite jedan točan odgovor)"}</legend>
             {draft.options.map((option, index) => <div key={index} className="flex min-w-0 flex-wrap items-center gap-2">
-              <input aria-label={"Točna opcija " + (index + 1)} type={multiple ? "checkbox" : "radio"} name="correctOption" checked={option.is_correct} className="size-5 shrink-0"
-                onChange={() => patch({ options: draft.options.map((item, position) => multiple ? (position === index ? { ...item, is_correct: !item.is_correct } : item) : { ...item, is_correct: position === index }) })} required={!multiple} />
-              <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center border-2 text-sm font-extrabold", option.is_correct ? "border-success bg-success text-background" : "border-line-strong")}>
-                {multiple ? (option.is_correct ? "✓" : "") : LETTERS[index]}
-              </span>
+              <label className="relative has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+                <input aria-label={"Točna opcija " + (index + 1)} type={multiple ? "checkbox" : "radio"} name="correctOption" checked={option.is_correct} className={OPTION_INPUT_CLASS}
+                  onChange={() => patch({ options: draft.options.map((item, position) => multiple ? (position === index ? { ...item, is_correct: !item.is_correct } : item) : { ...item, is_correct: position === index }) })} required={!multiple} />
+                <span aria-hidden="true" className={cn("grid size-11 shrink-0 place-items-center border-2 text-sm font-extrabold", option.is_correct ? "border-success bg-success text-background" : "border-line-strong")}>
+                  {multiple ? (option.is_correct ? "✓" : "") : LETTERS[index]}
+                </span>
+              </label>
               <Input aria-label={"Opcija " + (index + 1)} className="min-w-32 flex-1 font-mono" value={option.text} required maxLength={1000}
                 onChange={(e) => patch({ options: draft.options.map((item, position) => position === index ? { ...item, text: e.target.value } : item) })} />
               <span className="w-12 text-sm font-semibold text-success">{option.is_correct ? "Točno" : ""}</span>
@@ -217,7 +219,7 @@ export function QuestionEditor({ question, rows, offset, canEdit, units, save, o
             <textarea aria-label="Specifikacija u JSON-u" aria-describedby={`${formattingHelp}-spec`} spellCheck={false} name="spec"
               className={cn(textareaClass, "min-h-72 font-mono text-sm")} value={draft.spec} onChange={(e) => patch({ spec: e.target.value })} />
             {specProblem && <p className="text-sm font-semibold text-danger">{specProblem}</p>}
-            <p id={`${formattingHelp}-spec`} className="text-sm text-muted">{specHelp[type]} Oblik je opisan u docs/QUIZ_IMPORT.md; poslužitelj provjerava sve ostalo pri spremanju.</p>
+            <p id={`${formattingHelp}-spec`} className="text-sm text-muted">{specHelp[type]} Ostalo se provjerava pri spremanju.</p>
           </fieldset>}
 
           <label className="block font-medium">Objašnjenje
@@ -228,7 +230,7 @@ export function QuestionEditor({ question, rows, offset, canEdit, units, save, o
             <span id={`${formattingHelp}-hint`} className="mt-1 block text-sm font-normal text-muted">Student ga može otvoriti prije odgovora.</span>
           </label>
           <label className="block font-medium">Težina (neobavezno)
-            <Input className="mt-1 sm:w-24 tabular-nums" name="difficulty" type="number" min={1} max={5} value={draft.difficulty} onChange={(e) => patch({ difficulty: e.target.value })} />
+            <Input className="mt-1 block sm:w-24 tabular-nums" name="difficulty" type="number" min={1} max={5} value={draft.difficulty} onChange={(e) => patch({ difficulty: e.target.value })} />
           </label>
 
           {units.length > 0 && <fieldset>

@@ -123,15 +123,15 @@ it("explains a refused answer in words before anything is sent", () => {
 
 it("marks the correct options with letters for one answer and ticks for several, stated in words", () => {
   setup(owner());
-  const single = screen.getByLabelText("Točna opcija 1").parentElement!;
+  const single = screen.getByLabelText("Točna opcija 1").closest("div")!;
   expect(single).toHaveTextContent("A");
   expect(single).toHaveTextContent("Točno");
-  expect(screen.getByLabelText("Točna opcija 2").parentElement).not.toHaveTextContent("Točno");
+  expect(screen.getByLabelText("Točna opcija 2").closest("div")).not.toHaveTextContent("Točno");
 });
 
 it("marks several correct options with ticks", () => {
   setup(owner({ type: "MULTIPLE_SELECT", options: [{ position: 0, text: "2", is_correct: true }, { position: 1, text: "3", is_correct: true }, { position: 2, text: "4", is_correct: false }] }));
-  const rows = [1, 2, 3].map((number) => screen.getByLabelText("Točna opcija " + number).parentElement!);
+  const rows = [1, 2, 3].map((number) => screen.getByLabelText("Točna opcija " + number).closest("div")!);
   expect(rows[0]).toHaveTextContent("✓");
   expect(rows[1]).toHaveTextContent("✓");
   expect(rows[2]).not.toHaveTextContent("✓");

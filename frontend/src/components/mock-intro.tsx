@@ -6,7 +6,7 @@ import { formatPoints } from "../lib/points";
 import { QUESTION_TYPES } from "../lib/question-types";
 import { practiceApi, type Attempt } from "../lib/practice-api";
 import { QUESTIONS, plural } from "../lib/plural";
-import { Alert, Button, LoadingState } from "./ui";
+import { Alert, Button, ChoiceChip, LoadingState } from "./ui";
 
 /** Lengths offered for a mock exam; a mock exam holds at most 60 questions. */
 const LENGTHS = [20, 40, 60];
@@ -100,11 +100,8 @@ export function MockIntro({ courseId, scopeId, canStart, onBack, onStartAttempt 
         <div className="min-w-0">
           {lengths.length > 1 && <fieldset>
             <legend className="text-lg font-extrabold">Duljina</legend>
-            <div className="mt-3 flex flex-wrap gap-2">{lengths.map(value => <label key={value}
-              className="border-2 border-line px-4 text-sm font-semibold has-checked:border-accent has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
-              <input type="radio" name={`${id}-length`} className="sr-only" checked={count === value} onChange={() => setLength(value)} />
-              {plural(value, QUESTIONS)} · {mockMinutes(value)} min
-            </label>)}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{lengths.map(value => <ChoiceChip key={value} kind="radio" name={`${id}-length`}
+              label={`${plural(value, QUESTIONS)} · ${mockMinutes(value)} min`} checked={count === value} onChange={() => setLength(value)} />)}</div>
           </fieldset>}
           <label className="mt-4 text-sm"><input type="checkbox" checked={timed} onChange={event => setTimed(event.target.checked)} /> S vremenskim ograničenjem</label>
           <h3 className="mt-8 text-lg font-extrabold">Pravila</h3>

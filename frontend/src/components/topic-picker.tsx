@@ -8,7 +8,7 @@ import { practiceApi, type Attempt } from "../lib/practice-api";
 import { QUESTIONS, plural, pluralForm, type Forms } from "../lib/plural";
 import { cn } from "../lib/utils";
 import { unitState, weakestUnits } from "./course-overview";
-import { Alert, Button, LoadingState, ProgressBar } from "./ui";
+import { Alert, Button, ChoiceChip, LoadingState, ProgressBar } from "./ui";
 
 const WRONG: Forms = ["pogriješeno", "pogriješena", "pogriješenih"];
 /** "iz 1 teme", "iz 2 teme", "iz 5 tema". */
@@ -173,11 +173,8 @@ export function TopicPicker({ courseId, active, initialUnitIds, onStarted, onCus
     <div className="min-w-0 border-2 border-line bg-surface p-card lg:sticky lg:top-24">
       <fieldset>
         <legend className="label-caps mb-3">Trajanje</legend>
-        <div className="grid grid-cols-3 gap-2">{DURATIONS.map((item, index) => <label key={item.label}
-          className="justify-center! border-2 border-line px-2 text-sm font-semibold has-checked:border-accent has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
-          <input type="radio" name={`${id}-duration`} className="sr-only" checked={duration === index} onChange={() => setDuration(index)} />
-          {item.label}
-        </label>)}</div>
+        <div className="grid grid-cols-3 gap-2">{DURATIONS.map((item, index) => <ChoiceChip key={item.label} kind="radio" name={`${id}-duration`} className="justify-center px-2"
+          label={item.label} checked={duration === index} onChange={() => setDuration(index)} />)}</div>
       </fieldset>
       <p className="mt-6 flex items-baseline gap-2"><span className="hero-number text-[3.5rem]">{plan.count}</span><span className="text-sm font-semibold text-muted">{pluralForm(plan.count, QUESTIONS)}</span></p>
       <p className="mt-1 min-h-5 text-sm text-muted">{parts}</p>

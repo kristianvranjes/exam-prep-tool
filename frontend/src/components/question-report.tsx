@@ -5,7 +5,7 @@ import { api, type CourseUnit, type ReportReason } from "../lib/api";
 import type { QuestionUnitLabel } from "../lib/practice-api";
 import { reportReasons } from "../lib/question-types";
 import { cn } from "../lib/utils";
-import { Alert, Button, Select } from "./ui";
+import { Alert, Button, ChoiceChip, Select } from "./ui";
 
 const textareaClass = "min-h-28 w-full border-2 border-line bg-surface px-3 py-2 text-foreground";
 type Tab = "report" | "suggest";
@@ -106,10 +106,8 @@ export function ReportIssue({ questionId, label = "Prijavi problem", bordered = 
         {tab === "report" ? <form aria-label="Prijava problema s pitanjem" onSubmit={report} className="mt-5 space-y-4">
           <fieldset disabled={busy}>
             <legend className="mb-2 text-sm font-medium">Razlog</legend>
-            <div className="grid gap-1 sm:grid-cols-2">{reportReasons.map(item => <label key={item.value}
-              className="border-2 border-line px-3 text-sm has-checked:border-accent">
-              <input type="radio" name={`${id}-reason`} checked={reason === item.value} onChange={() => setReason(item.value)} />{item.label}
-            </label>)}</div>
+            <div className="flex flex-wrap gap-2">{reportReasons.map(item => <ChoiceChip key={item.value} kind="radio" name={`${id}-reason`} label={item.label}
+              checked={reason === item.value} onChange={() => setReason(item.value)} />)}</div>
           </fieldset>
           <label className="block text-sm font-medium">{reason === "OTHER" ? "Opis" : "Opis (neobavezno)"}
             <textarea className={textareaClass + " mt-2"} value={details} maxLength={1000} required={reason === "OTHER"} disabled={busy}
