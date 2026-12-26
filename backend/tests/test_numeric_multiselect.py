@@ -78,7 +78,7 @@ def test_multiple_select_needs_a_correct_option_and_distinct_texts():
         "options": [{"text": "a", "is_correct": False}, {"text": "b", "is_correct": False}]
     }
     duplicate = SELECT | {
-        "options": [{"text": "a", "is_correct": True}, {"text": " A ", "is_correct": False}]
+        "options": [{"text": "a", "is_correct": True}, {"text": " a ", "is_correct": False}]
     }
     for invalid in (no_key, duplicate, SELECT | {"options": SELECT["options"][:1]}):
         with pytest.raises(ValidationError):

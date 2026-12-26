@@ -51,6 +51,11 @@ def normalize(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def option_key(text: str) -> str:
+    """Letter case counts: `%lf` and `%Lf`, or `x` and `X` in Prolog, are different answers."""
+    return " ".join(text.split())
+
+
 def to_decimal(value: object) -> object:
     # Authors may write 9.81, "9.81" or "9,81"; floats go through str to avoid binary noise.
     if isinstance(value, bool):
@@ -94,7 +99,7 @@ class MCQ(Content):
     def valid_options(self) -> Self:
         if sum(option.is_correct for option in self.options) != 1:
             raise ValueError("Exactly one correct option is required")
-        if len({normalize(option.text) for option in self.options}) != len(self.options):
+        if len({option_key(option.text) for option in self.options}) != len(self.options):
             raise ValueError("Duplicate option text")
         return self
 
@@ -109,7 +114,7 @@ class MultipleSelect(Content):
     def valid_options(self) -> Self:
         if not any(option.is_correct for option in self.options):
             raise ValueError("At least one correct option is required")
-        if len({normalize(option.text) for option in self.options}) != len(self.options):
+        if len({option_key(option.text) for option in self.options}) != len(self.options):
             raise ValueError("Duplicate option text")
         return self
 
@@ -128,7 +133,7 @@ class Match(Content):
     @model_validator(mode="after")
     def distinct_items(self) -> Self:
         for side in ("left", "right"):
-            texts = {normalize(getattr(pair, side)) for pair in self.pairs}
+            texts = {option_key(getattr(pair, side)) for pair in self.pairs}
             if len(texts) != len(self.pairs):
                 raise ValueError(f"Duplicate {side} item")
         return self
