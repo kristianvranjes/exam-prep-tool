@@ -43,7 +43,7 @@ def test_invalid_mcq(mode):
     if mode == "multiple":
         payload["options"][1]["is_correct"] = True
     if mode == "duplicate":
-        payload["options"][1]["text"] = " STRUKTURA "
+        payload["options"][1]["text"] = " Struktura "
     if mode == "blank":
         payload["options"][0]["text"] = " "
     if mode == "wrong_shape":

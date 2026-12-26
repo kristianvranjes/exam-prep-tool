@@ -119,7 +119,7 @@ def test_manual_create_types_and_version(clients, type_):
         {"options": [{"text": str(i), "is_correct": i == 0} for i in range(7)]},
         {"options": [{"text": "A", "is_correct": False}, {"text": "B", "is_correct": False}]},
         {"options": [{"text": "A", "is_correct": True}, {"text": "B", "is_correct": True}]},
-        {"options": [{"text": " A ", "is_correct": True}, {"text": "a", "is_correct": False}]},
+        {"options": [{"text": " a ", "is_correct": True}, {"text": "a", "is_correct": False}]},
         {"options": [{"text": "x" * 1001, "is_correct": True}, {"text": "B", "is_correct": False}]},
         {"course_id": str(uuid4())},
         {"created_by_user_id": str(uuid4())},

@@ -12,7 +12,7 @@ the separate [practice engine](PRACTICE.md); no semantic duplicate detection is 
 
 | Type | Valid answer |
 | --- | --- |
-| MULTIPLE_CHOICE | 2–6 ordered options, exactly one correct; no normalized duplicate text |
+| MULTIPLE_CHOICE | 2–6 ordered options, exactly one correct; no duplicate text (extra spaces are ignored, letter case counts) |
 | TRUE_FALSE | A strict boolean; no options/reference answer |
 | SHORT_ANSWER | A nonblank reference answer; no options/boolean |
 
