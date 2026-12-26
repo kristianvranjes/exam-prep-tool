@@ -69,8 +69,8 @@ def test_match_content_needs_two_to_six_distinct_pairs():
     for bad in (
         PAIRS[:1],
         seven,
-        [PAIRS[0], {"left": " and ", "right": "Other"}],
-        [PAIRS[0], {"left": "Other", "right": "BOTH  inputs 1"}],
+        [PAIRS[0], {"left": " AND ", "right": "Other"}],
+        [PAIRS[0], {"left": "Other", "right": PAIRS[0]["right"].replace(" ", "  ")}],
     ):
         with pytest.raises(ValidationError):
             content_adapter.validate_python(MATCH | {"pairs": bad})
