@@ -12,6 +12,9 @@ never the key or prompt text.
 import json
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -23,7 +26,7 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from studio.config import Provider, Stage, StudioError
+from studio.config import ClaudeCode, Provider, Stage, StudioError
 
 T = TypeVar("T", bound=BaseModel)
 # Parallel units share one calls.jsonl.
@@ -54,6 +57,7 @@ class CallRecord(BaseModel):
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     total_tokens: int | None = None
+    # What the provider charged; for Claude Code the list price, which a plan does not bill.
     cost_usd: float | None = None
 
 
@@ -259,6 +263,107 @@ class ChatClient:
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         with _log_lock, self.log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record.model_dump(), ensure_ascii=False) + "\n")
+
+
+class ClaudeCodeClient(ChatClient):
+    """The same calls through `claude -p`, signed in as the owner; no tools, files or settings."""
+
+    def __init__(
+        self,
+        *,
+        stage_name: str,
+        provider_name: str,
+        stage: Stage,
+        log_path: Path | None,
+        run: Callable[..., "subprocess.CompletedProcess[str]"] = subprocess.run,
+    ) -> None:
+        super().__init__(
+            stage_name=stage_name,
+            provider_name=provider_name,
+            provider=Provider(base_url="https://claude.invalid/v1", api_key_env="UNUSED"),
+            stage=stage,
+            log_path=log_path,
+        )
+        self.run = run
+
+    def _key(self) -> str:
+        return ""
+
+    def _call(
+        self, key: str, system: str, user: str, response_model: type[T], record: CallRecord
+    ) -> T:
+        command = shutil.which("claude")
+        if command is None:
+            raise StudioError("the `claude` command was not found; install Claude Code and sign in")
+        args = [command, "-p", "--safe-mode", "--strict-mcp-config", "--no-session-persistence"]
+        args += ["--tools", "", "--output-format", "json"]
+        args += ["--model", self.stage.model.split("/", 1)[1], "--effort", self.stage.effort]
+        args += ["--json-schema", json.dumps(response_model.model_json_schema())]
+        args += ["--system-prompt", system]
+        # A key in the environment would be used, and billed, instead of the sign-in.
+        env = {
+            k: v
+            for k, v in self.env.items()
+            if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+        }
+        env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(self.stage.max_output_tokens)
+        try:
+            done = self.run(
+                args,
+                input=user,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+                cwd=tempfile.gettempdir(),
+                timeout=self.stage.timeout_seconds,
+            )
+        except subprocess.TimeoutExpired:
+            raise LLMError("TIMEOUT") from None
+        try:
+            data = json.loads(done.stdout)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            raise LLMError("MALFORMED_RESPONSE", " ".join(done.stderr.split())[:240])
+
+        usage = data.get("usage") or {}
+        cached = ("cache_creation_input_tokens", "cache_read_input_tokens")
+        record.prompt_tokens = sum(usage.get(k) or 0 for k in ("input_tokens", *cached))
+        record.completion_tokens = usage.get("output_tokens") or 0
+        record.total_tokens = record.prompt_tokens + (record.completion_tokens or 0)
+        record.cost_usd = data.get("total_cost_usd")
+        record.routed_model = _identifier(next(iter(data.get("modelUsage") or {}), None), "\n")
+        if data.get("is_error") or done.returncode:
+            status = data.get("api_error_status")
+            code = _status_code(status) if isinstance(status, int) else "CLAUDE_ERROR"
+            detail = data.get("result") or data.get("subtype") or ""
+            raise LLMError(code, " ".join(str(detail).split())[:240])
+        try:
+            return response_model.model_validate(data.get("structured_output"))
+        except ValidationError:
+            raise LLMError("SCHEMA_MISMATCH") from None
+
+
+def make_client(
+    *,
+    stage_name: str,
+    provider_name: str,
+    provider: Provider | ClaudeCode,
+    stage: Stage,
+    log_path: Path | None,
+) -> ChatClient:
+    if isinstance(provider, ClaudeCode):
+        return ClaudeCodeClient(
+            stage_name=stage_name, provider_name=provider_name, stage=stage, log_path=log_path
+        )
+    return ChatClient(
+        stage_name=stage_name,
+        provider_name=provider_name,
+        provider=provider,
+        stage=stage,
+        log_path=log_path,
+    )
 
 
 def calls_log(studio_dir: Path) -> Path:

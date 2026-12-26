@@ -55,7 +55,7 @@ from studio.ingest import (
     load_all_pages,
     sha256_file,
 )
-from studio.llm import ChatClient, LLMError, calls_log
+from studio.llm import ChatClient, LLMError, calls_log, make_client
 from studio.ocr import ocr_pages
 from studio.prompts import QUESTIONS_SYSTEM
 from studio.proposal import proposal_header, propose
@@ -205,7 +205,7 @@ def stage_client(
     stage = config.stages.get(name)
     if stage is None:
         raise StudioError(f"stage not configured in {CONFIG_NAME}: [stages.{name}]")
-    return ChatClient(
+    return make_client(
         stage_name=name,
         provider_name=stage.provider,
         provider=config.providers[stage.provider],

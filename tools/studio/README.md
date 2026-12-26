@@ -348,6 +348,39 @@ with structured output, which matters when the OpenRouter account enforces ZDR. 
 account rejects a model without ZDR endpoints with `NO_COMPATIBLE_ENDPOINT`;
 `https://openrouter.ai/api/v1/endpoints/zdr` lists the eligible ones.
 
+### Claude through Claude Code
+
+A stage can use Claude through the `claude` command that is signed in on this machine,
+without an API key:
+
+```toml
+[providers.claude]
+type = "claude-code"
+
+[stages.generate]
+provider = "claude"
+model = "anthropic/claude-sonnet-5-6"
+effort = "medium"          # low, medium, high, xhigh or max
+max_output_tokens = 32768  # reasoning counts toward it
+timeout_seconds = 600
+parallel = 2
+
+[stages.verify]
+provider = "claude"
+model = "anthropic/claude-opus-5-6"
+effort = "medium"
+max_output_tokens = 32768
+timeout_seconds = 600
+parallel = 2
+```
+
+Calls run without tools, files or personal settings and count toward the usage limits of
+the Claude plan; `ANTHROPIC_API_KEY` is ignored so nothing is billed to an API account.
+`cost_usd` in `calls.jsonl` is then the API list price, for comparison only. When a limit
+is reached the call fails and a rerun later requests only what is missing. Claude may do both
+stages only with two different models; they still share more blind spots than two vendors
+do, so the owner's review matters more.
+
 ## Checks
 
 ```sh

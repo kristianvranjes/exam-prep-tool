@@ -1,12 +1,14 @@
 import json
+import subprocess
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 from pydantic import BaseModel, ConfigDict
 
 from studio.config import Provider, Stage, StudioError
-from studio.llm import ChatClient, LLMError
+from studio.llm import ChatClient, ClaudeCodeClient, LLMError
 
 KEY = "sk-or-test-key-1234567890"
 VALID = '{"ready": true, "language": "hr"}'
@@ -168,3 +170,69 @@ def test_openrouter_requests_skip_the_configured_providers(tmp_path: Path) -> No
 
     ask(client(httpx.MockTransport(handle), tmp_path, ignore_providers=["Crusoe"]))
     assert bodies[0]["provider"] == {"require_parameters": True, "ignore": ["Crusoe"]}
+
+
+CLAUDE = {"provider": "claude", "model": "anthropic/claude-sonnet-5-6", "effort": "low"}
+
+
+def claude_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reply: object, code: int = 0
+) -> tuple[ChatClient, list[tuple[list[str], dict[str, Any]]]]:
+    seen: list[tuple[list[str], dict[str, Any]]] = []
+    monkeypatch.setattr("studio.llm.shutil.which", lambda name: name)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
+
+    def run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        seen.append((args, kwargs))
+        return subprocess.CompletedProcess(args, code, json.dumps(reply), "")
+
+    made = ClaudeCodeClient(
+        stage_name="generate",
+        provider_name="claude",
+        stage=Stage.model_validate(CLAUDE),
+        log_path=tmp_path / "calls.jsonl",
+        run=run,
+    )
+    return made, seen
+
+
+def test_claude_code_uses_the_sign_in_without_tools_and_records_usage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reply = {
+        "is_error": False,
+        "structured_output": json.loads(VALID),
+        "total_cost_usd": 0.01,
+        "usage": {"input_tokens": 2, "cache_creation_input_tokens": 40, "output_tokens": 9},
+        "modelUsage": {"claude-sonnet-5-6": {}},
+    }
+    c, seen = claude_client(tmp_path, monkeypatch, reply)
+    assert ask(c) == Answer(ready=True, language="hr")
+    args, kwargs = seen[0]
+    assert args[args.index("--model") + 1] == "claude-sonnet-5-6"
+    assert args[args.index("--tools") + 1] == ""
+    assert args[args.index("--effort") + 1] == "low"
+    assert kwargs["input"] == "u"
+    assert "ANTHROPIC_API_KEY" not in kwargs["env"]
+    [record] = records(tmp_path)
+    assert (record["ok"], record["prompt_tokens"], record["completion_tokens"]) == (True, 42, 9)
+    assert record["routed_model"] == "claude-sonnet-5-6"
+
+
+@pytest.mark.parametrize(
+    ("reply", "exit_code", "code"),
+    [
+        ({"is_error": True, "api_error_status": 429, "result": "limit"}, 1, "RATE_LIMITED"),
+        ({"is_error": True, "subtype": "error_max_turns"}, 1, "CLAUDE_ERROR"),
+        ({"is_error": False, "structured_output": {"ready": "?"}}, 0, "SCHEMA_MISMATCH"),
+        ("not an object", 1, "MALFORMED_RESPONSE"),
+    ],
+)
+def test_claude_code_failures_have_codes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reply: object, exit_code: int, code: str
+) -> None:
+    c, _ = claude_client(tmp_path, monkeypatch, reply, exit_code)
+    with pytest.raises(LLMError) as error:
+        ask(c)
+    assert error.value.code == code
+    assert records(tmp_path)[0]["error"] == code
