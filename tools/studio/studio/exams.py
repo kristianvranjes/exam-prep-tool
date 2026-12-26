@@ -967,7 +967,7 @@ def stored_match(item: XItem, question: StoredQuestion) -> bool:
     options = question.content.get("options") or []
     stem = fold(tidy(str(question.content.get("stem", "")), bool(options)))
     mine = fold(item.stem)
-    if not similar(mine, stem):
+    if not similar(mine, stem) or not asks_same(item.stem, str(question.content.get("stem", ""))):
         return False
     if item.options and options:
         theirs = [fold(str(o.get("text", ""))) for o in options]
