@@ -1,8 +1,9 @@
 """studio.toml: course identity, lecture sources and per-stage AI providers.
 
 API keys never live in this file; a provider names the environment variable that holds
-its key. Every AI stage talks to an OpenAI-compatible endpoint, so switching between an
-aggregator (OpenRouter) and a vendor API is a configuration change, not a code change.
+its key. An AI stage talks to an OpenAI-compatible endpoint (OpenRouter or a vendor API)
+or to Claude through the signed-in Claude Code on this machine; which one is a
+configuration change, not a code change.
 """
 
 import tomllib
@@ -84,6 +85,12 @@ class Provider(Strict):
         return url.rstrip("/")
 
 
+class ClaudeCode(Strict):
+    """Claude through the local `claude` command and its sign-in, so there is no key."""
+
+    type: Literal["claude-code"]
+
+
 class Stage(Strict):
     provider: str
     model: str = Field(pattern=r"^~?[a-z0-9][a-z0-9._-]*/[A-Za-z0-9._:-]+$")
@@ -96,6 +103,8 @@ class Stage(Strict):
     ignore_providers: list[str] = Field(default_factory=list, max_length=20)
     # Units handled at the same time; requests within a unit stay in order.
     parallel: int = Field(default=1, ge=1, le=8)
+    # Only for a claude-code provider: how much the model reasons before it answers.
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
 
     @property
     def family(self) -> str:
@@ -198,7 +207,7 @@ class Checks(Strict):
 class StudioConfig(Strict):
     course: Course
     sources: Sources
-    providers: dict[str, Provider] = Field(min_length=1)
+    providers: dict[str, Provider | ClaudeCode] = Field(min_length=1)
     stages: dict[StageName, Stage]
     questions: Questions = Field(default_factory=Questions)
     verification: Verification = Field(default_factory=Verification)
@@ -214,7 +223,13 @@ class StudioConfig(Strict):
         generate, verify = self.stages.get("generate"), self.stages.get("verify")
         if generate and verify and generate.family == verify.family:
             # Same-family models share blind spots; the verifier would agree with the
-            # generator's mistakes more often than an independent model would.
+            # generator's mistakes more often than an independent model would. Claude for
+            # both stages is the owner's choice, but never the same model twice.
+            claude = all(
+                isinstance(self.providers[s.provider], ClaudeCode) for s in (generate, verify)
+            )
+            if claude and generate.model != verify.model:
+                return self
             raise ValueError(
                 "generate and verify must use different model families "
                 f"(both are {generate.family!r})"
@@ -239,7 +254,14 @@ pdfs = {pdfs}
 base_url = "https://openrouter.ai/api/v1"
 api_key_env = "OPENROUTER_API_KEY"
 
-# Generator and verifier must be different model families (the vendor prefix).
+# To use Claude through the signed-in Claude Code instead (no key; it counts toward the
+# plan's usage limits), add this provider and point the stages at it:
+# [providers.claude]
+# type = "claude-code"
+# with e.g. provider = "claude", model = "anthropic/claude-sonnet-5-6", effort = "medium"
+
+# Generator and verifier must be different model families (the vendor prefix); with
+# Claude for both, two different Claude models.
 # Both defaults have zero-data-retention endpoints with structured output on OpenRouter,
 # so they keep working when the account enforces ZDR.
 [stages.generate]

@@ -201,6 +201,25 @@ def test_config_requires_different_model_families_and_https() -> None:
         StudioConfig.model_validate(insecure)
 
 
+def test_claude_may_do_both_stages_with_two_models() -> None:
+    def config(verifier: str) -> StudioConfig:
+        return StudioConfig.model_validate(
+            {
+                "course": {"name": "BP", "code": "BP"},
+                "sources": {"pdfs": ["*.pdf"]},
+                "providers": {"claude": {"type": "claude-code"}},
+                "stages": {
+                    "generate": {"provider": "claude", "model": "anthropic/claude-sonnet-5-6"},
+                    "verify": {"provider": "claude", "model": f"anthropic/{verifier}"},
+                },
+            }
+        )
+
+    assert config("claude-opus-5-6").stages["verify"].effort == "medium"
+    with pytest.raises(ValueError, match="different model families"):
+        config("claude-sonnet-5-6")
+
+
 def test_template_keeps_windows_paths_and_quotes(tmp_path: Path) -> None:
     text = render_template("Kolegij 'test'", "SRS", [r"C:\faks\srs\pdfpreze\*.pdf"])
     (tmp_path / "studio.toml").write_text(text, encoding="utf-8")

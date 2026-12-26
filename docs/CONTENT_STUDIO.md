@@ -97,6 +97,8 @@ faks/<course>/studio/
   (the same transport as the app's `openai_compatible` adapter): an aggregator such as
   OpenRouter, or a vendor API (DeepSeek, Qwen on Alibaba Cloud, Kimi). The generator
   and verifier must be different model families, so their mistakes are less correlated.
+  Since December 2026 a stage can also use Claude through the owner's signed-in Claude
+  Code; Claude may then do both stages, with two different Claude models.
 - Free and low-cost tiers come with request limits, changing availability and data
   terms that may allow training on prompts. Stages are therefore resumable and cached,
   calls are paced, and only material the course staff permits may be sent.
