@@ -409,9 +409,22 @@ def keyed_document(items: list[XItem]) -> bool:
     return len(marked) >= KEYED_SHARE * len(choices)
 
 
+def asks_same(a: str, b: str) -> bool:
+    """Whether stems with a shared introduction end in the same question.
+
+    Papers print one long text for several questions; it would outweigh the one word that
+    tells them apart, so their last paragraphs must have the same words. A reworded copy
+    stays separate and the checks flag it as a near duplicate.
+    """
+    if "\n\n" not in a.strip() or "\n\n" not in b.strip():
+        return True
+    left, right = (set(fold(s.strip().rsplit("\n\n", 1)[1]).split()) for s in (a, b))
+    return left == right
+
+
 def same_question(a: XItem, b: XItem) -> bool:
     left_stem, right_stem = fold(a.stem), fold(b.stem)
-    if not similar(left_stem, right_stem):
+    if not similar(left_stem, right_stem) or not asks_same(a.stem, b.stem):
         return False
     if a.options and b.options:
         left = [fold(o.text) for o in a.options]
