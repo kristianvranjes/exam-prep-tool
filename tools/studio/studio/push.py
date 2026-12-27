@@ -25,6 +25,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from studio.appschema import import_error, question_module
+from studio.checks import answer_key, app_bank_path
 from studio.config import App, StudioError
 from studio.course import CourseFile, Unit
 from studio.publish import Accepted, import_document, out_dir, unit_decisions
@@ -80,6 +81,10 @@ class PushResult:
     note: str | None = None
     # True when the application unit was created by this push (`--create-units`).
     created_unit: bool = False
+
+
+PAGE = 50
+MAX_OFFSET = 10_000  # the API's limit on `offset`
 
 
 def ledger_path(studio_dir: Path, app: App) -> Path:
@@ -155,6 +160,20 @@ class AppClient:
         else:
             self.client.cookies.set(SESSION_COOKIE, credential(False).strip())
             self._send("GET", "/auth/me", "sign-in with the session cookie")
+
+    def questions(self) -> list[dict[str, Any]]:
+        """Every question of the course the signed-in user may see, 50 per request."""
+        found: list[dict[str, Any]] = []
+        while True:
+            page = self._send(
+                "GET",
+                f"/courses/{self.app.course_id}/questions",
+                "listing course questions",
+                params={"limit": PAGE, "offset": len(found)},
+            )
+            found += page
+            if len(page) < PAGE or len(found) > MAX_OFFSET:
+                return found
 
     def units(self) -> list[dict[str, Any]]:
         found = self._send("GET", f"/courses/{self.app.course_id}/units", "listing course units")
@@ -267,6 +286,51 @@ def map_imported(sent: list[Accepted], imported: list[Any]) -> list[PushedQuesti
                 )
             )
     return pushed
+
+
+def bank_entry(question: dict[str, Any]) -> dict[str, str]:
+    """An application question as the checks compare it: label, stem and key."""
+    content = {
+        "type": question["type"],
+        "options": question.get("options") or [],
+        "correct_answer": question.get("correct_boolean"),
+        "correct_value": question.get("correct_value"),
+        "reference_answer": question.get("reference_answer"),
+    }
+    label = f"app {str(question.get('status', '')).lower()} {str(question['id'])[:8]}"
+    return {"label": label, "text": str(question["stem"]), "key": answer_key(content)}
+
+
+def fetch_bank(
+    studio_dir: Path,
+    app: App,
+    credential: Callable[[bool], str],
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[int, int]:
+    """Save the application's questions for `studio check`; returns (saved, skipped as ours).
+
+    Questions this studio pushed are left out, or each would match itself; archived and
+    rejected ones are not in the bank students see.
+    """
+    ours = {q.app_id for p in load_ledger(studio_dir, app).pushes for q in p.questions}
+    client = AppClient(app, transport)
+    try:
+        client.login(credential)
+        questions = client.questions()
+    finally:
+        client.close()
+    live = [q for q in questions if q.get("status") not in ("ARCHIVED", "REJECTED")]
+    entries = [bank_entry(q) for q in live if str(q["id"]) not in ours]
+    write_json(
+        app_bank_path(studio_dir),
+        {
+            "api_url": app.api_url,
+            "course_id": app.course_id,
+            "fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "questions": entries,
+        },
+    )
+    return len(entries), len(live) - len(entries)
 
 
 def push(

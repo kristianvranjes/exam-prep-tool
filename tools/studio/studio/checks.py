@@ -16,6 +16,9 @@ import hashlib
 import json
 import re
 from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Literal
@@ -46,6 +49,9 @@ GROUNDED = 0.9
 WEAK = 0.75
 MIN_QUOTE_CHARS = 12
 NEAR_DUPLICATE = 0.85
+# At least this alike and with the same key, an undecided question is rejected as a duplicate.
+TWIN = 0.95
+APP_BANK = "app-bank.json"
 # Matched against folded text (no diacritics, lower case).
 ALL_OR_NONE = re.compile(
     r"\b(?:sv[eia]\w*\s+(?:od\s+)?navede\w*|nista\s+od\s+navede\w*|nijedn\w*\s+od\s+navede\w*"
@@ -241,8 +247,46 @@ def glob_files(studio_dir: Path, pattern: str) -> list[Path]:
     return sorted(studio_dir.glob(pattern))
 
 
-def load_bank(studio_dir: Path, config: StudioConfig) -> list[tuple[str, str]]:
-    """(label, folded stem) for every question in the configured bank files."""
+@dataclass(frozen=True)
+class BankQuestion:
+    """A question outside this studio's units that new ones are compared with."""
+
+    label: str
+    text: str
+    key: str
+
+
+def answer_key(content: dict[str, Any]) -> str:
+    """The right answer as comparable text, or "" when it cannot be compared."""
+    kind = content.get("type")
+    options = content.get("options") or []
+    if kind in OPTION_TYPES:
+        return "|".join(
+            sorted(fold(str(o.get("text", ""))) for o in options if o.get("is_correct"))
+        )
+    if kind == "MATCH":
+        pairs = (
+            f"{fold(str(o.get('text', '')))}={fold(str(o.get('match_text', '')))}" for o in options
+        )
+        return "|".join(sorted(pairs))
+    if kind == "TRUE_FALSE" and content.get("correct_answer") is not None:
+        return str(bool(content["correct_answer"]))
+    if kind == "NUMERIC" and content.get("correct_value") is not None:
+        try:
+            return str(Decimal(str(content["correct_value"])).normalize())
+        except InvalidOperation:
+            return ""
+    if kind == "SHORT_ANSWER":
+        return fold(str(content.get("reference_answer") or ""))
+    return ""
+
+
+def app_bank_path(studio_dir: Path) -> Path:
+    return studio_dir / "build" / APP_BANK
+
+
+def load_bank(studio_dir: Path, config: StudioConfig) -> list[BankQuestion]:
+    """The configured bank files and, after `studio bank`, the application's questions."""
     bank = []
     for pattern in config.checks.existing:
         paths = [p for p in glob_files(studio_dir, pattern) if p.is_file()]
@@ -251,36 +295,101 @@ def load_bank(studio_dir: Path, config: StudioConfig) -> list[tuple[str, str]]:
         for path in paths:
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                stems = [str(q["stem"]) for q in data["questions"]]
+                questions = [q for q in data["questions"] if str(q["stem"])]
             except (OSError, ValueError, KeyError, TypeError):
                 raise StudioError(f"{path} is not a quiz import file") from None
-            bank += [(f"{path.name} #{i}", fold(s)) for i, s in enumerate(stems, start=1)]
+            bank += [
+                BankQuestion(f"{path.name} #{i}", str(q["stem"]), answer_key(q))
+                for i, q in enumerate(questions, start=1)
+            ]
+    path = app_bank_path(studio_dir)
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            course_id = str(data["course_id"])
+            entries = [
+                BankQuestion(str(e["label"]), str(e["text"]), str(e["key"]))
+                for e in data["questions"]
+            ]
+        except (OSError, ValueError, KeyError, TypeError):
+            raise StudioError(f"{path} cannot be read; run `studio bank` again") from None
+        if config.app is not None and course_id != config.app.course_id:
+            raise StudioError(f"{path} is for another course; run `studio bank` again")
+        bank += entries
     return bank
 
 
-def duplicate_flags(
-    units: list[UnitQuestions], bank: list[tuple[str, str]]
-) -> dict[str, list[Flag]]:
+def likeness(a: str, a_tokens: frozenset[str], b: str, b_tokens: frozenset[str]) -> float:
+    """How alike two folded stems are, 0 to 1; texts sharing few words count as 0."""
+    if a == b:
+        return 1.0
+    if jaccard(a_tokens, b_tokens) < 0.5:
+        return 0.0
+    return SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def shown(text: str) -> str:
+    return text if len(text) <= 120 else text[:117] + "..."
+
+
+def duplicate_flags(units: list[UnitQuestions], bank: list[BankQuestion]) -> dict[str, list[Flag]]:
     """Each question against the bank and against earlier questions of the course."""
-    seen = [(label, stem, tokens(stem)) for label, stem in bank]
+    seen = [(b.label, fold(b.text), tokens(fold(b.text)), b.text) for b in bank]
     flags: dict[str, list[Flag]] = {}
     for unit in units:
         for question in unit.questions:
-            stem = fold(str(question.content.get("stem", "")))
+            text = str(question.content.get("stem", ""))
+            stem = fold(text)
             mine = tokens(stem)
             found = []
-            for label, other, other_tokens in seen:
-                if stem == other:
+            for label, other, other_tokens, other_text in seen:
+                ratio = likeness(stem, mine, other, other_tokens)
+                if ratio == 1.0:
                     found.append(flag("duplicate", "warn", f"same stem as {label}"))
-                elif jaccard(mine, other_tokens) >= 0.5:
-                    ratio = SequenceMatcher(None, stem, other, autojunk=False).ratio()
-                    if ratio >= NEAR_DUPLICATE:
-                        found.append(flag("near_duplicate", "warn", f"{ratio:.2f} like {label}"))
+                elif ratio >= NEAR_DUPLICATE:
+                    detail = f"{ratio:.2f} like {label}: {shown(other_text)}"
+                    found.append(flag("near_duplicate", "warn", detail))
                 if len(found) >= 3:
                     break
             flags[question.id] = found
-            seen.append((question.id, stem, mine))
+            seen.append((question.id, stem, mine, text))
     return flags
+
+
+def twins(
+    units: list[UnitQuestions], bank: list[BankQuestion], decided: Mapping[str, str]
+) -> dict[str, str]:
+    """Undecided questions to reject as duplicates, with the note saying of what.
+
+    A question is a duplicate when it is at least TWIN alike and has the same key as a bank
+    question, an accepted one, or an earlier one not rejected. The rest is left to review.
+    """
+    keep = [(b.label, fold(b.text), tokens(fold(b.text)), b.key) for b in bank]
+    course = [q for unit in units for q in unit.questions]
+    stems = [fold(str(q.content.get("stem", ""))) for q in course]
+    words = [tokens(stem) for stem in stems]
+    keys = [answer_key(q.content) for q in course]
+    found: dict[str, str] = {}
+    for index, question in enumerate(course):
+        key = keys[index]
+        if question.id in decided or question.schema_error or not key:
+            continue
+        others = keep + [
+            (q.id, stems[i], words[i], keys[i])
+            for i, q in enumerate(course)
+            if i != index
+            and keys[i] == key
+            and q.id not in found
+            and (decided.get(q.id) in ("accept", "edit") or (i < index and q.id not in decided))
+        ]
+        for label, other, other_words, other_key in others:
+            if other_key != key:
+                continue
+            ratio = likeness(stems[index], words[index], other, other_words)
+            if ratio >= TWIN:
+                found[question.id] = f"duplikat od {label} ({ratio:.2f})"
+                break
+    return found
 
 
 def window_flags(unit: UnitQuestions) -> list[Flag]:

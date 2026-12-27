@@ -1,4 +1,5 @@
 import json
+import tomllib
 import uuid
 from pathlib import Path
 from typing import Any
@@ -9,12 +10,13 @@ from test_generate import FakeGenerator, run
 from test_review import COURSE
 
 from studio.appschema import import_error
-from studio.config import App, StudioError
+from studio.checks import BankQuestion, answer_key, load_bank
+from studio.config import App, StudioConfig, StudioError, render_template
 from studio.course import CourseFile, Unit
 from studio.generate import load_questions, questions_path
 from studio.publish import Accepted, load_manifest, publish
-from studio.push import PushResult, load_ledger, map_imported, match_unit, plan, push
-from studio.review import decide
+from studio.push import PushResult, fetch_bank, load_ledger, map_imported, match_unit, plan, push
+from studio.review import decide, load_review, reject_duplicates
 
 COURSE_ID = "11111111-2222-3333-4444-555555555555"
 APP_UNIT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
@@ -107,6 +109,7 @@ class FakeApp:
             {"id": str(uuid.uuid4()), "title": "Drugo", "is_archived": False},
         ]
         self.imports: list[tuple[list[str], dict[str, Any]]] = []
+        self.bank: list[dict[str, Any]] = []
         self.approved: list[list[str]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -126,6 +129,9 @@ class FakeApp:
             return httpx.Response(401, json={"detail": "Not authenticated"})
         if path == "/auth/me":
             return httpx.Response(200, json={})
+        if path == f"/courses/{COURSE_ID}/questions" and request.method == "GET":
+            offset, limit = int(request.url.params["offset"]), int(request.url.params["limit"])
+            return httpx.Response(200, json=self.bank[offset : offset + limit])
         if path == f"/courses/{COURSE_ID}/units":
             return httpx.Response(200, json=self.units)
         if path == f"/courses/{COURSE_ID}/questions/import":
@@ -271,3 +277,40 @@ def test_course_files_accept_an_app_unit() -> None:
     assert CourseFile.model_validate(data | {"units": [unit | {"app_unit": APP_UNIT}]})
     with pytest.raises(ValueError):
         CourseFile.model_validate(data | {"units": [unit | {"app_unit": "x"}]})
+
+
+def test_the_apps_bank_is_saved_without_the_questions_pushed_from_here(studio_dir: Path) -> None:
+    first = ids(studio_dir)[0]
+    decide(studio_dir, "01", first, "accept")
+    api = FakeApp()
+    push_with(api, studio_dir)
+
+    def app_question(n: int, status: str = "APPROVED") -> dict[str, Any]:
+        return {
+            "id": f"{n:08d}-0000-0000-0000-000000000000",
+            "status": status,
+            "type": "TRUE_FALSE",
+            "stem": f"Tvrdnja broj {n}.",
+            "correct_boolean": True,
+            "options": [],
+        }
+
+    api.bank = [app_question(n) for n in range(60)] + [app_question(60, "ARCHIVED")]
+    ours = load_ledger(studio_dir, APP).pushes[0].questions[0].app_id
+    api.bank.append(app_question(61) | {"id": ours})
+    saved, skipped = fetch_bank(studio_dir, APP, lambda _: "tajna", httpx.MockTransport(api))
+    assert (saved, skipped) == (60, 1)
+    config = StudioConfig.model_validate(tomllib.loads(render_template("K", "K", ["*.pdf"])))
+    bank = load_bank(studio_dir, config)
+    assert bank[0] == BankQuestion("app approved 00000000", "Tvrdnja broj 0.", "True")
+
+
+def test_a_question_repeating_the_bank_is_rejected_once(studio_dir: Path) -> None:
+    question = load_questions(studio_dir, "01").questions[0]
+    bank = [BankQuestion("app approved 1", question.content["stem"], answer_key(question.content))]
+    assert reject_duplicates(studio_dir, COURSE, bank) == {
+        question.id: "duplikat od app approved 1 (1.00)"
+    }
+    decided = load_review(studio_dir, "01").decisions[question.id]
+    assert (decided.decision, decided.bulk) == ("reject", True)
+    assert reject_duplicates(studio_dir, COURSE, bank) == {}
