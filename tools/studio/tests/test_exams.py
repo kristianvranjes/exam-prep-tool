@@ -20,9 +20,10 @@ from studio.exams import (
     missing_context,
     question_id,
     run_exams,
+    separate,
     without_number,
 )
-from studio.generate import generate_unit, load_questions
+from studio.generate import StoredQuestion, generate_unit, load_questions
 from studio.ingest import Page, PdfPages
 from studio.llm import ChatClient
 from studio.prompts import EXTRACT_SYSTEM
@@ -115,17 +116,43 @@ def test_questions_that_share_a_long_introduction_stay_apart() -> None:
 
 
 def test_questions_with_one_stem_and_other_options_get_their_own_ids() -> None:
-    def doc(file: str, items: list[XItem]) -> Extracted:
+    def doc(items: list[XItem]) -> Extracted:
         return Extracted(
-            version="studio-exam-extract-v1", file=file, input_hash="", windows=[], items=items
+            version="studio-exam-extract-v1", file="a.pdf", input_hash="", windows=[], items=items
         )
 
-    first = item("Profesionalni inženjer:", [("osigurava posao", True), ("ne brine", False)])
-    second = item("Profesionalni inženjer:", [("informira javnost", True), ("šuti", False)])
-    found = group([(doc("a.pdf", [first, second]), False)], {"01"})
-    assert len(found) == 2
-    assert found[0].qid == question_id("01", "Profesionalni inženjer:")
-    assert found[0].qid != found[1].qid
+    stem = "Profesionalni inženjer:"
+    first = item(stem, [("osigurava posao", True), ("ne brine", False)])
+    second = item(stem, [("informira javnost", True), ("šuti", False)])
+    plain = question_id("01", stem)
+
+    found = group([(doc([first, second]), False)], {"01"})
+    separate(found, {})
+    assert [f.qid == plain for f in found] == [True, False]
+
+    # The variant already stored under the stem's id keeps it, even when it comes second.
+    stored = StoredQuestion(
+        id=plain,
+        window=0,
+        content={"stem": stem, "options": [{"text": "informira javnost"}, {"text": "šuti"}]},
+        source=None,
+        schema_error=None,
+    )
+    found = group([(doc([first, second]), False)], {"01"})
+    separate(found, {plain: stored})
+    assert [f.qid == plain for f in found] == [False, True]
+    assert len({f.qid for f in found}) == 2
+
+    # Named in different units, they can both move to the unit of their slide.
+    elsewhere = item(stem, [("informira javnost", True), ("šuti", False)], unit="02")
+    found = group([(doc([first, elsewhere]), False)], {"01", "02"})
+    separate(found, {})
+    assert len({f.qid.split("-x")[1] for f in found}) == 2
+
+    # A stored question keeps its id from a new variant even when it is not read again.
+    found = group([(doc([first]), False)], {"01"})
+    separate(found, {plain: stored})
+    assert found[0].qid != plain
 
 
 def test_the_same_question_from_several_papers_is_one_question() -> None:
