@@ -346,10 +346,12 @@ class Found:
     flags: list[OriginFlag] = field(default_factory=list)
     # A unit whose slides match the question clearly better than the named one's.
     alternative: str | None = None
+    # Set on a later question with the same stem but other options, so their ids differ.
+    variant: str = ""
 
     @property
     def qid(self) -> str:
-        return question_id(self.item.unit, self.item.stem)
+        return question_id(self.item.unit, self.item.stem + self.variant)
 
 
 def question_id(unit_id: str, stem: str) -> str:
@@ -455,7 +457,14 @@ def group(documents: list[tuple[Extracted, bool]], unit_ids: set[str]) -> list[F
                 found[found.index(match)] = candidate
             else:
                 match.appearances.append(here)
+    seen: set[str] = set()
     for f in found:
+        # The first keeps the stem's id, so its review decision and push record stay.
+        if f.qid in seen:
+            f.variant = "\n" + "\n".join(o.text for o in f.item.options)
+        while f.qid in seen:
+            f.variant += "\n"
+        seen.add(f.qid)
         if f.item.unit not in unit_ids:
             f.flags.append(OriginFlag(code="unit_uncertain", severity="warn", detail="no unit"))
     return found
@@ -1033,7 +1042,7 @@ def settle_unit(
         detail = f"named unit {named} ({titles.get(named, '')}); the quoted slide is in this one"
         flags.append(OriginFlag(code="exam_unit_moved", severity="info", detail=detail))
         question.origin.first_id = question.id
-        question.id = question_id(unit, str(question.content["stem"]))
+        question.id = f"{unit}-x{question.id.split('-x', 1)[1]}"
     question.origin.flags = flags
     return unit
 

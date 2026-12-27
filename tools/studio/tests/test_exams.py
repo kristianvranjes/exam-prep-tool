@@ -18,6 +18,7 @@ from studio.exams import (
     keyed_document,
     mark_bold,
     missing_context,
+    question_id,
     run_exams,
     without_number,
 )
@@ -111,6 +112,20 @@ def test_questions_that_share_a_long_introduction_stay_apart() -> None:
     second = doc("b.pdf", [item(f"{intro}\n\n{asks[0]}", options)])
     found = group([(first, False), (second, False)], {"01"})
     assert [len(f.appearances) for f in found] == [2, 1, 1, 1, 1, 1]
+
+
+def test_questions_with_one_stem_and_other_options_get_their_own_ids() -> None:
+    def doc(file: str, items: list[XItem]) -> Extracted:
+        return Extracted(
+            version="studio-exam-extract-v1", file=file, input_hash="", windows=[], items=items
+        )
+
+    first = item("Profesionalni inženjer:", [("osigurava posao", True), ("ne brine", False)])
+    second = item("Profesionalni inženjer:", [("informira javnost", True), ("šuti", False)])
+    found = group([(doc("a.pdf", [first, second]), False)], {"01"})
+    assert len(found) == 2
+    assert found[0].qid == question_id("01", "Profesionalni inženjer:")
+    assert found[0].qid != found[1].qid
 
 
 def test_the_same_question_from_several_papers_is_one_question() -> None:
