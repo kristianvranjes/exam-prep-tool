@@ -346,10 +346,12 @@ class Found:
     flags: list[OriginFlag] = field(default_factory=list)
     # A unit whose slides match the question clearly better than the named one's.
     alternative: str | None = None
+    # Set on a later question with the same stem but other options, so their ids differ.
+    variant: str = ""
 
     @property
     def qid(self) -> str:
-        return question_id(self.item.unit, self.item.stem)
+        return question_id(self.item.unit, self.item.stem + self.variant)
 
 
 def question_id(unit_id: str, stem: str) -> str:
@@ -868,6 +870,7 @@ def run_exams(
     # is: its review decision and push record are tied to its content. The stem counts
     # too: a new transcription can add a shared block the printed item does not repeat.
     previous = previous_questions(studio_dir, units)
+    separate(found, previous)
     # A question the owner has decided on is frozen: it stays exactly as it is and
     # stands for every transcription of it, so neither its decision nor its push
     # record is ever lost. Only undecided questions are rebuilt or merged.
@@ -962,6 +965,52 @@ def decided_ids(studio_dir: Path, units: list[Unit]) -> set[str]:
     return ids
 
 
+def separate(found: list[Found], previous: dict[str, StoredQuestion]) -> None:
+    """Give questions with one stem but other options their own ids.
+
+    Hashes are compared without the unit, because a question moves to the unit of its
+    slide and keeps its hash. A stored question's hash stays its own: only a question that
+    matches it keeps that id (the closest one), so its review decision and push record stay
+    whatever order the papers come in. Without a stored question the first one keeps it.
+    """
+
+    def digest(qid: str) -> str:
+        return qid.split("-x", 1)[1]
+
+    def closeness(item: XItem, question: StoredQuestion) -> int:
+        if not stored_match(item, question):
+            return -1
+        theirs = {fold(str(o.get("text", ""))) for o in question.content.get("options") or []}
+        return sum(fold(o.text) in theirs for o in item.options)
+
+    owners: dict[str, list[StoredQuestion]] = {}
+    for question in previous.values():
+        first = question.origin.first_id if question.origin else None
+        for d in {digest(question.id), *([digest(first)] if first else [])}:
+            owners.setdefault(d, []).append(question)
+    groups: dict[str, list[Found]] = {}
+    for f in found:
+        groups.setdefault(digest(f.qid), []).append(f)
+    taken = set(groups) | set(owners)
+    for d, same in groups.items():
+        olds = owners.get(d, [])
+        if not olds and len(same) < 2:
+            continue
+        best: dict[str, tuple[Found, int]] = {}
+        for f in same:
+            score = max((closeness(f.item, o) for o in olds), default=-1)
+            if score >= 0 and score > best.get(f.qid, (f, -1))[1]:
+                best[f.qid] = (f, score)
+        keep = [f for f, _ in best.values()] if olds else same[:1]
+        for f in same:
+            if any(f is k for k in keep):
+                continue
+            f.variant = "\n" + "\n".join(o.text for o in f.item.options)
+            while digest(f.qid) in taken:
+                f.variant += "\n"
+            taken.add(digest(f.qid))
+
+
 def stored_match(item: XItem, question: StoredQuestion) -> bool:
     """Whether a stored question asks what the transcribed item asks."""
     options = question.content.get("options") or []
@@ -1033,7 +1082,7 @@ def settle_unit(
         detail = f"named unit {named} ({titles.get(named, '')}); the quoted slide is in this one"
         flags.append(OriginFlag(code="exam_unit_moved", severity="info", detail=detail))
         question.origin.first_id = question.id
-        question.id = question_id(unit, str(question.content["stem"]))
+        question.id = f"{unit}-x{question.id.split('-x', 1)[1]}"
     question.origin.flags = flags
     return unit
 
