@@ -47,3 +47,7 @@ Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, 
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Agent workflow
+
+Use `docs/agents/workflow.md` for the default task lifecycle, role handoffs, and feedback loop.
