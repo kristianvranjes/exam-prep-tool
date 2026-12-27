@@ -91,6 +91,28 @@ def test_a_document_counts_as_keyed_only_when_bold_marks_most_answers() -> None:
     assert not keyed_document([item("Bez rješenja?", [("x", False), ("y", False)])])
 
 
+def test_questions_that_share_a_long_introduction_stay_apart() -> None:
+    def doc(file: str, items: list[XItem]) -> Extracted:
+        return Extracted(
+            version="studio-exam-extract-v1", file=file, input_hash="", windows=[], items=items
+        )
+
+    intro = "Neki posao sastoji se od 6 zadataka koji koriste 5 resursa. " * 8
+    options = [("4", False), ("3", False), ("5", True), ("6", False)]
+    asks = [
+        "Ako sinkroniziramo binarnim semaforima, koliko nam najmanje binarnih semafora treba?",
+        "Ako sinkroniziramo općim semaforima, koliko nam najmanje općih semafora treba?",
+        "Što procesor radi u trenutku t=12.8 s?",
+        "Što procesor radi u trenutku t=10.1 s?",
+        "Koliko će ukupno staza proći glava ako se od početka koristi SSTF strategija?",
+        "Koliko će ukupno staza proći glava ako se od početka koristi SCAN strategija?",
+    ]
+    first = doc("a.pdf", [item(f"{intro}\n\n{ask}", options, number=ask) for ask in asks])
+    second = doc("b.pdf", [item(f"{intro}\n\n{asks[0]}", options)])
+    found = group([(first, False), (second, False)], {"01"})
+    assert [len(f.appearances) for f in found] == [2, 1, 1, 1, 1, 1]
+
+
 def test_the_same_question_from_several_papers_is_one_question() -> None:
     def doc(file: str, items: list[XItem]) -> Extracted:
         return Extracted(
