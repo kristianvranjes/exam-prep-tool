@@ -36,6 +36,7 @@ studio generate ../../../srs/studio --unit 03   # questions for one unit (all by
 studio rewrite ../../../srs/studio     # remove mentions of slides/sources from older questions
 studio exams ../../../ppj/studio       # questions from past exams join their units ([exams])
 studio verify ../../../srs/studio      # blind answers from the verifier model
+studio bank ../../../srs/studio        # save the app's questions for the duplicate check ([app])
 studio check ../../../srs/studio       # deterministic checks, plus verifier flags
 studio calibrate ../../../srs/studio   # seeded wrong keys the verifier would catch
 studio review ../../../srs/studio      # local page: accept, edit or reject each question
@@ -310,12 +311,23 @@ quiz import; the cited pages stay in `out/manifest.json`.
 `studio check` flags, it never fixes. `error` means the question cannot be imported as
 it is, `warn` needs a careful look in review, `info` is a hint.
 
+One decision is made for you: an undecided question at least 95 % alike to another, with
+the same right answer, is rejected with the note "duplikat od ..." (a bulk decision that
+review can undo). The other is a question of the bank, an accepted one, or an earlier one
+in `course.yaml` order that was not rejected. Questions without a comparable key (tables,
+circuits, timing diagrams) and decided questions are never rejected this way.
+
+`studio bank` signs in as `studio push` does and saves the application's course questions
+in `build/app-bank.json`; `studio check` then compares with them too. Questions this
+studio pushed, and archived or rejected ones, are left out. Run it again before checking
+a new batch, since the file is a snapshot.
+
 | Check | Severity |
 | --- | --- |
 | Fails the application's import schema | error |
 | Cites a label that was not in its window | error |
 | Quote not found on the cited page (fuzzy: case, diacritics, OCR `■`, LaTeX commands and `...` joins are tolerated) / found only partly / too short | warn / info / warn |
-| Same or nearly the same stem as another question of the course or of the existing bank (`[checks] existing`) | warn |
+| Same or nearly the same stem (85 % alike or more) as another question of the course, of the existing bank (`[checks] existing`) or of the application (`studio bank`); the flag quotes the other question | warn |
 | Stem, option, explanation or reference answer mentions the source, slides or lecture, which students never see (`studio rewrite` fixes it) | error |
 | Explanation names an option by letter or position, which shuffling breaks | warn |
 | "All/none of the above" option; two options nearly identical | warn |

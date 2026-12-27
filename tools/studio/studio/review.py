@@ -31,7 +31,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from studio.appschema import content_error
-from studio.checks import load_checks
+from studio.checks import BankQuestion, load_checks, twins
 from studio.config import StudioError
 from studio.course import CourseFile, Unit
 from studio.generate import StoredQuestion, UnitQuestions, load_questions, questions_path
@@ -276,6 +276,39 @@ def decide(
             review.decisions[qid] = entry
         write_json(review_path(studio_dir, unit_id), review)
     return entry
+
+
+def reject_duplicates(
+    studio_dir: Path, course: CourseFile, bank: list[BankQuestion]
+) -> dict[str, str]:
+    """Reject undecided questions that repeat another with the same key; returns id -> note.
+
+    They are ordinary decisions marked as bulk, so review can undo any of them.
+    """
+    with _lock:
+        units = [q for u in course.units if (q := load_questions(studio_dir, u.id)) is not None]
+        reviews = {u.unit: load_review(studio_dir, u.unit) for u in units}
+        decided = {
+            qid: d.decision
+            for u in units
+            for qid, d in current_decisions(reviews[u.unit], u).items()
+        }
+        notes = twins(units, bank, decided)
+        for unit in units:
+            mine = [q for q in unit.questions if q.id in notes]
+            if not mine:
+                continue
+            review = reviews[unit.unit]
+            for question in mine:
+                review.decisions[question.id] = Decided(
+                    decision="reject",
+                    content_hash=content_hash(question.content),
+                    note=notes[question.id],
+                    bulk=True,
+                    decided_at=now(),
+                )
+            write_json(review_path(studio_dir, unit.unit), review)
+    return notes
 
 
 def accept_unflagged(studio_dir: Path, unit: Unit, docs: dict[str, PdfPages]) -> int:

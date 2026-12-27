@@ -6,7 +6,9 @@ from typing import Any
 import pytest
 
 from studio.checks import (
+    BankQuestion,
     Flag,
+    answer_key,
     balance_flags,
     duplicate_flags,
     fold,
@@ -14,6 +16,7 @@ from studio.checks import (
     load_bank,
     option_flags,
     partial_ratio,
+    twins,
     window_flags,
 )
 from studio.config import StudioConfig, StudioError, render_template
@@ -114,7 +117,7 @@ def test_missing_short_and_out_of_range_sources() -> None:
 
 
 def test_duplicates_against_the_bank_and_within_the_course() -> None:
-    bank = [("02-leksicka.json #4", fold("Što radi leksički analizator?"))]
+    bank = [BankQuestion("02-leksicka.json #4", "Što radi leksički analizator?", "")]
     flags = duplicate_flags(
         units(
             question("a", stem="Što radi leksički analizator?"),
@@ -127,8 +130,44 @@ def test_duplicates_against_the_bank_and_within_the_course() -> None:
     assert codes(flags["a"]) == ["duplicate"]
     assert flags["a"][0].detail == "same stem as 02-leksicka.json #4"
     assert codes(flags["b"]) == ["near_duplicate", "near_duplicate"]
+    assert flags["b"][1].detail.endswith(": Što radi leksički analizator?")
     assert flags["c"] == []
     assert codes(flags["d"]) == ["duplicate"] and flags["d"][0].detail == "same stem as c"
+
+
+def test_a_repeat_with_the_same_key_is_a_twin_and_one_with_another_key_is_not() -> None:
+    first = mcq("Što radi leksički analizator?", ["grupira znakove", "gradi stablo"], qid="a")
+    again = mcq("Što radi leksički analizator!", ["grupira znakove", "briše kod"], qid="b")
+    other_key = mcq("Što radi leksički analizator?", ["grupira znakove", "gradi stablo"], 1, "c")
+    found = twins(units(first, again, other_key), [], {})
+    assert found == {"b": "duplikat od a (1.00)"}
+
+    # A decided question is never touched; an accepted later one is kept over an undecided one.
+    assert twins(units(first, again), [], {"b": "accept"}) == {"a": "duplikat od b (1.00)"}
+    assert twins(units(first, again), [], {"a": "reject", "b": "accept"}) == {}
+
+    # The application's bank counts as kept; a question rejected earlier does not.
+    bank = [
+        BankQuestion("app approved 1234abcd", "Što radi leksički analizator?", "grupira znakove")
+    ]
+    assert twins(units(first), bank, {}) == {"a": "duplikat od app approved 1234abcd (1.00)"}
+    assert twins(units(first, again), [], {"a": "reject"}) == {}
+
+
+def test_answer_keys_compare_the_right_answer_only() -> None:
+    assert answer_key({"type": "TRUE_FALSE", "correct_answer": False}) == "False"
+    assert answer_key({"type": "NUMERIC", "correct_value": "2.50"}) == "2.5"
+    assert answer_key({"type": "SHORT_ANSWER", "reference_answer": "Leksem"}) == "leksem"
+    choice = {
+        "type": "MULTIPLE_SELECT",
+        "options": [
+            {"text": "B", "is_correct": True},
+            {"text": "A", "is_correct": True},
+            {"text": "C"},
+        ],
+    }
+    assert answer_key(choice) == "a|b"
+    assert answer_key({"type": "TABLE", "spec": {}}) == ""
 
 
 def test_option_heuristics() -> None:
@@ -190,7 +229,7 @@ def test_bank_files_are_read_and_bad_ones_rejected(tmp_path: Path) -> None:
     config = StudioConfig.model_validate(
         tomllib.loads(text.replace("existing = []", "existing = ['kvizovi/*.json']"))
     )
-    assert load_bank(tmp_path, config) == [("01.json #1", "sto je leksem")]
+    assert load_bank(tmp_path, config) == [BankQuestion("01.json #1", "Što je leksem?", "")]
 
     (tmp_path / "kvizovi" / "02.json").write_text("[]", encoding="utf-8")
     with pytest.raises(StudioError, match="not a quiz import file"):

@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from studio.appschema import content_error
-from studio.checks import check_course, load_checks
+from studio.checks import check_course, load_bank, load_checks
 from studio.config import (
     CONFIG_NAME,
     App,
@@ -60,9 +60,9 @@ from studio.ocr import ocr_pages
 from studio.prompts import QUESTIONS_SYSTEM
 from studio.proposal import proposal_header, propose
 from studio.publish import publish
-from studio.push import SESSION_COOKIE, push, push_cycles
+from studio.push import SESSION_COOKIE, fetch_bank, push, push_cycles
 from studio.push import plan as push_plan
-from studio.review import make_server
+from studio.review import make_server, reject_duplicates
 from studio.rewrite import rewrite
 from studio.sources import references
 from studio.store import write_json
@@ -588,6 +588,15 @@ def credential_for(app: App, password_login: bool) -> str:
     return getpass.getpass(f"{SESSION_COOKIE}: ")
 
 
+def cmd_bank(args: argparse.Namespace) -> int:
+    config = load_config(args.dir)
+    if config.app is None:
+        raise StudioError(f"add an [app] table to {args.dir / CONFIG_NAME} to read the app's bank")
+    saved, ours = fetch_bank(args.dir, config.app, partial(credential_for, config.app))
+    print(f"{saved} app questions saved for `studio check`; {ours} pushed from here left out")
+    return 0
+
+
 def cmd_cycles(args: argparse.Namespace) -> int:
     config = load_config(args.dir)
     if config.app is None:
@@ -651,9 +660,14 @@ def cmd_check(args: argparse.Namespace) -> int:
     studio_dir: Path = args.dir
     config = load_config(studio_dir)
     course = confirmed_course(studio_dir)
+    rejected = reject_duplicates(studio_dir, course, load_bank(studio_dir, config))
     results = check_course(config, course, ready_pages(course, studio_dir), studio_dir)
     if not results:
         raise StudioError(f"no generated questions yet; run `studio generate {studio_dir}`")
+    for qid, note in sorted(rejected.items()):
+        print(f"rejected {qid}: {note}")
+    if rejected:
+        print(f"{len(rejected)} duplicates rejected; review can undo each\n")
     errors = 0
     for result in results:
         s = result.summary
@@ -757,6 +771,10 @@ def parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="only report; write and send nothing"
     )
     rewrite_cmd.set_defaults(run=cmd_rewrite)
+
+    bank = commands.add_parser("bank", help="save the app's questions for duplicate checks")
+    bank.add_argument("dir", type=Path)
+    bank.set_defaults(run=cmd_bank)
 
     check = commands.add_parser("check", help="deterministic checks on questions (stage 4)")
     check.add_argument("dir", type=Path)
