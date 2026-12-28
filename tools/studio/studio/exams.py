@@ -1007,7 +1007,7 @@ def separate(found: list[Found], previous: dict[str, StoredQuestion]) -> None:
                 continue
             f.variant = "\n" + "\n".join(o.text for o in f.item.options)
             while digest(f.qid) in taken:
-                f.variant += "\n"
+                f.variant += " 2"  # ids ignore white space
             taken.add(digest(f.qid))
 
 

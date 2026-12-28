@@ -7,10 +7,12 @@ import httpx
 from studio.config import Course, Provider, Questions, Stage
 from studio.course import CourseFile, SourceRange, Unit
 from studio.exams import (
+    Appearance,
     ExamDoc,
     ExamPage,
     ExamsResult,
     Extracted,
+    Found,
     XItem,
     XOption,
     exams_dir,
@@ -153,6 +155,12 @@ def test_questions_with_one_stem_and_other_options_get_their_own_ids() -> None:
     found = group([(doc([first]), False)], {"01"})
     separate(found, {plain: stored})
     assert found[0].qid != plain
+
+    # Equal options too: ids ignore white space, so the ending must add a word.
+    here = [Appearance(file="a.pdf", page=1, number="1")]
+    same = [Found(item=first, keyed=False, appearances=here) for _ in range(3)]
+    separate(same, {})
+    assert len({f.qid for f in same}) == 3
 
 
 def test_the_same_question_from_several_papers_is_one_question() -> None:
