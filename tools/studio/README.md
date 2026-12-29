@@ -166,8 +166,10 @@ requests only those.
 `[exams] pdfs = ["../ispiti/**/*.pdf"]` in `studio.toml` names past papers and question
 lists. `studio exams` (with `--dry-run` it only reads and OCRs them) then:
 
-1. reads each PDF with bold text marked, since solution sheets set the correct option in
-   bold; scanned pages go through Tesseract as in `studio ocr`;
+1. reads each PDF with bold, coloured and highlighted text marked, since solution sheets
+   set the correct option that way; a colour on half of a page or more and coloured
+   fixed-width code do not count. Circles and ticks drawn by hand are not seen, and
+   scanned pages go through Tesseract as in `studio ocr`, without marks;
 2. has the generator transcribe each document into items: choice, true/false and short
    questions, construction tasks ("izgradite parser", "konstruirajte automat") and
    fragments that cannot be asked ("onaj zadatak s ..."). Many papers were written from
@@ -184,8 +186,8 @@ lists. `studio exams` (with `--dry-run` it only reads and OCRs them) then:
    every paper on the next `studio exams`;
 3. merges the same question from several papers into one that lists every appearance,
    preferring a version with options and a marked key;
-4. sets the key: from the bold marking when the document marks its answers (most of
-   its choice questions have some but not all options bold); otherwise the generator
+4. sets the key: from the marking when the document marks its answers (most of
+   its choice questions have some but not all options marked); otherwise the generator
    decides it from the unit's best-matching slide pages, or leaves the question out
    when they do not decide it. Either way it writes the explanation and quotes the page
    that supports the key; `exam_key_disputed` means the slides point elsewhere than the

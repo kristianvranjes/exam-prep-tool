@@ -121,7 +121,7 @@ class ExamOrigin(Strict):
     appearances: list[Appearance]
     # The text as the exam has it, before typo fixes; shown next to the cleaned question.
     original: str
-    # "marked": the document marks the answer (bold); "model": set from the unit's slides.
+    # "marked": the document marks the answer; "model": set from the unit's slides.
     key: Literal["marked", "model"]
     flags: list[OriginFlag] = []
     # The id under the unit the model named, when the question moved to its slide's unit.

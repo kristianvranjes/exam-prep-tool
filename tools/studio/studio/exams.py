@@ -1,14 +1,14 @@
 """Questions from past exams and question lists, sorted into the course's units.
 
-`studio exams` reads the PDFs named in `[exams]`, marks bold text (solution sheets set
-the correct option in bold) and OCRs scanned pages. The generator transcribes each
-document into items and names the unit of each; construction tasks and remembered
-fragments are listed, not imported. The same question from several papers becomes one
-question that records every appearance. Its key comes from the bold marking when the
-document marks answers; otherwise the generator decides it from the unit's
-best-matching slide pages and must quote the page, which the checks and the blind
-verifier then test like any generated question. The questions join their units'
-`questions.json` with an `origin`, and review, publish and push treat them as usual.
+`studio exams` reads the PDFs named in `[exams]`, marks bold, coloured and highlighted text
+(solution sheets set the correct option that way) and OCRs scanned pages. The generator
+transcribes each document into items and names the unit of each; construction tasks and
+remembered fragments are listed, not imported. The same question from several papers becomes
+one question that records every appearance. Its key comes from that marking when the
+document marks answers; otherwise the generator decides it from the unit's best-matching
+slide pages and must quote the page, which the checks and the blind verifier then test like
+any generated question. The questions join their units' `questions.json` with an `origin`,
+and review, publish and push treat them as usual.
 """
 
 import ctypes
@@ -62,7 +62,8 @@ from studio.rewrite import rewrite
 from studio.sources import fold, references, strip_content
 from studio.store import write_json
 
-DOC_VERSION: Literal["studio-exam-doc-v1"] = "studio-exam-doc-v1"
+DOC_VERSION: Literal["studio-exam-doc-v2"] = "studio-exam-doc-v2"
+# v2: coloured and highlighted text is marked too, not only bold.
 MIN_TEXT_CHARS = 30  # a page with less text is scanned and goes through OCR
 # Each item comes back twice (as printed and corrected), so windows stay small.
 WINDOW_CHARS = 3000
@@ -70,6 +71,7 @@ PAGES_PER_QUESTION = 3
 MAX_KEY_CHARS = 12000
 SAME_STEM = 0.88
 KEYED_SHARE = 0.7
+MIN_SATURATION = 60  # between the strongest and the weakest of red, green and blue
 LETTERS = "abcdefgh"
 
 
@@ -96,7 +98,7 @@ class ExamPage(Strict):
 
 
 class ExamDoc(Strict):
-    version: Literal["studio-exam-doc-v1"]
+    version: Literal["studio-exam-doc-v2"]
     file: str
     slug: str
     sha256: str
@@ -109,7 +111,7 @@ def plain(ch: str) -> str:
 
 
 def mark_bold(chars: list[tuple[str, bool]]) -> str:
-    """Text with each bold run wrapped in **...**; a run never crosses a line break."""
+    """Text with each marked run wrapped in **...**; a run never crosses a line break."""
     out: list[str] = []
     bold = False
     spaces = ""  # held back until we know whether a bold run goes on after them
@@ -139,15 +141,59 @@ def mark_bold(chars: list[tuple[str, bool]]) -> str:
     return "".join(out)
 
 
+Colour = tuple[int, int, int]
+Box = tuple[float, float, float, float]  # left, bottom, right, top
+FIXED_WIDTH = re.compile(rb"Mono|Courier|Consol|Menlo|Typewriter|CMTT", re.IGNORECASE)
+
+
+def read_colour(getter: Callable[..., int], *target: object) -> Colour | None:
+    """The colour a PDFium getter reports, or None for black, white and greys."""
+    rgba = [ctypes.c_uint() for _ in range(4)]
+    if not getter(*target, *(ctypes.byref(c) for c in rgba)):
+        return None
+    red, green, blue = (c.value for c in rgba[:3])
+    if max(red, green, blue) - min(red, green, blue) < MIN_SATURATION:
+        return None
+    return red, green, blue
+
+
+def highlights(page: pdfium.PdfPage) -> list[Box]:
+    """Coloured areas behind the text: filled shapes and highlighter annotations."""
+    boxes: list[Box] = []
+    for shape in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_PATH], max_depth=1):
+        fill, stroke = ctypes.c_int(), ctypes.c_int()
+        pdfium_c.FPDFPath_GetDrawMode(shape.raw, ctypes.byref(fill), ctypes.byref(stroke))
+        if fill.value and read_colour(pdfium_c.FPDFPageObj_GetFillColor, shape.raw):
+            boxes.append(shape.get_bounds())
+    quad = pdfium_c.FS_QUADPOINTSF()
+    for i in range(pdfium_c.FPDFPage_GetAnnotCount(page.raw)):
+        annot = pdfium_c.FPDFPage_GetAnnot(page.raw, i)
+        if pdfium_c.FPDFAnnot_GetSubtype(annot) == pdfium_c.FPDF_ANNOT_HIGHLIGHT:
+            for n in range(pdfium_c.FPDFAnnot_CountAttachmentPoints(annot)):
+                pdfium_c.FPDFAnnot_GetAttachmentPoints(annot, n, ctypes.byref(quad))
+                xs = (quad.x1, quad.x2, quad.x3, quad.x4)
+                ys = (quad.y1, quad.y2, quad.y3, quad.y4)
+                boxes.append((min(xs), min(ys), max(xs), max(ys)))
+        pdfium_c.FPDFPage_CloseAnnot(annot)
+    return boxes
+
+
 def page_chars(page: pdfium.PdfPage) -> list[tuple[str, bool]]:
-    """Every character of the page with whether it is set in bold."""
+    """Every character of the page with whether it is bold, coloured or highlighted.
+
+    A colour or highlight on half of the page's text or more is its layout, not a mark.
+    Coloured code is syntax highlighting, so text in a fixed-width font has no colour.
+    """
     textpage = page.get_textpage()
     count = pdfium_c.FPDFText_CountChars(textpage.raw)
+    boxes = highlights(page)
     name = ctypes.create_string_buffer(128)
     flags = ctypes.c_int()
-    chars: list[tuple[str, bool]] = []
+    edges = [ctypes.c_double() for _ in range(4)]
+    chars: list[tuple[str, bool, Colour | None, bool]] = []
     i = 0
     while i < count:
+        at = i
         code = pdfium_c.FPDFText_GetUnicode(textpage.raw, i)
         weight = pdfium_c.FPDFText_GetFontWeight(textpage.raw, i)
         pdfium_c.FPDFText_GetFontInfo(textpage.raw, i, name, len(name), ctypes.byref(flags))
@@ -160,12 +206,26 @@ def page_chars(page: pdfium.PdfPage) -> list[tuple[str, bool]]:
             continue
         ch = chr(code)
         bold = weight >= 600 or b"Bold" in name.value or "BOLD" in unicodedata.name(ch, "")
-        chars.extend((c, bold) for c in plain(ch))
-    return chars
+        colour = None
+        if not FIXED_WIDTH.search(name.value):
+            colour = read_colour(pdfium_c.FPDFText_GetFillColor, textpage.raw, at)
+        lit = False
+        if boxes and not ch.isspace():
+            pdfium_c.FPDFText_GetCharBox(textpage.raw, at, *(ctypes.byref(e) for e in edges))
+            left, right, bottom, top = (e.value for e in edges)
+            x, y = (left + right) / 2, (bottom + top) / 2
+            lit = any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes)
+        chars.extend((c, bold, colour, lit) for c in plain(ch))
+    printed = [c for c in chars if not c[0].isspace()]
+    half = len(printed) / 2
+    colours = Counter(colour for _, _, colour, _ in printed if colour)
+    marks = {colour for colour, uses in colours.items() if uses < half}
+    use_lit = sum(lit for *_, lit in printed) < half
+    return [(ch, bold or colour in marks or (lit and use_lit)) for ch, bold, colour, lit in chars]
 
 
 def read_exam(pdf: Path, slug: str, studio_dir: Path) -> ExamDoc:
-    """The document's pages, bold marked; scanned pages read by OCR (both cached)."""
+    """The document's pages, marks included; scanned pages read by OCR (both cached)."""
     sha = sha256_file(pdf)
     path = exams_dir(studio_dir) / "docs" / f"{slug}.json"
     try:
@@ -341,7 +401,7 @@ class Found:
     """One unique question and every place it was asked."""
 
     item: XItem
-    keyed: bool  # it comes from a document whose bold marks the answers
+    keyed: bool  # it comes from a document that marks the answers
     appearances: list[Appearance]
     flags: list[OriginFlag] = field(default_factory=list)
     # A unit whose slides match the question clearly better than the named one's.
@@ -403,7 +463,7 @@ def same_option(text: str, others: list[str]) -> bool:
 
 
 def keyed_document(items: list[XItem]) -> bool:
-    """Whether bold marks the answers in this document, rather than headings."""
+    """Whether the marks in this document are the answers, rather than headings."""
     choices = [i for i in items if i.kind == "choice" and len(i.options) >= 2]
     if not choices:
         return False

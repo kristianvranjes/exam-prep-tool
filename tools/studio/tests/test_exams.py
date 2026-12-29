@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pypdfium2 as pdfium
 
 from studio.config import Course, Provider, Questions, Stage
 from studio.course import CourseFile, SourceRange, Unit
@@ -20,6 +21,7 @@ from studio.exams import (
     keyed_document,
     mark_bold,
     missing_context,
+    page_chars,
     question_id,
     run_exams,
     separate,
@@ -71,6 +73,66 @@ def test_bold_runs_are_marked_per_line_and_keep_symbols() -> None:
     assert mark_bold(chars("x  y z", "B..B..")) == "**x  y** z"
 
 
+def marked_text(content: str, annots: str = "") -> str:
+    """The marked text of a one-page PDF; /F is Helvetica and /M is Courier."""
+    fonts = "".join(
+        f"/{key} <</Type/Font/Subtype/Type1/BaseFont/{name}>>"
+        for key, name in (("F", "Helvetica"), ("M", "Courier"))
+    )
+    objects = [
+        "<</Type/Catalog/Pages 2 0 R>>",
+        "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 300]/Contents 4 0 R"
+        f"/Resources<</Font<<{fonts}>>>>/Annots[{annots}]>>",
+        f"<</Length {len(content)}>>stream\n{content}\nendstream",
+    ]
+    pdf = "%PDF-1.7\n"
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(pdf))
+        pdf += f"{number} 0 obj{body}endobj\n"
+    xref = len(pdf)
+    pdf += "xref\n0 5\n0000000000 65535 f \n"
+    pdf += "".join(f"{offset:010} 00000 n \n" for offset in offsets)
+    pdf += f"trailer<</Size 5/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF"
+    document = pdfium.PdfDocument(pdf.encode("latin-1"))
+    try:
+        return mark_bold(page_chars(document[0])).replace("\r", "")
+    finally:
+        document.close()
+
+
+def line(y: int, text: str, colour: str = "0 0 0", font: str = "F") -> str:
+    return f"BT {colour} rg /{font} 12 Tf 20 {y} Td ({text}) Tj ET\n"
+
+
+def test_coloured_and_highlighted_answers_are_marked() -> None:
+    question = line(250, "Koji je odgovor na ovo pitanje?")
+    first, second = line(230, "a\\) prvi"), line(210, "b\\) drugi")
+    assert "**" not in marked_text(question + first + second)
+    # Coloured text, a filled shape behind the text and a highlighter annotation.
+    red = marked_text(question + first + line(210, "b\\) drugi", "1 0 0"))
+    shape = marked_text(question + "1 1 0 rg 18 206 60 14 re f\n" + first + second)
+    annotation = marked_text(
+        question + first + second,
+        "<</Type/Annot/Subtype/Highlight/Rect[18 206 78 220]/C[1 1 0]"
+        "/QuadPoints[18 220 78 220 18 206 78 206]>>",
+    )
+    for text in (red, shape, annotation):
+        assert text.splitlines()[1:] == ["a) prvi", "**b) drugi**"]
+    grey = line(210, "b\\) drugi", "0.4 0.4 0.4")
+    assert "**" not in marked_text(question + first + grey)
+
+
+def test_layout_colours_and_coloured_code_are_not_marks() -> None:
+    blue_page = line(250, "Sve je plavo", "0 0 1") + line(230, "crno")
+    assert "**" not in marked_text(blue_page)
+    boxed = "1 1 0 rg 0 0 300 300 re f\n" + line(250, "Sve je na podlozi")
+    assert "**" not in marked_text(boxed)
+    code = line(250, "Sto ispisuje kod?") + line(230, "return", "0.5 0 0.3", "M")
+    assert "**" not in marked_text(code)
+
+
 def item(stem: str, options: list[tuple[str, bool]], **extra: Any) -> XItem:
     fields: dict[str, Any] = {
         "number": "1",
@@ -85,7 +147,7 @@ def item(stem: str, options: list[tuple[str, bool]], **extra: Any) -> XItem:
     return XItem(**fields)
 
 
-def test_a_document_counts_as_keyed_only_when_bold_marks_most_answers() -> None:
+def test_a_document_counts_as_keyed_only_when_marks_cover_most_answers() -> None:
     marked = [
         item("Što je ulaz u LEX?", [("Stablo", False), ("Definicija", True)]),
         item("Drugo pitanje?", [("a", True), ("b", False)]),
@@ -245,7 +307,7 @@ def client_for(handler: Any, tmp_path: Path) -> ChatClient:
 
 def exam(file: str) -> ExamDoc:
     return ExamDoc(
-        version="studio-exam-doc-v1",
+        version="studio-exam-doc-v2",
         file=file,
         slug=file.removesuffix(".pdf"),
         sha256="1" * 64,

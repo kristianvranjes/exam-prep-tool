@@ -335,7 +335,7 @@ def cmd_exams(args: argparse.Namespace) -> int:
     for doc, extracted, keyed in result.documents:
         kinds = Counter(i.kind for i in extracted.items)
         parts = [f"{n} {kind}" for kind, n in sorted(kinds.items())]
-        mark = ", answers marked in bold" if keyed else ""
+        mark = ", answers marked" if keyed else ""
         print(f"{doc.file}: {', '.join(parts) or 'no items'}{mark}")
     titles = {u.id: u.title for u in course.units}
     print()
