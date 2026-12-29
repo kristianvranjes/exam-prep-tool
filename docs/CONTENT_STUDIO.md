@@ -204,8 +204,8 @@ Planned after the winter midterms; this needs a migration and new UI.
    the check is now an error on every text field.
 6. **S5** lessons.
 7. **S6** mock papers and past-paper transcription. *Questions done:* `studio exams`
-   transcribes past papers and question lists into the units' pools (keys from bold
-   solution marks or from the slides, construction tasks listed for later). Paper
+   transcribes past papers and question lists into the units' pools (keys from bold,
+   coloured or highlighted solution marks or from the slides, construction tasks listed for later). Paper
    definitions and mock papers remain.
 
 Measure S1–S3 on the PPJ calibration run before the SRS pilot: time per unit, share
